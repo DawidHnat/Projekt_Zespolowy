@@ -89,6 +89,7 @@ export async function apiResponse(
       ACTIVATION_MAIL_FAILED: "Nie udało się wysłać zaproszenia. Spróbuj ponownie.",
       LAST_ADMIN: "Zachowaj co najmniej jednego aktywnego administratora.",
       DATABASE_UNAVAILABLE: "Baza danych jest chwilowo niedostępna.",
+<<<<<<< HEAD
       VERSION_CONFLICT:
         "Ustawienia zmieniły się na innym urządzeniu. Wybierz, którą wersję zachować.",
       PAYLOAD_TOO_LARGE: "Wybrane tło przekracza dozwolony limit 8 MB.",
@@ -96,6 +97,11 @@ export async function apiResponse(
       UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
       INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
       IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
+=======
+      VEHICLE_ARCHIVED: "Pojazd jest zarchiwizowany. Przywróć go przed wykonaniem tej operacji.",
+      ALREADY_ARCHIVED: "Pojazd znajduje się już w archiwum.",
+      NOT_ARCHIVED: "Pojazd nie znajduje się w archiwum.",
+>>>>>>> 13f975e (feat(SCRUM-88): archiwizacja i przywracanie pojazdow z zachowaniem historii)
     };
     const baseMessage = messages[code] || "Nie udało się pobrać danych. Spróbuj ponownie.";
     const displayMessage =
