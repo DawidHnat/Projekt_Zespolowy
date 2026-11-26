@@ -25,6 +25,7 @@ from app.modules.auth import accounts, profile
 from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, User
 from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
+from app.modules.fleet.documents import VehicleAttachment
 from app.modules.fleet.sync import account_key
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
@@ -281,8 +282,15 @@ def main():
                     archived_at=None,
                     archived_by=None,
                     archived_reason=None,
+                    photo_version=0,
+                    gross_weight_kg=None,
+                    passenger_seats=None,
+                    tows_heavy_trailer=False,
+                    required_category_override=None,
                 )
             )
+            session.execute(delete(TripAnnotation))
+            session.execute(delete(VehicleAttachment))
             session.flush()
             for model in (DriverAssignment, DriverCategory, Driver):
                 session.execute(delete(model))

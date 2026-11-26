@@ -496,3 +496,16 @@ plus na początku i 7–20 cyfr, ze spacjami/nawiasami/kropkami/myślnikami.
   zanonimizowane kody zdarzeń auth i SMTP.
 - Szczegóły granic prywatności, uprawnień i retencji:
   [SCRUM-114 observability](../docs/security/SCRUM-114-observability.md).
+
+### Zgodność kategorii prawa jazdy z pojazdem (SCRUM-70)
+
+Migracja `0015_license_compatibility` dodaje do `vehicles` pola `gross_weight_kg` (DMC),
+`passenger_seats`, `vehicle_length_m`, `tows_heavy_trailer` oraz `required_category_override`, a do
+`trip_annotations` opcjonalne `driver_id`. Reguły macierzy
+`pl-ustawa-o-kierujacych-v1-pending-po` ([macierz SCRUM-70](../docs/SCRUM-70-license-matrix.md),
+oczekująca na końcowe zatwierdzenie PO) rozróżniają stany `compatible`, `incompatible`
+oraz `unverified` (brak kategorii, brak DMC, brak miejsc lub brak długości autobusu do 16 miejsc nigdy nie daje `compatible`, a sama
+etykieta `"ciężarowy"` bez DMC pozostaje `unverified`). Potwierdzona niezgodność
+blokuje nowe przypisanie (`POST /api/v1/drivers/{id}/assignments`), przypisanie przy
+tworzeniu pojazdu oraz wybór kierowcy w ewidencji (`PATCH /api/v1/trips/{id}/annotation`)
+błędem `409 LICENSE_INCOMPATIBLE`, nie usuwając historycznych przypisań i przejazdów.
