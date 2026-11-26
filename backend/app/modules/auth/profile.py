@@ -11,6 +11,7 @@ from app.core.database import get_session
 from app.core.errors import ApiError
 from app.core.observability import active_metrics
 from app.integrations.mail.client import SmtpError, send_email_confirmation, send_password_changed
+from app.modules.audit.service import record_audit_event
 from app.modules.auth.links import (
     CurrentPassword,
     LinkBody,
@@ -114,6 +115,15 @@ def change_password(
     revoke_sessions(session, locked)
     revoke_recovery_links(session, locked)
     issue_session(request, response, session, locked)
+    record_audit_event(
+        session,
+        entity_type="user_account",
+        entity_id=locked.id,
+        operation="auth.password_changed",
+        actor_id=locked.id,
+        changes={"password_changed": {"before": False, "after": True}},
+        request=request,
+    )
     recipient = locked.email
     session.commit()
     background.add_task(notify_password_changed, recipient, request.app)
@@ -190,6 +200,15 @@ def confirm_email_change(
 def logout_all(request: Request, response: Response, session: SessionDep, user: UserDep):
     locked = locked_current_user(session, request, user)
     revoke_sessions(session, locked)
+    record_audit_event(
+        session,
+        entity_type="user_session",
+        entity_id=locked.id,
+        operation="auth.sessions_revoked",
+        actor_id=locked.id,
+        changes={"revoked_all": {"before": False, "after": True}},
+        request=request,
+    )
     session.commit()
     response.delete_cookie(
         COOKIE_NAME,

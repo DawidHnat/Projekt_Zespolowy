@@ -415,3 +415,27 @@ przed paginacją, a pozostałe osoby mają stabilną kolejność A–Z. Obce UUI
 nie rozszerzają źródła. POST search zwraca te same filtry w agregatach, niezależnie
 od strony; kontakt nadal pozostaje w body. Telefon dopuszcza jeden opcjonalny
 plus na początku i 7–20 cyfr, ze spacjami/nawiasami/kropkami/myślnikami.
+
+### Zgodność kategorii prawa jazdy z pojazdem (SCRUM-70)
+
+Migracja `0015_license_compatibility` dodaje do `vehicles` pola `gross_weight_kg` (DMC),
+`passenger_seats`, `tows_heavy_trailer` oraz `required_category_override`, a do
+`trip_annotations` opcjonalne `driver_id`. Reguły macierzy
+`pl-ustawa-o-kierujacych-v1-pending-po` ([macierz SCRUM-70](../docs/SCRUM-70-license-matrix.md),
+oczekująca na końcowe zatwierdzenie PO) rozróżniają stany `compatible`, `incompatible`
+oraz `unverified` (brak kategorii lub brak DMC nigdy nie daje `compatible`, a sama
+etykieta `"ciężarowy"` bez DMC pozostaje `unverified`). Potwierdzona niezgodność
+blokuje nowe przypisanie (`POST /api/v1/drivers/{id}/assignments`), przypisanie przy
+tworzeniu pojazdu oraz wybór kierowcy w ewidencji (`PATCH /api/v1/trips/{id}/annotation`)
+błędem `409 LICENSE_INCOMPATIBLE`, nie usuwając historycznych przypisań i przejazdów.
+
+## Wspólny dziennik zmian (SCRUM-87)
+
+Chronione endpointy tylko do odczytu `GET /api/v1/audit/events` oraz `GET /api/v1/audit/actors`
+udostępniają paginowany ślad zmian kartoteki pojazdu, przebiegu ręcznego, dokumentów i zdjęć,
+kierowców, przypisań kierowca–pojazd, adnotacji podróży oraz operacji bezpieczeństwa kont i sesji.
+Wpisy powstają w jednej transakcji ze zmianą biznesową; tabela `audit_events` (migracja
+`0016_audit_events`) ma bazodanowy wyzwalacz `append-only` blokujący `UPDATE` i `DELETE`.
+Import WEBFLEET jest oznaczony `actor_type = "import"`. Hasła, tokeny, klucze API, PIN, pełne
+numery kart i surowe współrzędne GPS są wykluczone białą listą pól.
+[Polityka bezpieczeństwa i retencji](../docs/security/SCRUM-87-audit-log.md).
