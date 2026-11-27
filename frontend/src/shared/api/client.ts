@@ -102,6 +102,7 @@ export async function apiResponse(
       UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
       INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
       IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
+      VALIDATION_ERROR: "Popraw zaznaczone pola formularza.",
       VEHICLE_ARCHIVED: "Pojazd jest zarchiwizowany. Przywróć go przed wykonaniem tej operacji.",
       ALREADY_ARCHIVED: "Pojazd znajduje się już w archiwum.",
       NOT_ARCHIVED: "Pojazd nie znajduje się w archiwum.",
