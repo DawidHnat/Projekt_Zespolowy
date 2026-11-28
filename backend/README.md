@@ -210,8 +210,34 @@ z co najmniej 10 s przerwy wymaganej przez raport i z uwzględnieniem `Retry-Aft
 do 60 s. Adapter i diagnostyka pozostają bez automatycznych ponowień. Po
 wyczerpaniu prób API nadal udostępnia ostatni zapisany cache ze statusem źródła
 `degraded` i czasem ostatniego sukcesu.
-Historia przejazdów nie jest jeszcze synchronizowana. Jej import, postoje
-i harmonogram należą do SCRUM-24; adnotacje są kolejnym przyrostem.
+### Import historii pojazdu — SCRUM-24
+
+Importer działa jako oddzielny proces operatora. Po migracji 0012 i uzgodnieniu
+próby dostawcy operator wskazuje wewnętrzne UUID pojazdu oraz od jednego do 93
+zakończonych dni w Europe/Warsaw. Przykład poniżej jest poleceniem **żywego**
+odczytu. W testach używamy wyłącznie atrapy.
+
+```shell
+python -m app.trip_history_control --vehicle 11111111-1111-4111-8111-111111111111   --from 2026-10-24 --through 2026-10-25
+```
+
+Jedna próba przetwarza jeden najwcześniejszy dzień wymagający pobrania. Kolejne
+uruchomienie wznawia pracę po wspólnym limicie 60 s na konto i uwzględnia
+`Retry-After`. PostgreSQL blokuje drugi proces dla konta. Doba liczy 23, 24 lub
+25 godzin. Raport dostawcy filtruje po czasie końca, a API historii pokazuje
+zdarzenia pokrywające wybrany okres. Pokrycie informuje, które dobowe raporty
+odebrano i które mają błąd. Opóźnione zgłoszenie można pobrać ponownie dla jednego
+dnia z `--refresh`; pełna ciągła replikacja pozostaje dalszym zakresem SCRUM-24.
+
+Przejazd zachowuje UUID, adnotację i identyfikację wynikającą z pojedynczego
+znanego przypisania w chwili rozpoczęcia. Przy niejednoznaczności identyfikacja
+pozostaje pusta. Korekty licznika nie są przejazdami. Dystans jest w kilometrach,
+postój ma czasy, czas trwania w sekundach i dostępny opis miejsca. Odczyt
+`/trips/stops` domyślnie obejmuje postoje od 300 s, parametr
+`min_duration_seconds=0` pozwala zobaczyć także krótsze. Zakres operacji i
+jednostki opisuje [dokumentacja WEBFLEET](https://media.webfleet.com/fl_attachment/media/doc/documentations/webfleet.connect-doc-1.74.0.pdf#page=244).
+Rollback aplikacji zachowuje nowe kolumny i tabele. Przed cofnięciem DDL zachowaj
+kopię, ponieważ downgrade usuwa pokrycie, postoje i dodatkowe fakty przejazdu.
 
 ## API floty — SCRUM-19
 
@@ -399,3 +425,20 @@ przed paginacją, a pozostałe osoby mają stabilną kolejność A–Z. Obce UUI
 nie rozszerzają źródła. POST search zwraca te same filtry w agregatach, niezależnie
 od strony; kontakt nadal pozostaje w body. Telefon dopuszcza jeden opcjonalny
 plus na początku i 7–20 cyfr, ze spacjami/nawiasami/kropkami/myślnikami.
+
+## Metryki i bezpieczny identyfikator korelacji (SCRUM-114)
+
+- Każde żądanie HTTP oraz cykl workera synchronizacji posiada ograniczony
+  identyfikator korelacji (`X-Correlation-ID`, akceptowane `^[A-Za-z0-9._-]{8,64}$`,
+  w przeciwnym razie losowe `uuid4().hex`), zwracany w nagłówku odpowiedzi,
+  w `error.correlation_id` dla błędów `5xx` oraz w bezpiecznych logach błędów `5xx` i synchronizacji.
+- `GET /api/v1/observability/metrics` (`?format=json` lub `?format=prometheus`)
+  wymaga uwierzytelnionego konta z rolą `admin` (`403 FORBIDDEN` dla `editor`
+  i `viewer`). Udostępnia `api_up`, liczniki i `p95` żądań HTTP po szablonach tras,
+  stan puli połączeń DB, wiek i kody synchronizacji WEBFLEET, wolne miejsce na dysku,
+  stan znaczników backupu/odtworzenia (`not_configured` z `deferred_to: "SCRUM-84"`
+  gdy `FLEET_FLOW_BACKUP_STATE` jest puste), dni ważności certyfikatu TLS
+  (`TLS_CERT_PATH`, progi `TLS_WARNING_DAYS=21` i `TLS_CRITICAL_DAYS=7`) oraz
+  zanonimizowane kody zdarzeń auth i SMTP.
+- Szczegóły granic prywatności, uprawnień i retencji:
+  [SCRUM-114 observability](../docs/security/SCRUM-114-observability.md).
