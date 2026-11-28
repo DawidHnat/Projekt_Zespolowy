@@ -251,6 +251,14 @@ jobs:
       matrix:
         profile: [desktop, mobile]
         shard: [1, 2]
+        include:
+          # Run map recovery on the lighter standard shard of each profile.
+          - profile: desktop
+            shard: 2
+            synthetic_map: true
+          - profile: mobile
+            shard: 1
+            synthetic_map: true
     services:
       postgres:
         image: postgres:17-alpine
@@ -312,48 +320,32 @@ jobs:
         id: browser-tests
         run: npm run test:e2e -- --project=${{ matrix.profile }} --shard=${{ matrix.shard }}/2
         working-directory: frontend
-      - name: Write credential-free E2E summary
-        if: always()
-        env:
-          PROFILE: ${{ matrix.profile }}
-          SHARD: ${{ matrix.shard }}
-          TEST_OUTCOME: ${{ steps.browser-tests.outcome }}
-        run: >-
-          python3 tools/validate_e2e_evidence.py summarize
-          --profile "$PROFILE" --shard "$SHARD" --report frontend/test-results/results.xml
-          --output e2e-proof/summary.json
       - name: Build synthetic map test frontend
-        if: matrix.shard == 1
+        if: matrix.synthetic_map == true
         run: npm run build
         env:
           VITE_MAPBOX_TOKEN: pk.fleetflowsynthetic
         working-directory: frontend
       - name: Run synthetic map recovery for this profile
-        if: matrix.shard == 1
+        if: matrix.synthetic_map == true
         run: time npx playwright test e2e/map-provider-recovery.spec.ts --project=${{ matrix.profile }} --reporter=list,junit --output=test-results/map-recovery
         env:
           E2E_SYNTHETIC_MAP: 'true'
           PLAYWRIGHT_JUNIT_OUTPUT_FILE: test-results/map-recovery-results.xml
         working-directory: frontend
-      - name: Require both executed synthetic map scenarios
-        if: matrix.shard == 1
+      - name: Write credential-free E2E summary
+        if: always()
         env:
           PROFILE: ${{ matrix.profile }}
+          SHARD: ${{ matrix.shard }}
+          SYNTHETIC_MAP: ${{ matrix.synthetic_map }}
+          TEST_OUTCOME: ${{ steps.browser-tests.outcome }}
         run: |
-          python3 - <<'PYTHON'
-          import os
-          import xml.etree.ElementTree as ET
-          from tools.validate_e2e_evidence import ALLOWED_SKIPS
-
-          cases = ET.parse("frontend/test-results/map-recovery-results.xml").findall(".//testcase")
-          failed = [case for case in cases if any(case.find(tag) is not None for tag in ("failure", "error", "skipped"))]
-          print(f"Synthetic map recovery: {len(cases) - len(failed)} PASS / {len(cases)} cases")
-          if failed or sorted(case.get("name", "") for case in cases) != sorted(ALLOWED_SKIPS):
-              raise SystemExit("Expected two executed, passing map recovery cases per profile")
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
-              summary.write(f"### Synthetic map recovery ({os.environ['PROFILE']})\n\n"
-                            f"{len(cases)} PASS, 0 SKIP on `{os.environ['GITHUB_SHA']}`\n")
-          PYTHON
+          args=(--profile "$PROFILE" --shard "$SHARD" --report frontend/test-results/results.xml)
+          if [[ "$SYNTHETIC_MAP" == 'true' ]]; then
+            args+=(--map-report frontend/test-results/map-recovery-results.xml)
+          fi
+          python3 tools/validate_e2e_evidence.py summarize "${args[@]}" --output e2e-proof/summary.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -416,7 +408,9 @@ jobs:
           pattern: e2e-results-*-${{ github.sha }}
           path: e2e-proof
       - name: Require successful execution of both full E2E profiles across four shards
-        run: python3 tools/validate_e2e_evidence.py validate-shards --proof e2e-proof
+        run: |
+          set -o pipefail
+          python3 tools/validate_e2e_evidence.py validate-shards --proof e2e-proof | tee -a "$GITHUB_STEP_SUMMARY"
 
   deploy:
     name: Deploy development server

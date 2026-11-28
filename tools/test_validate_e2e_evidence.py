@@ -3,7 +3,14 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from validate_e2e_evidence import ALLOWED_SKIPS, summarize, summarize_shard, validate, validate_shards
+from validate_e2e_evidence import (
+    ALLOWED_SKIPS,
+    MAP_RECOVERY_SPEC,
+    summarize,
+    summarize_shard,
+    validate,
+    validate_shards,
+)
 
 
 class EvidenceTests(unittest.TestCase):
@@ -72,7 +79,6 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(evidence, "desktop", "a" * 40)
 
-
     def shards(self):
         def report(shard, offset, total, skipped, labels):
             return {
@@ -83,7 +89,9 @@ class EvidenceTests(unittest.TestCase):
                 "skipped": skipped,
                 "allowed_skips": labels,
                 "case_ids": [f"{i:064x}" for i in range(offset, offset + total)],
+                "map_recovery": ["online", "retry"] if shard == 2 else [],
             }
+
         return [report(1, 0, 45, 0, []), report(2, 45, 44, 2, ["online", "retry"])]
 
     def test_complete_shards_preserve_full_profile(self):
@@ -117,6 +125,32 @@ class EvidenceTests(unittest.TestCase):
         second.update(total=43, passed=41, case_ids=second["case_ids"][:-1])
         with self.assertRaises(ValueError):
             validate_shards([first, second], "desktop", "a" * 40)
+
+    def test_missing_duplicate_or_invalid_map_recovery_evidence_is_rejected(self):
+        for target, labels in ((1, ["online", "retry"]), (2, []), (2, ["retry", "retry"]), (2, None)):
+            with self.subTest(target=target, labels=labels), self.assertRaisesRegex(ValueError, "map recovery"):
+                reports = self.shards()
+                reports[target - 1]["map_recovery"] = labels
+                validate_shards(reports, "desktop", "a" * 40)
+
+    def test_synthetic_map_report_requires_both_cases_to_pass(self):
+        suite = ET.Element("testsuite")
+        for title in ALLOWED_SKIPS:
+            ET.SubElement(suite, "testcase", classname=MAP_RECOVERY_SPEC, name=title)
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "map.xml"
+            with self.assertRaisesRegex(ValueError, "Missing synthetic map"):
+                summarize_shard(report, "desktop", "a" * 40, "success", 2, report)
+            ET.ElementTree(suite).write(report)
+            evidence = summarize_shard(report, "desktop", "a" * 40, "success", 2, report)
+            self.assertEqual(evidence["map_recovery"], ["online", "retry"])
+            for outcome in ("skipped", "failure", "error"):
+                with self.subTest(outcome=outcome):
+                    result = ET.SubElement(suite[0], outcome)
+                    ET.ElementTree(suite).write(report)
+                    with self.assertRaisesRegex(ValueError, "unsuccessful synthetic map"):
+                        summarize_shard(report, "desktop", "a" * 40, "success", 2, report)
+                    suite[0].remove(result)
 
     def test_shard_summary_exports_only_hashed_test_identities(self):
         suite = ET.Element("testsuite")

@@ -1,4 +1,4 @@
-"""Validate the credential-free evidence from one full browser profile."""
+"""Validate credential-free browser evidence for the desktop and mobile profiles."""
 
 import argparse
 import hashlib
@@ -11,30 +11,37 @@ from pathlib import Path
 # the two map-recovery cases are intentionally skipped in the tokenless build.
 # Raise this floor when new mandatory cases are added; do not lower silently.
 MINIMUM_TOTAL = 89
+MAP_RECOVERY_SPEC = "map-provider-recovery.spec.ts"
 ALLOWED_SKIPS = {
     "recovers a map style after 503 on retry without losing selection": "retry",
     "recovers a map style after 503 on online without losing selection": "online",
 }
 
 
-def summarize(report: Path, profile: str, sha: str, outcome: str) -> dict:
-    cases = ET.parse(report).findall(".//testcase") if report.is_file() else []
-    identities = [
-        (case.get("classname", ""), case.get("name", "")) for case in cases
-    ]
+def case_identity(case: ET.Element) -> tuple[str, str]:
+    return case.get("classname", "").replace(chr(92), "/"), case.get("name", "")
+
+
+def map_recovery_label(identity: tuple[str, str]) -> str | None:
+    filename, title = identity
+    if filename.rsplit("/", 1)[-1] == MAP_RECOVERY_SPEC:
+        return ALLOWED_SKIPS.get(title)
+    return None
+
+
+def summarize_cases(cases: list[ET.Element], profile: str, sha: str, outcome: str) -> dict:
+    identities = [case_identity(case) for case in cases]
     failed = 0
     skipped = 0
     allowed = []
     unexpected = 0
-    for case in cases:
+    for case, identity in zip(cases, identities, strict=True):
         if any(case.find(tag) is not None for tag in ("failure", "error")):
             failed += 1
         elif case.find("skipped") is not None:
             skipped += 1
-            filename = case.get("classname", "").replace(chr(92), "/").split("/")[-1]
-            title = case.get("name", "")
-            label = ALLOWED_SKIPS.get(title)
-            if filename == "map-provider-recovery.spec.ts" and label:
+            label = map_recovery_label(identity)
+            if label:
                 allowed.append(label)
             else:
                 unexpected += 1
@@ -50,6 +57,11 @@ def summarize(report: Path, profile: str, sha: str, outcome: str) -> dict:
         "unexpected_skips": unexpected,
         "duplicate_cases": len(identities) - len(set(identities)),
     }
+
+
+def summarize(report: Path, profile: str, sha: str, outcome: str) -> dict:
+    cases = ET.parse(report).findall(".//testcase") if report.is_file() else []
+    return summarize_cases(cases, profile, sha, outcome)
 
 
 def validate(evidence: dict, profile: str, sha: str) -> None:
@@ -72,17 +84,37 @@ def validate(evidence: dict, profile: str, sha: str) -> None:
         raise ValueError(f"Incomplete or unsuccessful E2E profile: {profile}")
 
 
-def summarize_shard(report: Path, profile: str, sha: str, outcome: str, shard: int) -> dict:
-    evidence = summarize(report, profile, sha, outcome)
+def summarize_map_recovery(report: Path) -> list[str]:
+    if not report.is_file():
+        raise ValueError("Missing synthetic map recovery report")
+    cases = ET.parse(report).findall(".//testcase")
+    labels = []
+    for case in cases:
+        label = map_recovery_label(case_identity(case))
+        if label is None or any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+            raise ValueError("Invalid or unsuccessful synthetic map recovery case")
+        labels.append(label)
+    if sorted(labels) != sorted(ALLOWED_SKIPS.values()):
+        raise ValueError("Expected both synthetic map recovery cases to pass")
+    return sorted(labels)
+
+
+def summarize_shard(
+    report: Path, profile: str, sha: str, outcome: str, shard: int, map_report: Path | None = None
+) -> dict:
     cases = ET.parse(report).findall(".//testcase") if report.is_file() else []
+    evidence = summarize_cases(cases, profile, sha, outcome)
     # Export only hashes of static test identities, never JUnit logs or test data.
     identities = [
-        hashlib.sha256(
-            json.dumps([case.get("classname", ""), case.get("name", "")]).encode("utf-8")
-        ).hexdigest()
+        hashlib.sha256(json.dumps(case_identity(case)).encode("utf-8")).hexdigest()
         for case in cases
     ]
-    return {**evidence, "shard": shard, "case_ids": sorted(identities)}
+    return {
+        **evidence,
+        "shard": shard,
+        "case_ids": sorted(identities),
+        "map_recovery": summarize_map_recovery(map_report) if map_report is not None else [],
+    }
 
 
 def validate_shards(reports: list[dict], profile: str, sha: str) -> dict:
@@ -91,6 +123,7 @@ def validate_shards(reports: list[dict], profile: str, sha: str) -> dict:
     counts = ("total", "passed", "failed", "skipped", "unexpected_skips", "duplicate_cases")
     seen_shards = set()
     seen_cases = set()
+    map_recovery_reports = 0
     combined = {key: 0 for key in counts}
     combined.update(profile=profile, sha=sha, outcome="success", allowed_skips=[])
     for report in reports:
@@ -129,10 +162,17 @@ def validate_shards(reports: list[dict], profile: str, sha: str) -> dict:
             or bool(seen_cases.intersection(ids))
         ):
             raise ValueError(f"Incomplete, unsuccessful or overlapping shard {profile}/{shard}")
+        map_recovery = report.get("map_recovery")
+        if map_recovery == sorted(ALLOWED_SKIPS.values()):
+            map_recovery_reports += 1
+        elif map_recovery != []:
+            raise ValueError(f"Invalid synthetic map recovery evidence for {profile}/{shard}")
         seen_cases.update(ids)
         for key in counts:
             combined[key] += report[key]
         combined["allowed_skips"].extend(skips)
+    if map_recovery_reports != 1:
+        raise ValueError(f"Expected exactly one successful synthetic map recovery report for {profile}")
     combined["allowed_skips"].sort()
     # The original full-profile floor and exact skip allowlist remain mandatory.
     validate(combined, profile, sha)
@@ -145,6 +185,7 @@ def main() -> None:
     parser.add_argument("--shard", type=int, choices=(1, 2))
     parser.add_argument("--profile", choices=("desktop", "mobile"))
     parser.add_argument("--report", type=Path)
+    parser.add_argument("--map-report", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--proof", type=Path)
     args = parser.parse_args()
@@ -152,11 +193,18 @@ def main() -> None:
     if args.mode == "summarize":
         if not args.profile or args.report is None or args.output is None:
             parser.error("summarize requires --profile, --report and --output")
+        if args.map_report is not None and args.shard is None:
+            parser.error("--map-report requires --shard")
         outcome = os.environ.get("TEST_OUTCOME", "skipped")
-        if args.shard is None:
-            evidence = summarize(args.report, args.profile, sha, outcome)
-        else:
-            evidence = summarize_shard(args.report, args.profile, sha, outcome, args.shard)
+        try:
+            if args.shard is None:
+                evidence = summarize(args.report, args.profile, sha, outcome)
+            else:
+                evidence = summarize_shard(
+                    args.report, args.profile, sha, outcome, args.shard, args.map_report
+                )
+        except (ET.ParseError, ValueError) as error:
+            raise SystemExit(str(error)) from None
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(evidence) + "\n", encoding="utf-8")
         print(json.dumps(evidence))
@@ -178,7 +226,10 @@ def main() -> None:
                     evidence = validate_shards(reports, profile, sha)
                 except ValueError as error:
                     raise SystemExit(str(error)) from None
-                print(f"{profile}: {evidence['passed']} PASS, {evidence['skipped']} expected SKIP")
+                print(
+                    f"{profile}: {evidence['passed']} PASS, {evidence['skipped']} expected SKIP, "
+                    f"{len(ALLOWED_SKIPS)} synthetic map recovery PASS"
+                )
             return
         for profile in ("desktop", "mobile"):
             path = args.proof / f"e2e-results-{profile}-{sha}" / "summary.json"
