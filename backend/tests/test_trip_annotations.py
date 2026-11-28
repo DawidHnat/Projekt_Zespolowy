@@ -12,11 +12,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.engine import make_url
 
-from app.core.models import Vehicle
+from app.core.models import Driver, Vehicle
 from app.core.settings import Settings
 from app.main import create_app
 from app.modules.auth.models import User
 from app.modules.auth.service import aware, current_user
+from app.modules.drivers.compatibility import HISTORICAL_ASSIGNMENT_WARNING
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip, TripAnnotation
 
@@ -108,6 +109,56 @@ def test_partial_patch_clear_and_optimistic_conflict(stored_trip):
     assert second["purpose"] is None and second["description"] == "Opis" and second["version"] == 3
     third = patch(client, trip_id, version=3, description=" \n ").json()
     assert third["description"] is None and third["version"] == 4
+
+
+def test_history_and_mileage_preserve_source_facts_and_manual_driver(stored_trip):
+    app, client, vehicle_id, trip_id = stored_trip
+    with app.state.sessions() as session:
+        source = account_key(app.state.settings.webfleet_account)
+        imported = Driver(source_account=source, display_name="Kierowca z historii")
+        manual = Driver(source_account=source, display_name="Kierowca wskazany ręcznie")
+        session.add_all([imported, manual])
+        session.flush()
+        trip = session.get(Trip, UUID(trip_id))
+        trip.driver_id = imported.id
+        trip.start_address = "Początek testowy"
+        trip.end_address = "Koniec testowy"
+        session.add(
+            TripAnnotation(
+                trip_id=trip.id,
+                driver_id=manual.id,
+                purpose="Odbiór",
+                version=2,
+                updated_by=session.scalar(select(User)).id,
+                updated_at=START,
+            )
+        )
+        imported_id, manual_id = str(imported.id), str(manual.id)
+        session.commit()
+
+    detail = client.get(f"/api/v1/trips/{trip_id}")
+    history = client.get(
+        "/api/v1/trips",
+        params={
+            "vehicle_id": vehicle_id,
+            "from": START.isoformat(),
+            "to": (START + timedelta(hours=2)).isoformat(),
+        },
+    )
+    mileage = client.get(
+        "/api/v1/trips/mileage",
+        params={"vehicle_id": vehicle_id, "from_day": "2026-01-10", "through": "2026-01-10"},
+    )
+    assert [response.status_code for response in (detail, history, mileage)] == [200, 200, 200]
+    for payload in (detail.json(), history.json()["items"][0], mileage.json()["items"][0]):
+        assert payload["vehicle_name"] == "Pojazd testowy"
+        assert payload["start_address"] == "Początek testowy"
+        assert payload["end_address"] == "Koniec testowy"
+        assert payload["driver_id"] == imported_id
+        annotation = payload["annotation"]
+        assert annotation["driver_id"] == manual_id
+        assert annotation["driver"]["display_name"] == "Kierowca wskazany ręcznie"
+        assert annotation["driver"]["historical_warning"] == HISTORICAL_ASSIGNMENT_WARNING
 
 
 @pytest.mark.parametrize(
