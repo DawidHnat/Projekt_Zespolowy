@@ -157,6 +157,9 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         "POST", "/auth/login", json={"username": "test-user", "password": "synthetic-test-password"}
     )
     check("GET", "/auth/me")
+    metrics_payload = check("GET", "/observability/metrics")
+    assert metrics_payload["api_up"] == 1
+    assert metrics_payload["backup"]["status"] == "not_configured"
     assert check("GET", "/fleet/refresh")["enabled"] is False
     assert check("POST", "/fleet/refresh")["result"] == "disabled"
     payload = check("GET", "/fleet/vehicles")
@@ -189,6 +192,20 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
             "to": now.isoformat(),
             "page_size": 1,
         },
+    )
+    check(
+        "GET",
+        "/trips/stops",
+        params={
+            "vehicle_id": vehicle,
+            "from": (now - timedelta(hours=1)).isoformat(),
+            "to": now.isoformat(),
+        },
+    )
+    day = now.astimezone(ZoneInfo("Europe/Warsaw")).date()
+    check("GET", "/trips/mileage", params={"vehicle_id": vehicle, "from_day": day, "through": day})
+    check(
+        "GET", "/analytics/usage", params={"vehicle_ids": vehicle, "from_day": day, "through": day}
     )
     detail = check("GET", "/trips/{id}", f"/trips/{trip}")
     assert detail["duration_seconds"] == 600 and detail["distance_km"] == 12.5
