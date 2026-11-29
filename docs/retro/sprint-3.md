@@ -1,6 +1,6 @@
 # Retrospektywa Sprintu 3
 
-**Stan przygotowania 28.11.2026.** PO potwierdził w czacie, że Review i retro
+**Stan przygotowania 29.11.2026.** PO potwierdził 28.11 w czacie, że Review i retro
 jeszcze się nie odbyły. Nie ma podpisanego protokołu, uczestników, wniosków
 ani wyników ankiety. Uzupełniamy je dopiero po rzeczywistym spotkaniu.
 [SCRUM-175](https://fleet-flow.atlassian.net/browse/SCRUM-175) pozostaje Gotowe
@@ -27,14 +27,18 @@ wybranej SCRUM-48 i omówienia wyników przez zespół. [Pełna tabela DoD i pom
 | --- | ---: | ---: | ---: | ---: |
 | 21.11, 22:50:22 — pierwszy | 25 | 13 | 3 | 0 |
 | 28.11, 18:45:22 — faktyczny wcześniejszy odczyt | 15 | 11 | 2 (#205, #208) | 0 |
-| 28.11, od 22:50:22 — termin pełnych siedmiu dni | BLOCKED | BLOCKED | BLOCKED | BLOCKED |
+| 29.11, 08:03:03 — rzeczywisty pomiar po siedmiu dniach | 16 | 11 | 2 (#205, #208) | 0 |
 
 Drugi wiersz wykonano po 163,9169 h; nie przypisujemy mu planowanej godziny
 22:50 ani pełnych 168 h. Wyłączenia i definicja odpowiedzi pozostają zgodne
 z pierwszym pomiarem. [Migawka z SHA i linkami odpowiedzi](../evidence/SCRUM-128-2026-11-28.json).
 Różnica wcześniejszych odczytów: −10 otwartych, −2 gotowe, −1 bez odpowiedzi,
 bez zmiany liczby ponad 24 h. Nie zastępuje to dyskusji zespołu ani review
-aktualnych rewizji. Czaja odpowiada za odczyt po terminie i zapis omówienia.
+aktualnych rewizji. Pomiar po siedmiu dniach wykonano **29.11 o 08:03:03 CET**,
+po 177,2115 h, czyli później niż planowane 28.11, 22:50:22. [Druga migawka](../evidence/SCRUM-128-2026-11-29.json).
+Nie dopisujemy wyniku pod planowaną godziną. Wynik względem pierwszego odczytu:
+−9 otwartych, −2 gotowe, −1 bez odpowiedzi, 0 zmiany ponad 24 h.
+Czaja zapisuje omówienie zespołu; pełny DoD Story nadal pozostaje otwarty.
 
 [Zapis ustaleń retrospektywy S2](sprint-2.md).
 
@@ -78,7 +82,7 @@ Dla aktywnego Sprintu 3 wynik jest odczytem wstępnym.
 | --- | --- | ---: |
 | 1 | SCRUM-5 (8), SCRUM-15 (8), SCRUM-16 (5), SCRUM-83 (3) | 24 SP |
 | 2 | SCRUM-91 (5) | 5 SP |
-| 3 | Odczyt z 28.11.2026 · 27 zgłoszeń: 8 Gotowe, 10 W toku, 9 W trakcie weryfikacji. 11 Story o łącznej estymacie 68 SP, żadna Story w kategorii Gotowe | 0 SP wstępnie |
+| 3 | Odczyt z 29.11.2026 · 27 zgłoszeń: 8 Gotowe, 10 W toku, 9 W trakcie weryfikacji. 11 Story o łącznej estymacie 68 SP, żadna Story w kategorii Gotowe | 0 SP wstępnie |
 
 Odczyt można powtórzyć w Jira dla `project = SCRUM AND issuetype = Story`
 z warunkiem `sprint = 1`, `sprint = 3` i `sprint = 4`. Daty statusu Gotowe
@@ -116,7 +120,8 @@ dostępność, pojemność, cel i decyzje o otwartych pozycjach S3.
 | Zamknięcie S3 | Czas zamknięcia Jira, ukończone Story, końcowe SP i linki QA |
 | Decyzja S4 | Uzgodniony cel, zakres, SP, pojemność oraz decyzja o przenoszonych pracach |
 
-Wszystkie cztery wiersze pozostają otwarte do faktycznych ustaleń.
+Pomiar po siedmiu dniach jest już dostarczony; jego omówienie oraz pozostałe
+ustalenia w czterech wierszach pozostają otwarte do faktycznych spotkań.
 Wynik ankiety zapisujemy najwyżej jako agregaty; każdy oddaje swój wkład
 we własnym imieniu. SCRUM-176 pozostaje propozycją działania do przyjęcia
 przez zespół, z parą funkcji i autorami wskazanymi na Planningu S4.

@@ -1,10 +1,18 @@
-# Przegląd Sprintu 3 · stan dowodów 28.11.2026
+# Przegląd Sprintu 3 · stan dowodów 29.11.2026
 
 [Sprint 3 w Jirze](https://fleet-flow.atlassian.net/jira/software/projects/SCRUM/boards/1)
 rozpoczęto 20.11.2026 o 07:15:30.480 CET; planowany koniec to
 27.11.2026 o 23:59:59.999 CET. Sprint nadal jest aktywny.
 **PO potwierdził 28.11 w czacie: Review i retro jeszcze się nie odbyły.**
 Ten dokument jest pakietem dowodów, bez podpisu spotkania, demo i akceptacji QA.
+
+Aktualizacja 29.11: Jira nadal ma aktywny S3, przyszły S4 i te same otwarte
+odbiory; nie znaleziono późniejszego protokołu spotkań ani QA. Pomiar kolejki
+po siedmiu dniach wykonano faktycznie **29.11 o 08:03:03 CET**, po 177,2115 h:
+16 otwartych, 11 gotowych, 2 bez odpowiedzi, 0 ponad 24 h. [Migawka](evidence/SCRUM-128-2026-11-29.json).
+Publiczny odczyt SHA/readiness z 28.11 pozostaje ostatnim zaliczonym odczytem
+agenta; ponowienie 29.11 było BLOCKED przez reset połączenia. Nie oznacza to
+potwierdzonej awarii aplikacji. Main nadal wskazuje `13a40c3` w API GitHub.
 
 ## Aktualny stan i następny krok
 
@@ -26,7 +34,7 @@ do potwierdzenia Dawidowi; nie jest to deklaracja wykonania wdrożenia SMTP.
 
 | Przyrost do odebrania | Dowód / rzeczywisty stan | Właściciel i warunek powrotu |
 | --- | --- | --- |
-| SCRUM-182 / [#208](https://github.com/DawidHnat/Projekt_Zespolowy/pull/208) | Nowy head `24c534996d90ba829a0e10427f1196dc8bf37c12` po zwykłym merge main. [Pierwsze nowe CI](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46172315416/attempts/1) FAIL: desktop 96 PASS / 1 FAIL / 2 dozwolone SKIP, test odtworzenia akcentu preferencji. Backend, build i mobile PASS. Jednorazowy retest tego samego SHA uruchomiony. Zielony wynik `4a857e21` jest historyczny. Brak niezależnego review. | Czaja: kod; Dawid: review i uzgodnienie operacji. BLOCKED do aktualnego review/CI oraz odbioru przełączenia i powrotu. |
+| SCRUM-182 / [#208](https://github.com/DawidHnat/Projekt_Zespolowy/pull/208) | Head `24c534996d90ba829a0e10427f1196dc8bf37c12`, baza main `13a40c3`. [Aktualne CI po retestach](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46172315416/attempts/2) PASS, w tym Required CI. Desktop: 97 PASS / 0 FAIL / 2 dozwolone SKIP, syntetyczna mapa 2/2. [Pierwszy run](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46172315416/attempts/1) pozostaje FAIL testu odtworzenia akcentu; przyczyny nie ustalono. Brak niezależnego review. | Czaja: kod; Dawid: aktualny review i uzgodnienie operacji. BLOCKED do review oraz odbioru przełączenia i powrotu. |
 | SCRUM-48 → SCRUM-49 / #161, #162 | #162 scalono do #161, a #161 do main w `e19a713`; kod potwierdzania adresu jest w drzewie `13a40c3`. Dawid zatwierdził końcowe `97973e2`. Brak scalenia nie jest już blokadą. | Marcel: pełne AC na wspólnym wydaniu; PO: odbiór zakresu. BLOCKED do QA i SMTP. [Poprawiony opis blokady](https://fleet-flow.atlassian.net/browse/SCRUM-49?focusedCommentId=10414). |
 | SCRUM-180 / [#205](https://github.com/DawidHnat/Projekt_Zespolowy/pull/205) | `14c4185`, baza `13a40c3`, [CI PASS](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46166039389). 4:18 zamiast 6:08, ale 23,27 zamiast 19,25 min runnerów; pojedyncze przebiegi. | Czaja przypisany, W trakcie weryfikacji. Dawid: aktualny review i dowód ochrony main. Poza 27 kartami S3. |
 | Historia / [#191](https://github.com/DawidHnat/Projekt_Zespolowy/pull/191) | `452642d5`, CI PASS, ale statyczny FAIL: `reconcile_day` fizycznie usuwa nieopisane przejazdy i brakujące postoje wbrew [soft-withdrawal](https://github.com/DawidHnat/Projekt_Zespolowy/pull/191#issuecomment-7225106648). [Request changes](https://github.com/DawidHnat/Projekt_Zespolowy/pull/191#pullrequestreview-6099414034). | Nazarewicz poprawka, Dawid kontrakt/review; wymagany test dwóch kompletnych raportów, ponowienia i powrotu obu rodzajów rekordów na izolowanym PostgreSQL. |
@@ -37,13 +45,15 @@ do potwierdzenia Dawidowi; nie jest to deklaracja wykonania wdrożenia SMTP.
 | SCRUM-120 / [#207](https://github.com/DawidHnat/Projekt_Zespolowy/pull/207) | `49c4c63`, draft. PO przekazał decyzję podziału agentowi; wydzielono [SCRUM-183](https://fleet-flow.atlassian.net/browse/SCRUM-183) poza sprintem. | Marcel: osobny klucz w gałęzi i opis zakresu dokumentacji, aktualizacja main/CI; Dawid review. SCRUM-120 i polityki pozostają otwarte. |
 
 Cztery rzeczywiste wiadomości wysłano z lokalnej FastAPI i odebrano w SPAM.
-To nie jest wynik VPS, Inbox ani ręcznego QA. Nowa wysyłka wymaga osobnego
-polecenia PO i potwierdzenia testowej skrzynki. Gdy klasyfikacja nadal blokuje
-odbiór, PO przekazuje jedynie zanonimizowane SPF/DKIM/DMARC i klasyfikację
-Outlook, bez adresu, tokenów i treści wiadomości.
+PO potwierdził 28.11 w czacie, że dostawa jest akceptowana, a SPAM nie blokuje
+odbioru tego zakresu. Ten element odhaczono; nie jest to wynik VPS, Inbox ani
+ręcznego QA. Nowa wysyłka wymaga osobnego polecenia PO i potwierdzenia skrzynki.
+Wygląd i stopkę PO wykona później w osobnym
+[SCRUM-184](https://fleet-flow.atlassian.net/browse/SCRUM-184), przypisanym
+Jakubowi Czai w backlogu, bez zmiany sprintu i bez blokowania dostawy.
 
-[Pełna tabela DoD SCRUM-48 i faktyczny pomiar kolejki](evidence/SCRUM-128-2026-11-28.md).
-Stan Jiry S3: 27 kart — 8 Gotowe, 10 W toku, 9 W trakcie weryfikacji;
+[Pełna tabela DoD SCRUM-48 i oba faktyczne pomiary kolejki](evidence/SCRUM-128-2026-11-28.md).
+Stan Jiry S3 ponownie odczytany 29.11: 27 kart — 8 Gotowe, 10 W toku, 9 W trakcie weryfikacji;
 11 Story / 68 SP i 0 SP Story wstępnie. Końcowy wynik ustalamy po rzeczywistym
 zamknięciu, według jego czasu i historii statusów, bez sumowania rodziców i dzieci.
 
@@ -75,6 +85,13 @@ i wspólnego scenariusza. Poprawka Marcela `91fc665e395b8f3336ac1a5b81788ce53cce
 jest przodkiem main, ale pochodzi z **16.11.2026, 17:30:05 CET**.
 Nie zaliczamy jej do wkładu w oknie S3. Inny wkład w tym oknie lub inną parę
 potwierdza zespół; agent nie dopisuje cudzych podpisów.
+
+PO 28.11 nie zna dodatkowego wymogu okna autorstwa. Kryteria SCRUM-178 mówią
+o dwóch rzeczywistych wkładach na main i demonstracji, bez jawnego ograniczenia
+dat wkładu. Nie dokładamy nowego warunku do technicznego odbioru; ewentualny
+szczegół kursowy pozostaje do sprawdzenia w źródłowej treści zadania przez PO
+i Dawida. Nie znaleziono rozstrzygającego źródła w przejrzanych materiałach
+oddania. Brak demo i niezależnego SCRUM-152 nadal blokuje pełny odbiór.
 
 ## Blokada
 
