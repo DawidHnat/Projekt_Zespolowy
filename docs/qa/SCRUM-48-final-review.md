@@ -25,6 +25,13 @@ zamknięcie obejmuje właściwe kryteria Story i nie jest automatycznym skutkiem
 merge SCRUM-185. Operacje SMTP/powrotu zachowują własny wynik w SCRUM-182.
 Ta decyzja nie dopisuje PASS ani nie zmienia estymaty lub sprintu rodzica.
 
+PO doprecyzował 30.11: ręczne QA nowych funkcji jest jednym większym
+odbiorem na koniec sprintu, nie osobną bramą każdej implementacji lub Story.
+Reviewer ocenia kompletność kodu i automatycznych testów, PO rozlicza pełny
+zakres Story, a Marcel zachowuje niezależny rzeczywisty wynik w SCRUM-152.
+Brak ręcznego wyniku nie jest PASS; nie wstrzymuje jednak sam w sobie
+zamknięcia kompletnej implementacji. Wykryta regresja ma własną kartę i PR.
+
 ### Warunki Gotowe zadania implementacyjnego SCRUM-185
 
 - [ ] Reviewer potwierdził cały zadeklarowany zakres implementacji oraz mapę AC do kodu/testów.
@@ -76,7 +83,7 @@ z kodem. Obecność testu nie jest podpisem wykonania niezależnego odbioru.
 | Logowanie loginem/e-mailem i odmowy | Aktywne konto loguje się oboma identyfikatorami, pozostałe stany są odrzucane neutralnie; identyfikatory Unicode i limity zachowują spójność | [test_accounts.py](../../backend/tests/test_accounts.py): aktywacja, Unicode i `test_email_alias_shares_rate_bucket_and_ambiguous_legacy_email_is_neutral`; [test_auth.py](../../backend/tests/test_auth.py) |
 | Macierz ról i egzekwowanie API | Każda operacja administracyjna wymaga admin; editor/viewer i anonimowy nie odczytują ani nie zmieniają kont przez bezpośrednie API | Macierz PO z 21.11 w [SCRUM-48.md](SCRUM-48.md); `test_admin_authorization_applies_to_every_account_operation` w [test_accounts.py](../../backend/tests/test_accounts.py) i E2E z odmową 403 |
 | Zmiana roli/blokada i ostatni administrator | Dotychczasowe sesje tracą dostęp; ponowne logowanie respektuje stan/rolę; również przy równoległych operacjach pozostaje aktywny administrator | `test_role_and_blocking_revoke_existing_sessions_and_preserve_last_admin`, `test_postgres_concurrent_admin_changes_cannot_remove_both_admins` w [test_accounts.py](../../backend/tests/test_accounts.py) |
-| QA, testy API/UI, CI i niezależne review | Marcel potwierdza wymagane przypadki na jednym wskazanym SHA; inny developer zatwierdza końcowy zakres; wszystkie wymagane kontrole zielone | [Procedura i przypadki QA](SCRUM-48.md), [test_accounts.py](../../backend/tests/test_accounts.py), [E2E](../../frontend/e2e/account-administration.spec.ts); wynik człowieka do zapisania poniżej lub w [SCRUM-152](https://fleet-flow.atlassian.net/browse/SCRUM-152) dla samego zakresu kont |
+| Testy API/UI, CI i niezależne review; QA sprintu osobno | Inny developer potwierdza kompletność kodu/testów i końcowe CI; Marcel wykonuje ręczne scenariusze w zbiorczej regresji sprintu | [test_accounts.py](../../backend/tests/test_accounts.py), [E2E](../../frontend/e2e/account-administration.spec.ts), [scenariusze do QA sprintu](SCRUM-48.md); ręczny wynik wyłącznie w [SCRUM-152](https://fleet-flow.atlassian.net/browse/SCRUM-152), bez osobnego podpisu QA tej Story przed Gotowe |
 
 Migracje/restore mają zachowane dowody w #161 i
 [tabeli SCRUM-128](https://fleet-flow.atlassian.net/browse/SCRUM-128?focusedCommentId=10585).
@@ -86,14 +93,14 @@ nie przypisujemy historycznemu wynikowi nowego czasu wykonania.
 ## Końcowy odbiór pełnej Story SCRUM-48 — osobno od SCRUM-185
 
 Reviewer: **Dawid Hnat**, ewentualnie inny developer niezależny od autora.
-Odbiór kryteriów QA: **Marcel Głowacki**. Zakres i status Story:
-**Jakub Czaja**. Ocena dotyczy kont/aktywacji/ról; nie wymaga zamknięcia
-historii przejazdów, kartoteki pojazdów ani całego SCRUM-152.
-Istniejący wynik QA można wykorzystać, jeśli jednoznacznie obejmuje te
-przypadki i ocenianą wersję. Nie należy wpisywać drugiej fikcyjnej sesji.
+Zbiorcza regresja sprintu: **Marcel Głowacki**. Zakres i status Story:
+**Jakub Czaja**. Ocena dotyczy kompletności kont/aktywacji/ról i dowodów
+technicznych. Ręczne QA kont jest częścią SCRUM-152, z własnym statusem;
+nie jest osobnym warunkiem zamknięcia tej Story. Funkcjonalnego braku,
+otwartej uwagi review lub awarii obowiązkowego CI nie zastępuje ta decyzja.
 
 - [ ] Reviewer sprawdził wszystkie sześć kryteriów, bieżący diff i dokumentację.
-- [ ] Wymagane przypadki QA kont mają rzeczywiste PASS albo jawne uzasadnione rozstrzygnięcie PO; brak wyniku pozostaje BLOCKED.
+- [ ] Wszystkie funkcjonalne AC mają kod i adekwatne testy; rzeczywiste braki są naprawione, a zakres ręcznej regresji przekazany do SCRUM-152.
 - [ ] Reviewer zapisał aktualne Approved na końcowym SHA i brak otwartych uwag blokujących.
 - [ ] Wymagane CI końcowego PR-a jest zielone po aktualizacji bazy do main.
 - [ ] Potwierdzono faktyczne reguły ochrony main; brak uprawnień do ich odczytu nie jest PASS.
@@ -105,7 +112,7 @@ przypadki i ocenianą wersję. Nie należy wpisywać drugiej fikcyjnej sesji.
 [Obecna automatyzacja SCRUM-151](https://fleet-flow.atlassian.net/browse/SCRUM-151)
 działa po merge do main dla zadań/podzadań i pomija Story.
 SCRUM-48 zachowuje typ Story; końcowe Gotowe ustawiamy ręcznie po pełnym
-odbiorze i dostarczeniu do main, zgodnie z [DoD](../../DEFINITION_OF_DONE.md).
+rozliczeniu pełnego zakresu i dostarczeniu do main, zgodnie z [DoD](../../DEFINITION_OF_DONE.md).
 Merge SCRUM-185 nie zastępuje tych kryteriów Story. PR nie zmienia
 automatyzacji, typu Story ani estymaty/sprintu.
 
@@ -133,3 +140,12 @@ dostępu do rzeczywistych danych — SCRUM-113. Nie dopisujemy ich akceptacji.
 Testy zapisu, awarii i migracji korzystają z danych syntetycznych oraz
 izolowanego PostgreSQL, a poczta z atrapy. Żywy SMTP/WEBFLEET wymaga osobnego
 polecenia; dla nowej wysyłki także potwierdzenia testowego odbiorcy.
+
+## Nowe sprawdzenie autora — 30.11.2026
+
+Codex na polecenie Jakuba Czai uruchomił w izolowanym worktree testy
+`test_accounts.py`, `test_profile.py`, `test_email_change.py` i
+`test_configuration_and_smtp.py`: **76 PASS, 6 SKIP** w 6,05 s,
+Python 3.13, SQLite i atrapa poczty. Sześć SKIP to jawne testy współbieżności
+PostgreSQL; nie zastępuje ich ten wynik. Nie uruchomiono żywej poczty ani API.
+Własne CI końcowej rewizji PR ma osobno potwierdzić PostgreSQL i E2E.
