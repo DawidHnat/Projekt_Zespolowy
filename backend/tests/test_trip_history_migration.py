@@ -194,7 +194,11 @@ def test_migration_0016_keeps_withdrawn_records_on_downgrade(table):
                 {"id": VEHICLE},
             )
         failed = run_alembic("downgrade", "0012_account_background_images")
-        assert failed.returncode != 0 and "SCRUM-24" in failed.stdout + failed.stderr
+        output = failed.stdout + failed.stderr
+        assert failed.returncode != 0 and "SCRUM-24" in output
+        # An older application ignores the mark, so it must not be suggested as a rollback.
+        assert "do not start an application without withdrawn_at support" in output
+        assert "roll back only the application" not in output
         with engine.connect() as conn:
             assert (
                 conn.scalar(text(f"SELECT count(*) FROM {table} WHERE withdrawn_at IS NOT NULL"))

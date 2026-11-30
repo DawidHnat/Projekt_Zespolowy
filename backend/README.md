@@ -243,11 +243,28 @@ z raportu źródła”). Kolejny taki import zachowuje pierwszą datę wycofania
 pozycji czyści oznaczenie bez duplikatu. Wycofane przejazdy nie wchodzą do sumy znanych
 kilometrów, liczby bez celu ani analityki użycia; pokrycie raportami się nie zmienia.
 Downgrade `0016` odmawia, gdy istnieją wycofane rekordy.
-Rollback aplikacji zachowuje nowe kolumny i tabele; poprzednia wersja aplikacji
-działa na rozszerzonym schemacie. Downgrade poniżej `0012_trip_history` jest
+Rollback samej aplikacji do wersji sprzed `0016_trip_withdrawn` jest zgodny ze schematem,
+ale **nie z danymi, gdy istnieją wycofane rekordy**: tamta wersja ignoruje `withdrawn_at`,
+więc `/trips/mileage` i `/analytics/usage` liczą wycofane przejazdy, a jej importer nie
+czyści oznaczenia po powrocie pozycji. Przed takim cofnięciem zatrzymaj importer historii
+(`trip_history_control`), zaczekaj na koniec trwającej próby i sprawdź:
+
+```sql
+SELECT (SELECT count(*) FROM trips WHERE withdrawn_at IS NOT NULL)
+     + (SELECT count(*) FROM trip_stops WHERE withdrawn_at IS NOT NULL);
+```
+
+- `0`: można cofnąć aplikację; importer pozostaje zatrzymany do powrotu nowej wersji.
+- więcej niż `0`: nie uruchamiaj wersji sprzed `0016`. Wróć do wydania, które ma tę
+  migrację i filtruje `withdrawn_at`, albo napraw bieżące. Gdy takiego wydania nie ma,
+  zatrzymaj backend i importer do czasu poprawki (raporty są wtedy niedostępne, a nie
+  zawyżone). Nie zeruj `withdrawn_at`.
+
+Downgrade poniżej `0012_trip_history` jest
 blokowany, gdy istnieją zaimportowane postoje, pokrycie raportów, adresy lub
 kierowcy przejazdów, bo usunąłby te dane. Przy wycofaniu zachowaj schemat
-i cofnij tylko aplikację; DDL cofaj wyłącznie na bazie bez zaimportowanej historii.
+i cofnij aplikację tylko w granicy opisanej wyżej; DDL cofaj wyłącznie na bazie bez
+zaimportowanej historii.
 Przed downgrade zatrzymaj worker importu historii. Migracja i tak pobiera blokady
 `ACCESS EXCLUSIVE` na tabelach historii przed sprawdzeniem, więc równoległy import
 czeka i nie może zapisać danych pomiędzy kontrolą a usunięciem tabel.

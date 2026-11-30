@@ -1,7 +1,6 @@
 from datetime import date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -25,22 +24,6 @@ from app.modules.trips.service import (
 
 router = APIRouter(prefix="/api/v1/trips", tags=["trips"])
 SessionDep = Annotated[Session, Depends(get_session)]
-
-
-def mileage_window(from_day: date, through: date):
-    zone = ZoneInfo("Europe/Warsaw")
-    try:
-        if not 0 <= (through - from_day).days < 93:
-            raise ValueError
-        lower = datetime.combine(from_day, datetime.min.time(), zone)
-        upper = datetime.combine(through + timedelta(days=1), datetime.min.time(), zone)
-        return lower.astimezone(ZoneInfo("UTC")), upper.astimezone(ZoneInfo("UTC"))
-    except (OverflowError, ValueError):
-        raise ApiError(
-            422,
-            "VALIDATION_ERROR",
-            "Wybierz prawidłowy okres do 93 dni",
-        ) from None
 
 
 class AnnotationPatch(BaseModel):

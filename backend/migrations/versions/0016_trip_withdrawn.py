@@ -30,7 +30,8 @@ def downgrade():
     ):
         raise RuntimeError(
             "SCRUM-24: withdrawn trips or stops exist and cannot be represented by the "
-            "previous schema; keep the schema and roll back only the application"
+            "previous schema; keep the schema and do not start an application without "
+            "withdrawn_at support: it would count them (see backend/README.md)"
         )
     for table in reversed(TABLES):
         op.drop_column(table, "withdrawn_at")
