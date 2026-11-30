@@ -151,3 +151,23 @@ test("SCRUM-186: missing report coverage stays unknown and the vehicle picker wo
   await expect(summary.getByRole("heading", { name: "Historia nie jest jeszcze kompletna" })).toBeVisible();
   await expect(summary.getByText("Brak przejazdów w tym okresie.", { exact: true })).toHaveCount(0);
 });
+
+for (const [state, known, total, sum, trips] of [
+  ["complete", null, 0, "0 km", "0"],
+  ["partial", null, 0, "Brak danych", "—"],
+  ["complete", null, 1, "Brak danych", "1"],
+  ["complete", 0, 1, "0 km", "1"],
+] as const)
+test(`SCRUM-27: ${state} coverage, ${total} trips and known distance ${known} show ${sum}`, async ({ page }) => {
+  await page.route("**/api/v1/trips/mileage?*", route => route.fulfill({ json: {
+    ...partial, items: total ? [partial.items[1]] : [], total,
+    summary: { known_km: known, missing_purpose: total, missing_distance: known === null ? total : 0 },
+    coverage: { ...partial.coverage, state },
+  } }));
+  await openMileage(page);
+  await page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true }).click();
+  await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
+  const summary = page.getByRole("region", { name: "Podsumowanie ewidencji" });
+  await expect(summary.locator("dt", { hasText: "Przejazdy w okresie" }).locator("+ dd")).toHaveText(trips);
+  await expect(summary.locator("dt", { hasText: "Suma znanych kilometrów" }).locator("+ dd")).toHaveText(sum);
+});

@@ -68,9 +68,11 @@ export function MileagePage() {
 
   const canEdit = user?.role === "editor" || user?.role === "admin";
   const unknown = data?.total === 0 && data.coverage?.state !== "complete";
+  // Every report of the period is in and lists no trip: a real zero, not missing data.
+  const knownKm = data?.total === 0 && !unknown ? 0 : data?.summary.known_km ?? null;
   const stats = data ? [
     { label: "Przejazdy w okresie", value: unknown ? "—" : data.total, hint: "Aktywne wpisy w wybranym zakresie", icon: Route },
-    { label: "Suma znanych kilometrów", value: kilometres(data.summary.known_km), hint: "Znane dystanse, bez wycofanych wpisów", icon: Gauge },
+    { label: "Suma znanych kilometrów", value: kilometres(knownKm), hint: "Znane dystanse, bez wycofanych wpisów", icon: Gauge },
     { label: "Brak celu", value: unknown ? "—" : data.summary.missing_purpose, hint: "Przejazdy do uzupełnienia", icon: FilePenLine },
     { label: "Brak dystansu", value: unknown ? "—" : data.summary.missing_distance, hint: "Braki w danych źródłowych", icon: CircleHelp },
   ] : [];
