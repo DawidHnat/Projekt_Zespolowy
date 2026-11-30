@@ -1,5 +1,13 @@
 # Przegląd Sprintu 3 · stan dowodów 29.11.2026
 
+**Aktualizacja 30.11.2026:** [pięć otwartych kart Jakuba, mapa AC profilu
+i gotowe prompty zespołu](evidence/SCRUM-S3-closeout-2026-11-30.md).
+Ręczne QA decyzją PO jest zbiorcze w SCRUM-152; nie wymagamy osobnego
+podpisu QA każdej implementacji. Starsze stany w tabelach pozostają
+datowanym zapisem. Dla SCRUM-178 [potwierdzono dwóch rzeczywistych
+autorów na main](evidence/SCRUM-178-authorship-2026-11-30.md);
+rzeczywiste demo i omówienie SCRUM-128 nadal oczekują spotkania.
+
 [Sprint 3 w Jirze](https://fleet-flow.atlassian.net/jira/software/projects/SCRUM/boards/1)
 rozpoczęto 20.11.2026 o 07:15:30.480 CET; planowany koniec to
 27.11.2026 o 23:59:59.999 CET. Sprint nadal jest aktywny.

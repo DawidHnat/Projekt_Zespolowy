@@ -1,5 +1,11 @@
 # Retrospektywa Sprintu 3
 
+Aktualizacja 30.11: [pakiet domknięcia pięciu kart Jakuba i prompty
+zespołu](../evidence/SCRUM-S3-closeout-2026-11-30.md). Wymóg osobnego
+ręcznego QA każdej implementacji zastępuje jedno zbiorcze QA sprintu
+w SCRUM-152. Rozliczenie pełnego zakresu Story i rzeczywiste omówienie
+wyników przez zespół nadal pozostają odrębnymi wynikami; nie wpisano spotkania.
+
 **Stan przygotowania 29.11.2026.** PO potwierdził 28.11 w czacie, że Review i retro
 jeszcze się nie odbyły. Nie ma podpisanego protokołu, uczestników, wniosków
 ani wyników ankiety. Uzupełniamy je dopiero po rzeczywistym spotkaniu.
