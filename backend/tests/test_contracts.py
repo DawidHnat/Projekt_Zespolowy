@@ -267,7 +267,15 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         json={"card_version": docs_initial["card_version"], "inspection_due_on": "2027-08-01"},
     )
     assert docs_dated["inspection_due_on"] == "2027-08-01"
-    pdf_bytes = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
+    from io import BytesIO
+
+    from pypdf import PdfWriter
+
+    pdf_writer = PdfWriter()
+    pdf_writer.add_blank_page(width=200, height=200)
+    pdf_buffer = BytesIO()
+    pdf_writer.write(pdf_buffer)
+    pdf_bytes = pdf_buffer.getvalue()
     uploaded_doc = check(
         "POST",
         "/fleet/vehicles/{id}/documents",

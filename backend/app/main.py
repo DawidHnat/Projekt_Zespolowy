@@ -28,7 +28,11 @@ from app.modules.auth.reset import router as reset_router
 from app.modules.auth.router import router as auth_router
 from app.modules.drivers.access_logs import protect_driver_access_logs
 from app.modules.drivers.router import router as drivers_router
-from app.modules.fleet.documents import PrivateAttachmentStore, UnconfiguredMalwareScanner
+from app.modules.fleet.documents import (
+    PrivateAttachmentStore,
+    UnconfiguredAttachmentStore,
+    UnconfiguredMalwareScanner,
+)
 from app.modules.fleet.router import router as fleet_router
 from app.modules.fleet.sync import sync_worker
 from app.modules.preferences.router import router as preferences_router

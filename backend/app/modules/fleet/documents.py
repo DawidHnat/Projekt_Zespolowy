@@ -11,9 +11,11 @@ from __future__ import annotations
 
 import email.policy
 import hashlib
+import io
 import os
 import re
-import struct
+import tarfile
+import warnings
 import zlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -60,9 +62,24 @@ DANGEROUS_PDF_TOKENS = (
     b"/importdata",
     b"javascript:",
 )
-
+DANGEROUS_PDF_KEYS = frozenset(
+    {
+        "/JS",
+        "/JavaScript",
+        "/Launch",
+        "/EmbeddedFile",
+        "/EmbeddedFiles",
+        "/OpenAction",
+        "/AA",
+        "/RichMedia",
+        "/XFA",
+        "/SubmitForm",
+        "/ImportData",
+    }
+)
+MAX_PDF_PAGES = 100
+MAX_IMAGE_EDGE_PX = 10000
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-PNG_SAFE_CHUNKS = frozenset({b"IHDR", b"PLTE", b"tRNS", b"IDAT", b"IEND"})
 
 
 class VehicleAttachment(Base):
@@ -241,15 +258,7 @@ async def read_bounded_upload(
     return filename, media_type or None, raw_body, {}
 
 
-def _validate_and_sanitize_pdf(data: bytes, *, max_bytes: int) -> bytes:
-    if not (data.startswith(b"%PDF-1.") or data.startswith(b"%PDF-2.")):
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Plik nie jest poprawnym dokumentem PDF")
-    eof_idx = data.rfind(b"%%EOF")
-    if eof_idx < 0 or len(data) - eof_idx > 1024:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzona struktura dokumentu PDF")
-    if b" obj" not in data or b"endobj" not in data:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Niepełna struktura obiektów PDF")
-
+def _check_pdf_streams_and_tokens(data: bytes, *, max_bytes: int) -> None:
     lowered = re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m.group(1), 16)]), data).lower()
     for token in DANGEROUS_PDF_TOKENS:
         if token in lowered:
@@ -257,351 +266,192 @@ def _validate_and_sanitize_pdf(data: bytes, *, max_bytes: int) -> bytes:
                 422, "UNSAFE_FILE_CONTENT", "Dokument PDF zawiera niedozwoloną aktywną zawartość"
             )
 
-    # Also inspect compressed FlateDecode streams with bounded decompression against zip bombs.
-    for match in re.finditer(rb"stream\r?\n", data):
-        start = match.end()
-        end = data.find(b"endstream", start)
+    stream_total = 0
+    stream_limit = max(max_bytes * 4, 40 * 1024 * 1024)
+    pos = 0
+    while True:
+        start = data.find(b"stream", pos)
+        if start < 0:
+            break
+        after = start + 6
+        if data[after : after + 2] == b"\r\n":
+            after += 2
+        elif data[after : after + 1] in (b"\n", b"\r"):
+            after += 1
+        end = data.find(b"endstream", after)
         if end < 0:
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Niezamknięty strumień w dokumencie PDF")
-        raw_stream = data[start:end].rstrip(b"\r\n")
-        header_window = data[max(0, match.start() - 256) : match.start()].lower()
-        if b"/flatedecode" in header_window and raw_stream:
+            raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony strumień PDF")
+        chunk = data[after:end].rstrip(b"\r\n")
+        if chunk.startswith(b"\x78"):
             try:
                 decomp = zlib.decompressobj()
-                expanded = decomp.decompress(raw_stream, max_bytes * 2 + 1)
-                if len(expanded) > max_bytes * 2 or decomp.unconsumed_tail:
-                    raise ApiError(
-                        422, "UNSAFE_FILE_CONTENT", "Przekroczono limit dekompresji strumienia PDF"
-                    )
-            except zlib.error:
-                raise ApiError(
-                    422, "INVALID_FILE_FORMAT", "Uszkodzony strumień FlateDecode w PDF"
-                ) from None
-            lowered_stream = expanded.lower()
-            for token in DANGEROUS_PDF_TOKENS:
-                if token in lowered_stream:
+                out = decomp.decompress(chunk, max_length=stream_limit - stream_total + 1)
+                stream_total += len(out)
+                if stream_total > stream_limit or decomp.unconsumed_tail:
                     raise ApiError(
                         422,
                         "UNSAFE_FILE_CONTENT",
-                        "Dokument PDF zawiera ukrytą aktywną zawartość",
+                        "Zdekompresowany strumień PDF przekracza dozwolony limit",
                     )
-
-    trimmed_end = eof_idx + len(b"%%EOF")
-    return data[:trimmed_end] + b"\n"
-
-
-def _png_chunk(chunk_type: bytes, payload: bytes) -> bytes:
-    crc = zlib.crc32(chunk_type + payload) & 0xFFFFFFFF
-    return struct.pack(">I", len(payload)) + chunk_type + payload + struct.pack(">I", crc)
-
-
-def _paeth(a: int, b: int, c: int) -> int:
-    p = a + b - c
-    pa = abs(p - a)
-    pb = abs(p - b)
-    pc = abs(p - c)
-    if pa <= pb and pa <= pc:
-        return a
-    if pb <= pc:
-        return b
-    return c
+                if any(tok in out.lower() for tok in DANGEROUS_PDF_TOKENS):
+                    raise ApiError(
+                        422,
+                        "UNSAFE_FILE_CONTENT",
+                        "Dokument PDF zawiera niedozwoloną aktywną zawartość",
+                    )
+            except zlib.error:
+                pass
+        pos = end + 9
 
 
-def _downscale_png_8bit(
-    raw_scanlines: bytes, width: int, height: int, channels: int, color_type: int, max_edge: int
-) -> tuple[bytes, int, int]:
-    scale = min(1.0, max_edge / max(width, height))
-    new_w = max(1, round(width * scale))
-    new_h = max(1, round(height * scale))
-    stride = width * channels
-    prev = bytearray(stride)
-    pixels = bytearray(width * height * channels)
-    pos = 0
-    for y in range(height):
-        filt = raw_scanlines[pos]
-        pos += 1
-        row = bytearray(raw_scanlines[pos : pos + stride])
-        pos += stride
-        if filt == 1:
-            for i in range(channels, stride):
-                row[i] = (row[i] + row[i - channels]) & 0xFF
-        elif filt == 2:
-            for i in range(stride):
-                row[i] = (row[i] + prev[i]) & 0xFF
-        elif filt == 3:
-            for i in range(stride):
-                left = row[i - channels] if i >= channels else 0
-                row[i] = (row[i] + ((left + prev[i]) >> 1)) & 0xFF
-        elif filt == 4:
-            for i in range(stride):
-                left = row[i - channels] if i >= channels else 0
-                up_left = prev[i - channels] if i >= channels else 0
-                row[i] = (row[i] + _paeth(left, prev[i], up_left)) & 0xFF
-        elif filt != 0:
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Nieobsługiwany filtr obrazu PNG")
-        pixels[y * stride : (y + 1) * stride] = row
-        prev = row
+def _walk_pdf_object_safety(obj, visited: set[int]) -> None:
+    from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
-    out = bytearray()
-    for ny in range(new_h):
-        sy = min(height - 1, (ny * height) // new_h)
-        out.append(0)
-        row_offset = sy * stride
-        for nx in range(new_w):
-            sx = min(width - 1, (nx * width) // new_w)
-            px_offset = row_offset + sx * channels
-            out.extend(pixels[px_offset : px_offset + channels])
-
-    ihdr = struct.pack(">IIBBBBB", new_w, new_h, 8, color_type, 0, 0, 0)
-    idat = zlib.compress(bytes(out), level=6)
-    rebuilt = (
-        PNG_SIGNATURE
-        + _png_chunk(b"IHDR", ihdr)
-        + _png_chunk(b"IDAT", idat)
-        + _png_chunk(b"IEND", b"")
-    )
-    return rebuilt, new_w, new_h
-
-
-def _validate_and_strip_png(
-    data: bytes, *, max_pixels: int, max_edge: int | None
-) -> tuple[bytes, int, int]:
-    if not data.startswith(PNG_SIGNATURE):
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Plik nie jest poprawnym obrazem PNG")
-    pos = len(PNG_SIGNATURE)
-    width = height = bit_depth = color_type = interlace = -1
-    kept_chunks: list[tuple[bytes, bytes]] = []
-    idat_parts: list[bytes] = []
-    seen_iend = False
-
-    while pos < len(data):
-        if seen_iend or pos + 8 > len(data):
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzona struktura chunków PNG")
-        length = struct.unpack(">I", data[pos : pos + 4])[0]
-        chunk_type = data[pos + 4 : pos + 8]
-        end_data = pos + 8 + length
-        if end_data + 4 > len(data):
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Niepełny chunk w obrazie PNG")
-        chunk_data = data[pos + 8 : end_data]
-        expected_crc = struct.unpack(">I", data[end_data : end_data + 4])[0]
-        actual_crc = zlib.crc32(chunk_type + chunk_data) & 0xFFFFFFFF
-        if actual_crc != expected_crc:
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Błąd sumy kontrolnej CRC w obrazie PNG")
-        pos = end_data + 4
-
-        if not kept_chunks and chunk_type != b"IHDR":
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Brak nagłówka IHDR w obrazie PNG")
-        if chunk_type == b"IHDR":
-            if len(chunk_data) != 13 or width != -1:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Niepoprawny nagłówek IHDR w PNG")
-            width, height, bit_depth, color_type, comp, filt, interlace = struct.unpack(
-                ">IIBBBBB", chunk_data
-            )
-            if (
-                width <= 0
-                or height <= 0
-                or comp != 0
-                or filt != 0
-                or interlace not in (0, 1)
-                or bit_depth not in (1, 2, 4, 8, 16)
-            ):
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Nieobsługiwane parametry obrazu PNG")
-            if width * height > max_pixels or width > 10000 or height > 10000:
-                raise ApiError(
-                    422, "IMAGE_DIMENSIONS_EXCEEDED", "Wymiary obrazu przekraczają dozwolony limit"
-                )
-        elif chunk_type == b"IDAT":
-            idat_parts.append(chunk_data)
-        elif chunk_type == b"IEND":
-            seen_iend = True
-
-        if chunk_type in PNG_SAFE_CHUNKS:
-            kept_chunks.append((chunk_type, chunk_data))
-
-    if not seen_iend or not idat_parts or width <= 0:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Niekompletny strumień danych obrazu PNG")
-
-    channels_map = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}
-    channels = channels_map.get(color_type)
-    if channels is None:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Nieobsługiwany typ koloru PNG")
-    row_bits = width * channels * bit_depth
-    expected_scanline_bytes = height * (1 + (row_bits + 7) // 8)
-    # Interlaced Adam7 can have slightly more filter bytes; cap safely at 2x + 64 bytes.
-    decompress_cap = expected_scanline_bytes if interlace == 0 else expected_scanline_bytes * 2 + 64
-    try:
-        decomp = zlib.decompressobj()
-        raw_pixels = decomp.decompress(b"".join(idat_parts), decompress_cap + 1)
-        if len(raw_pixels) > decompress_cap or decomp.unconsumed_tail:
-            raise ApiError(
-                422, "IMAGE_DIMENSIONS_EXCEEDED", "Przekroczono limit dekompresji pikseli PNG"
-            )
-        tail = decomp.flush()
-        raw_pixels += tail
-    except zlib.error:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Nie udało się zdekodować pikseli PNG") from None
-
-    if interlace == 0 and len(raw_pixels) != expected_scanline_bytes:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Niezgodny rozmiar zdekodowanych linii PNG")
-
-    if max_edge is not None and max(width, height) > max_edge:
-        if interlace == 0 and bit_depth == 8 and color_type in (0, 2, 4, 6):
-            return _downscale_png_8bit(raw_pixels, width, height, channels, color_type, max_edge)
-        raise ApiError(
-            422,
-            "IMAGE_DIMENSIONS_EXCEEDED",
-            f"Zdjęcie pojazdu przekracza maksymalny bok {max_edge} px",
-        )
-
-    stripped = PNG_SIGNATURE + b"".join(_png_chunk(t, d) for t, d in kept_chunks)
-    return stripped, width, height
-
-
-def _validate_and_strip_jpeg(
-    data: bytes, *, max_pixels: int, max_edge: int | None
-) -> tuple[bytes, int, int]:
-    if len(data) < 4 or data[:2] != b"\xff\xd8":
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Plik nie jest poprawnym obrazem JPEG")
-    out = bytearray(b"\xff\xd8")
-    pos = 2
-    width = height = -1
-    has_dqt = False
-    has_sos = False
-
-    while pos < len(data):
-        if data[pos] != 0xFF:
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzona struktura znaczników JPEG")
-        while pos < len(data) and data[pos] == 0xFF:
-            pos += 1
-        if pos >= len(data):
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Nieoczekiwany koniec pliku JPEG")
-        marker = data[pos]
-        pos += 1
-
-        if marker == 0xD9:  # EOI
-            if not has_sos or width <= 0:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Niepełny obraz JPEG bez danych obrazu")
-            out.extend(b"\xff\xd9")
-            return bytes(out), width, height
-        if marker == 0x00 or 0xD0 <= marker <= 0xD8:
-            out.extend(bytes([0xFF, marker]))
-            continue
-        if pos + 2 > len(data):
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony nagłówek segmentu JPEG")
-        seg_len = struct.unpack(">H", data[pos : pos + 2])[0]
-        if seg_len < 2 or pos + seg_len > len(data):
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Niepoprawna długość segmentu JPEG")
-        seg_payload = data[pos + 2 : pos + seg_len]
-        pos += seg_len
-
-        if marker == 0xDB:
-            has_dqt = True
-        elif marker in (0xC0, 0xC1, 0xC2):
-            if len(seg_payload) < 6:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony nagłówek SOF w JPEG")
-            precision, height, width, components = struct.unpack(">BHHB", seg_payload[:6])
-            if precision != 8 or width <= 0 or height <= 0 or components not in (1, 3, 4):
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Nieobsługiwane parametry obrazu JPEG")
-            if width * height > max_pixels or width > 10000 or height > 10000:
-                raise ApiError(
-                    422, "IMAGE_DIMENSIONS_EXCEEDED", "Wymiary obrazu przekraczają dozwolony limit"
-                )
-            if max_edge is not None and max(width, height) > max_edge:
+    if isinstance(obj, IndirectObject):
+        key = (obj.idnum, obj.generation)
+        oid = hash(key)
+        if oid in visited:
+            return
+        visited.add(oid)
+        try:
+            resolved = obj.get_object()
+        except Exception as exc:  # noqa: BLE001
+            raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony obiekt PDF") from exc
+        _walk_pdf_object_safety(resolved, visited)
+        return
+    if isinstance(obj, DictionaryObject):
+        for raw_key, value in obj.items():
+            key_str = str(raw_key)
+            if key_str in DANGEROUS_PDF_KEYS:
                 raise ApiError(
                     422,
-                    "IMAGE_DIMENSIONS_EXCEEDED",
-                    f"Zdjęcie pojazdu przekracza maksymalny bok {max_edge} px",
+                    "UNSAFE_FILE_CONTENT",
+                    "Dokument PDF zawiera niedozwoloną aktywną zawartość",
                 )
-
-        # Strip EXIF/XMP/IPTC/ICC metadata (APP1..APP15) and comments (COM 0xFE).
-        if 0xE1 <= marker <= 0xEF or marker == 0xFE:
-            continue
-
-        out.extend(bytes([0xFF, marker]) + struct.pack(">H", seg_len) + seg_payload)
-
-        if marker == 0xDA:  # Start of Scan — entropy-coded data follows until EOI
-            if not has_dqt or width <= 0:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Brak tablic kwantyzacji lub SOF w JPEG")
-            has_sos = True
-            eoi_idx = data.rfind(b"\xff\xd9", pos)
-            if eoi_idx < pos or eoi_idx == pos:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Brak znacznika końca obrazu EOI w JPEG")
-            out.extend(data[pos : eoi_idx + 2])
-            return bytes(out), width, height
-
-    raise ApiError(422, "INVALID_FILE_FORMAT", "Niezamknięty strumień obrazu JPEG")
+            if key_str == "/URI" and "javascript:" in str(value).lower():
+                raise ApiError(
+                    422,
+                    "UNSAFE_FILE_CONTENT",
+                    "Dokument PDF zawiera niedozwoloną aktywną zawartość",
+                )
+            _walk_pdf_object_safety(value, visited)
+        return
+    if isinstance(obj, ArrayObject):
+        for item in obj:
+            _walk_pdf_object_safety(item, visited)
 
 
-def _validate_and_strip_webp(
-    data: bytes, *, max_pixels: int, max_edge: int | None
+def _validate_and_sanitize_pdf(data: bytes, *, max_bytes: int) -> bytes:
+    from pypdf import PdfReader, PdfWriter
+
+    if not (data.startswith(b"%PDF-1.") or data.startswith(b"%PDF-2.")):
+        raise ApiError(422, "INVALID_FILE_FORMAT", "Plik nie jest poprawnym dokumentem PDF")
+    eof_idx = data.rfind(b"%%EOF")
+    if eof_idx < 0 or len(data) - eof_idx > 1024:
+        raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzona struktura dokumentu PDF")
+    _check_pdf_streams_and_tokens(data, max_bytes=max_bytes)
+
+    try:
+        reader = PdfReader(io.BytesIO(data), strict=True)
+        if reader.is_encrypted:
+            raise ApiError(
+                422, "UNSAFE_FILE_CONTENT", "Zaszyfrowane dokumenty PDF nie są obsługiwane"
+            )
+        page_count = len(reader.pages)
+        if page_count < 1 or page_count > MAX_PDF_PAGES:
+            raise ApiError(
+                422,
+                "INVALID_FILE_FORMAT",
+                f"Dokument PDF musi zawierać od 1 do {MAX_PDF_PAGES} stron",
+            )
+        visited: set[int] = set()
+        _walk_pdf_object_safety(reader.trailer.get("/Root"), visited)
+        writer = PdfWriter()
+        for page in reader.pages:
+            _walk_pdf_object_safety(page, visited)
+            writer.add_page(page)
+        output = io.BytesIO()
+        writer.write(output)
+    except ApiError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - malformed PDF input is rejected as 422.
+        raise ApiError(
+            422, "INVALID_FILE_FORMAT", "Niepoprawny lub uszkodzony dokument PDF"
+        ) from exc
+
+    sanitized = output.getvalue()
+    if len(sanitized) > max_bytes:
+        raise ApiError(413, "FILE_TOO_LARGE", "Plik przekracza maksymalny dozwolony rozmiar")
+    return sanitized
+
+
+def _validate_and_reencode_image(
+    data: bytes, *, expected_mime: str, max_pixels: int, max_edge: int | None
 ) -> tuple[bytes, int, int]:
-    if len(data) < 20 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Plik nie jest poprawnym obrazem WebP")
-    riff_size = struct.unpack("<I", data[4:8])[0]
-    if riff_size + 8 > len(data):
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Niepełny kontener RIFF obrazu WebP")
-    limit = riff_size + 8
-    pos = 12
-    width = height = -1
-    kept_chunks = bytearray()
-    has_image_data = False
+    from PIL import Image, ImageOps
 
-    while pos + 8 <= limit:
-        fourcc = data[pos : pos + 4]
-        chunk_size = struct.unpack("<I", data[pos + 4 : pos + 8])[0]
-        end = pos + 8 + chunk_size
-        if end > limit:
-            raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony chunk w obrazie WebP")
-        chunk_payload = bytearray(data[pos + 8 : end])
-        pos = end + (chunk_size & 1)
+    pillow_format = {
+        "image/png": "PNG",
+        "image/jpeg": "JPEG",
+        "image/webp": "WEBP",
+    }[expected_mime]
 
-        if fourcc == b"VP8X":
-            if len(chunk_payload) != 10:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Niepoprawny chunk VP8X w WebP")
-            w_minus_1 = int.from_bytes(chunk_payload[4:7], "little")
-            h_minus_1 = int.from_bytes(chunk_payload[7:10], "little")
-            width, height = w_minus_1 + 1, h_minus_1 + 1
-            # Clear EXIF (0x08) and XMP (0x04) metadata flags.
-            chunk_payload[0] &= ~(0x08 | 0x04)
-        elif fourcc == b"VP8 ":
-            if len(chunk_payload) < 10 or chunk_payload[3:6] != b"\x9d\x01\x2a":
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony strumień VP8 w WebP")
-            has_image_data = True
-            w_raw, h_raw = struct.unpack("<HH", chunk_payload[6:10])
-            w_cand, h_cand = w_raw & 0x3FFF, h_raw & 0x3FFF
-            if width <= 0:
-                width, height = w_cand, h_cand
-        elif fourcc == b"VP8L":
-            if len(chunk_payload) < 5 or chunk_payload[0] != 0x2F:
-                raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony strumień VP8L w WebP")
-            has_image_data = True
-            bits = struct.unpack("<I", chunk_payload[1:5])[0]
-            w_cand = (bits & 0x3FFF) + 1
-            h_cand = ((bits >> 14) & 0x3FFF) + 1
-            if width <= 0:
-                width, height = w_cand, h_cand
-        elif fourcc in (b"EXIF", b"XMP "):
-            continue
-
-        kept_chunks.extend(fourcc + struct.pack("<I", len(chunk_payload)) + chunk_payload)
-        if len(chunk_payload) & 1:
-            kept_chunks.append(0)
-
-    if not has_image_data or width <= 0 or height <= 0:
-        raise ApiError(422, "INVALID_FILE_FORMAT", "Brak poprawnych danych obrazu w WebP")
-    if width * height > max_pixels or width > 10000 or height > 10000:
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            with Image.open(io.BytesIO(data), formats=[pillow_format]) as source:
+                width, height = source.size
+                if (
+                    width <= 0
+                    or height <= 0
+                    or width > MAX_IMAGE_EDGE_PX
+                    or height > MAX_IMAGE_EDGE_PX
+                    or width * height > max_pixels
+                ):
+                    raise ApiError(
+                        422,
+                        "IMAGE_DIMENSIONS_EXCEEDED",
+                        "Wymiary obrazu przekraczają dozwolony limit",
+                    )
+                source.load()
+                transposed = ImageOps.exif_transpose(source)
+                width, height = transposed.size
+                if (
+                    width <= 0
+                    or height <= 0
+                    or width > MAX_IMAGE_EDGE_PX
+                    or height > MAX_IMAGE_EDGE_PX
+                    or width * height > max_pixels
+                ):
+                    raise ApiError(
+                        422,
+                        "IMAGE_DIMENSIONS_EXCEEDED",
+                        "Wymiary obrazu przekraczają dozwolony limit",
+                    )
+                if max_edge is not None and max(width, height) > max_edge:
+                    scale = max_edge / float(max(width, height))
+                    new_w = max(1, int(round(width * scale)))
+                    new_h = max(1, int(round(height * scale)))
+                    transposed = transposed.resize((new_w, new_h), Image.Resampling.LANCZOS)
+                    width, height = new_w, new_h
+                has_alpha = "A" in transposed.getbands() and pillow_format in ("PNG", "WEBP")
+                frame = transposed.convert("RGBA" if has_alpha else "RGB")
+                frame.info.clear()
+    except ApiError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - untrusted image decoder failures return 422.
         raise ApiError(
-            422, "IMAGE_DIMENSIONS_EXCEEDED", "Wymiary obrazu przekraczają dozwolony limit"
-        )
-    if max_edge is not None and max(width, height) > max_edge:
-        raise ApiError(
-            422,
-            "IMAGE_DIMENSIONS_EXCEEDED",
-            f"Zdjęcie pojazdu przekracza maksymalny bok {max_edge} px",
-        )
+            422, "INVALID_FILE_FORMAT", "Niepoprawny lub uszkodzony plik obrazu"
+        ) from exc
 
-    rebuilt = b"RIFF" + struct.pack("<I", 4 + len(kept_chunks)) + b"WEBP" + bytes(kept_chunks)
-    return rebuilt, width, height
+    output = io.BytesIO()
+    if pillow_format == "PNG":
+        frame.save(output, format="PNG", optimize=True)
+    elif pillow_format == "JPEG":
+        frame.save(output, format="JPEG", quality=88)
+    else:
+        frame.save(output, format="WEBP", quality=85, method=4)
+    return output.getvalue(), width, height
 
 
 def validate_and_prepare_upload(
@@ -633,17 +483,9 @@ def validate_and_prepare_upload(
     height_px: int | None = None
     if expected_mime == "application/pdf":
         sanitized = _validate_and_sanitize_pdf(raw_bytes, max_bytes=max_bytes)
-    elif expected_mime == "image/png":
-        sanitized, width_px, height_px = _validate_and_strip_png(
-            raw_bytes, max_pixels=max_pixels, max_edge=max_edge
-        )
-    elif expected_mime == "image/jpeg":
-        sanitized, width_px, height_px = _validate_and_strip_jpeg(
-            raw_bytes, max_pixels=max_pixels, max_edge=max_edge
-        )
-    elif expected_mime == "image/webp":
-        sanitized, width_px, height_px = _validate_and_strip_webp(
-            raw_bytes, max_pixels=max_pixels, max_edge=max_edge
+    elif expected_mime in ("image/png", "image/jpeg", "image/webp"):
+        sanitized, width_px, height_px = _validate_and_reencode_image(
+            raw_bytes, expected_mime=expected_mime, max_pixels=max_pixels, max_edge=max_edge
         )
     else:
         raise ApiError(422, "INVALID_FILE_FORMAT", "Niedozwolony format pliku")
@@ -657,6 +499,33 @@ def validate_and_prepare_upload(
         width_px=width_px,
         height_px=height_px,
     )
+
+
+class UnconfiguredAttachmentStore:
+    """Fail-closed attachment store used when non-local persistent storage is not configured."""
+
+    def write_quarantine(self, payload: bytes) -> tuple[str, Path]:
+        raise ApiError(
+            503,
+            "UPLOAD_STORAGE_UNCONFIGURED",
+            "Skonfiguruj trwały prywatny wolumen plików przed zapisem dokumentów",
+        )
+
+    def quarantine_path(self, storage_key: str) -> Path:
+        raise FileNotFoundError(storage_key)
+
+    def promote_to_clean(self, storage_key: str) -> Path:
+        raise ApiError(
+            503,
+            "UPLOAD_STORAGE_UNCONFIGURED",
+            "Skonfiguruj trwały prywatny wolumen plików przed zapisem dokumentów",
+        )
+
+    def read_clean(self, storage_key: str) -> bytes:
+        raise FileNotFoundError(storage_key)
+
+    def remove(self, storage_key: str | None) -> None:
+        return None
 
 
 class PrivateAttachmentStore:
@@ -682,15 +551,39 @@ class PrivateAttachmentStore:
             raise ValueError("Invalid storage key")
         return storage_key
 
+    def quarantine_path(self, storage_key: str) -> Path:
+        key = self._safe_key(storage_key)
+        target = self.quarantine_dir / key
+        if not target.is_file() or target.is_symlink():
+            raise FileNotFoundError(key)
+        return target
+
     def write_quarantine(self, payload: bytes) -> tuple[str, Path]:
         key = uuid4().hex
         target = self.quarantine_dir / key
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
         fd = os.open(target, flags, 0o600)
+        written = 0
+        view = memoryview(payload)
         try:
-            os.write(fd, payload)
-        finally:
+            while written < len(view):
+                chunk = os.write(fd, view[written:])
+                if chunk <= 0:
+                    raise OSError("Short write returned zero bytes")
+                written += chunk
+            os.fsync(fd)
+        except OSError as exc:
             os.close(fd)
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise ApiError(
+                503,
+                "STORAGE_WRITE_FAILED",
+                "Nie udało się zapisać pliku na magazynie — zachowano poprzedni stan",
+            ) from exc
+        os.close(fd)
         return key, target
 
     def promote_to_clean(self, storage_key: str) -> Path:
@@ -718,6 +611,116 @@ class PrivateAttachmentStore:
                     candidate.unlink()
             except OSError:
                 pass
+
+
+def export_attachments_archive(store: PrivateAttachmentStore, archive_path: Path) -> int:
+    """Create a compressed tar archive of all quarantine and clean files alongside DB backup."""
+    count = 0
+    with tarfile.open(archive_path, "w:gz") as tar:
+        for bucket in ("quarantine", "clean"):
+            folder = store.root / bucket
+            if not folder.is_dir():
+                continue
+            for item in sorted(folder.iterdir()):
+                if (
+                    item.is_file()
+                    and not item.is_symlink()
+                    and re.fullmatch(r"[0-9a-f]{32}", item.name)
+                ):
+                    tar.add(item, arcname=f"{bucket}/{item.name}")
+                    count += 1
+    return count
+
+
+def restore_attachments_archive(store: PrivateAttachmentStore, archive_path: Path) -> int:
+    """Safely restore attachment files from an exported archive without path traversal."""
+    restored = 0
+    with tarfile.open(archive_path, "r:gz") as tar:
+        for member in tar.getmembers():
+            if not member.isfile():
+                continue
+            if not re.fullmatch(r"(quarantine|clean)/[0-9a-f]{32}", member.name):
+                raise ValueError(f"Unsafe archive entry: {member.name}")
+            extracted = tar.extractfile(member)
+            if extracted is None:
+                continue
+            target = store.root / member.name
+            target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            target.write_bytes(extracted.read())
+            restored += 1
+    return restored
+
+
+def reconcile_attachment_store(store: PrivateAttachmentStore, known_keys: set[str]) -> list[str]:
+    """Remove orphaned filesystem keys absent from PostgreSQL metadata."""
+    removed: list[str] = []
+    for folder in (store.quarantine_dir, store.clean_dir):
+        if not folder.is_dir():
+            continue
+        for item in sorted(folder.iterdir()):
+            if item.is_file() and re.fullmatch(r"[0-9a-f]{32}", item.name):
+                if item.name not in known_keys:
+                    item.unlink(missing_ok=True)
+                    removed.append(item.name)
+    return removed
+
+
+def rescan_quarantined_attachments(
+    session,
+    store: PrivateAttachmentStore | UnconfiguredAttachmentStore,
+    scanner: MalwareScanner,
+    *,
+    vehicle_id: UUID | None = None,
+) -> int:
+    """Re-scan quarantined or scanner_unavailable files once a scanner becomes available."""
+    from sqlalchemy import select
+
+    from app.core.models import Vehicle
+
+    if isinstance(scanner, UnconfiguredMalwareScanner) or isinstance(
+        store, UnconfiguredAttachmentStore
+    ):
+        return 0
+    stmt = select(VehicleAttachment).where(
+        VehicleAttachment.scan_status.in_(("quarantined", "scanner_unavailable")),
+        VehicleAttachment.storage_key.is_not(None),
+    )
+    if vehicle_id is not None:
+        stmt = stmt.where(VehicleAttachment.vehicle_id == vehicle_id)
+    pending = session.scalars(stmt.with_for_update()).all()
+    if not pending:
+        return 0
+    promoted = 0
+    now = datetime.now(UTC)
+    for item in pending:
+        if not item.storage_key:
+            continue
+        try:
+            qpath = store.quarantine_path(item.storage_key)
+        except FileNotFoundError:
+            continue
+        try:
+            verdict = scanner.scan(qpath, mime_type=item.mime_type)
+        except Exception:  # noqa: BLE001
+            continue
+        if verdict.status == "clean":
+            store.promote_to_clean(item.storage_key)
+            item.scan_status = "clean"
+            item.scan_code = None
+            item.updated_at = now
+            if item.kind == "vehicle_photo":
+                veh = session.get(Vehicle, item.vehicle_id)
+                if veh is not None:
+                    veh.photo_version += 1
+            promoted += 1
+        elif verdict.status == "rejected":
+            store.remove(item.storage_key)
+            item.storage_key = None
+            item.scan_status = "rejected"
+            item.scan_code = verdict.code or "MALWARE_REJECTED"
+            item.updated_at = now
+    session.commit()
+    return promoted
 
 
 def serialize_document_item(item: VehicleAttachment) -> dict:
