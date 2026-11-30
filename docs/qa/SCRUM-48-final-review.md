@@ -1,0 +1,102 @@
+# SCRUM-48 — końcowa ocena kont, aktywacji i ról
+
+[Story SCRUM-48](https://fleet-flow.atlassian.net/browse/SCRUM-48) pozostaje
+**W trakcie weryfikacji**. Ten pakiet skupia końcową ocenę pełnego zakresu
+Story w jednym miejscu. Nie dopisuje odbioru QA ani decyzji reviewera.
+Przygotował Codex na polecenie Jakuba Czai, **30.11.2026**.
+
+## Wersja do oceny i droga PR
+
+Implementacja administracji kontami została dostarczona przez
+[#161](https://github.com/DawidHnat/Projekt_Zespolowy/pull/161), head
+`97973e2be209b42f538f9fd0a5c5e8ed29079522`, Approved Dawida i merge
+`e19a713031429ac2e4d591bd99e5e62a0bb10ee7`. Potwierdzanie adresu z #162
+weszło razem z tą gałęzią. Obie funkcje są w main
+`13a40c3b31120b39fe3757a35de114f4a0863b32`.
+
+Końcowy PR odbioru bazuje na
+[#208 / SCRUM-182](https://github.com/DawidHnat/Projekt_Zespolowy/pull/208),
+`24c534996d90ba829a0e10427f1196dc8bf37c12`. Własny diff tego PR-a to pakiet
+oceny; nie kopiuje on ponownie kodu administracji lub transportu SMTP.
+Po zwykłym merge #208 należy przestawić bazę końcowego PR-a na `main`,
+sprawdzić jego rzeczywisty diff i bieżące CI. Merge do gałęzi #208 nie kończy
+Story. Nie należy obchodzić review, wykonywać force push ani włączać automerge.
+
+Ostatni odczyt bazy 30.11: #208 ma zielone
+[Required CI](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46172315416/job/141067703443)
+na testowanym merge `9811b89aaa1654a3ca86455d785cec02438feadf`.
+[Pierwsza próba](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46172315416/attempts/1)
+miała FAIL odtworzenia akcentu; [retest tego samego SHA](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46172315416/attempts/2)
+przeszedł (desktop 97 PASS, 2 dozwolone SKIP i mapa 2/2). To zapis dowodów
+runnera na danych syntetycznych, nie nowe ręczne QA w tej sesji.
+Końcowy PR musi mieć własne aktualne kontrole — zielony wynik bazy ich nie zastępuje.
+
+## Mapa wszystkich kryteriów akceptacji
+
+Scenariusze szczegółowe, znaczenie ról i kontrakt są w [SCRUM-48.md](SCRUM-48.md).
+Poniższa tabela wskazuje istniejące testy, które reviewer sprawdza razem
+z kodem. Obecność testu nie jest podpisem wykonania niezależnego odbioru.
+
+| Kryterium Story | Co ocenia reviewer / oczekiwany wynik | Istniejący dowód techniczny |
+| --- | --- | --- |
+| Panel i cztery stany konta | Administrator dodaje/edytuje dane, login, rolę i stan; konflikt identyfikatora lub wersji daje 409; hasła/tokeny nie są zwracane w panelu | [test_accounts.py](../../backend/tests/test_accounts.py): `test_admin_validates_origin_identifiers_and_versions_without_returning_credentials`; [E2E administracji](../../frontend/e2e/account-administration.spec.ts) |
+| Aktywacja i pierwsze hasło | Odbiorca sam ustawia hasło; osobny hash jednorazowego linku, poprawna aktywacja; wygasły lub użyty link odrzucony; równoległe użycie ma jednego zwycięzcę | `test_activation_uses_own_one_time_link_and_allows_login_by_email`, `test_expiry_and_blocked_pending_accounts_require_a_fresh_link`, `test_postgres_concurrent_activation_uses_link_exactly_once` w [test_accounts.py](../../backend/tests/test_accounts.py) |
+| Logowanie loginem/e-mailem i odmowy | Aktywne konto loguje się oboma identyfikatorami, pozostałe stany są odrzucane neutralnie; identyfikatory Unicode i limity zachowują spójność | [test_accounts.py](../../backend/tests/test_accounts.py): aktywacja, Unicode i `test_email_alias_shares_rate_bucket_and_ambiguous_legacy_email_is_neutral`; [test_auth.py](../../backend/tests/test_auth.py) |
+| Macierz ról i egzekwowanie API | Każda operacja administracyjna wymaga admin; editor/viewer i anonimowy nie odczytują ani nie zmieniają kont przez bezpośrednie API | Macierz PO z 21.11 w [SCRUM-48.md](SCRUM-48.md); `test_admin_authorization_applies_to_every_account_operation` w [test_accounts.py](../../backend/tests/test_accounts.py) i E2E z odmową 403 |
+| Zmiana roli/blokada i ostatni administrator | Dotychczasowe sesje tracą dostęp; ponowne logowanie respektuje stan/rolę; również przy równoległych operacjach pozostaje aktywny administrator | `test_role_and_blocking_revoke_existing_sessions_and_preserve_last_admin`, `test_postgres_concurrent_admin_changes_cannot_remove_both_admins` w [test_accounts.py](../../backend/tests/test_accounts.py) |
+| QA, testy API/UI, CI i niezależne review | Marcel potwierdza wymagane przypadki na jednym wskazanym SHA; inny developer zatwierdza końcowy zakres; wszystkie wymagane kontrole zielone | [Procedura i przypadki QA](SCRUM-48.md), [test_accounts.py](../../backend/tests/test_accounts.py), [E2E](../../frontend/e2e/account-administration.spec.ts); wynik człowieka do zapisania poniżej lub w [SCRUM-152](https://fleet-flow.atlassian.net/browse/SCRUM-152) dla samego zakresu kont |
+
+Migracje/restore mają zachowane dowody w #161 i
+[tabeli SCRUM-128](https://fleet-flow.atlassian.net/browse/SCRUM-128?focusedCommentId=10585).
+Reviewer potwierdza ich adekwatność do końcowej wersji i ograniczenia powrotu;
+nie przypisujemy historycznemu wynikowi nowego czasu wykonania.
+
+## Jednoznaczna decyzja końcowa
+
+Reviewer: **Dawid Hnat**, ewentualnie inny developer niezależny od autora.
+Odbiór kryteriów QA: **Marcel Głowacki**. Zakres i status Story:
+**Jakub Czaja**. Ocena dotyczy kont/aktywacji/ról; nie wymaga zamknięcia
+historii przejazdów, kartoteki pojazdów ani całego SCRUM-152.
+Istniejący wynik QA można wykorzystać, jeśli jednoznacznie obejmuje te
+przypadki i ocenianą wersję. Nie należy wpisywać drugiej fikcyjnej sesji.
+
+- [ ] Reviewer sprawdził wszystkie sześć kryteriów, bieżący diff i dokumentację.
+- [ ] Wymagane przypadki QA kont mają rzeczywiste PASS albo jawne uzasadnione rozstrzygnięcie PO; brak wyniku pozostaje BLOCKED.
+- [ ] Reviewer zapisał aktualne Approved na końcowym SHA i brak otwartych uwag blokujących.
+- [ ] Wymagane CI końcowego PR-a jest zielone po aktualizacji bazy do main.
+- [ ] Potwierdzono faktyczne reguły ochrony main; brak uprawnień do ich odczytu nie jest PASS.
+- [ ] Zależność #208 została dostarczona do main, a jej wymagane operacyjne warunki są rozliczone w SCRUM-182.
+- [ ] Końcowy PR trafił do main; zapisano commit i link do wyniku pełnej oceny.
+- [ ] Jakub Czaja lub uprawniony odbiorca ustawił Story SCRUM-48 na Gotowe na podstawie tej oceny.
+
+**Reguła statusu:** samo Approved nie zamyka zgłoszenia.
+[Obecna automatyzacja SCRUM-151](https://fleet-flow.atlassian.net/browse/SCRUM-151)
+działa po merge do main dla zadań/podzadań i pomija Story.
+SCRUM-48 zachowuje typ Story; końcowe Gotowe ustawiamy ręcznie po pełnym
+odbiorze i dostarczeniu do main, zgodnie z [DoD](../../DEFINITION_OF_DONE.md).
+Ten PR nie zmienia automatyzacji, typu zgłoszenia ani estymaty/sprintu.
+
+## Format wyniku oceniającego
+
+| Pole | Do wpisania po rzeczywistej ocenie |
+| --- | --- |
+| Wykonawca i data | Imię, rola i faktyczny czas |
+| Wersja | Końcowy head/merge SHA i link PR |
+| Środowisko | Izolowane syntetyczne środowisko; wskazać przeglądarki/profile |
+| Kryteria | Każde AC: oczekiwane, rzeczywiste, PASS/FAIL/BLOCKED, dowód |
+| Braki | Właściciel poprawki, zgłoszenie i retest; bez ukrywania FAIL |
+| Decyzja | Odbieram pełne SCRUM-48 / nie odbieram, z konkretną przyczyną |
+
+## Poczta i zakres odrębny
+
+PO zaakceptował dostawę czterech wiadomości z lokalnej FastAPI mimo SPAM.
+Ten element nie wymaga obecnie Inbox ani ponownej diagnostyki nagłówków.
+Nie jest to wynik VPS lub ręcznego QA. Wygląd i stopkę Jakub Czaja wykona
+później w [SCRUM-184](https://fleet-flow.atlassian.net/browse/SCRUM-184).
+Nie blokuje to akceptowanej dostawy. Operacyjne przełączenie SMTP/powrót
+pozostaje w SCRUM-182; pełny profil jest osobną SCRUM-49, a przyszłe zasady
+dostępu do rzeczywistych danych — SCRUM-113. Nie dopisujemy ich akceptacji.
+
+Testy zapisu, awarii i migracji korzystają z danych syntetycznych oraz
+izolowanego PostgreSQL, a poczta z atrapy. Żywy SMTP/WEBFLEET wymaga osobnego
+polecenia; dla nowej wysyłki także potwierdzenia testowego odbiorcy.

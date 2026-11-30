@@ -64,6 +64,9 @@ ponowienia na koncie oczekującym.
 
 ## Odbiór
 
+[Końcowa mapa kryteriów, dowodów i przejścia Story do Gotowe](SCRUM-48-final-review.md)
+skupia ocenę całego SCRUM-48 po dostarczeniu implementacji z #161.
+
 | Scenariusz | Oczekiwany dowód |
 | --- | --- |
 | Administrator tworzy konto i wprowadza pierwsze zmiany | Prawidłowe dane, konflikt z istniejącym loginem/e-mailem `409`, stara wersja `409`, brak hasła i tokenu w odpowiedzi panelu |
