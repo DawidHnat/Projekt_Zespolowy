@@ -8,6 +8,8 @@ import type {
 import { ListPagination } from "../../../shared/components/ListPagination";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
 import { useFleet } from "../../fleet/model/FleetProvider";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 const time = (value: string | null) =>
   value
@@ -65,9 +67,9 @@ export function DriverAssignments({
           if (page > 1 && !value.items.length) setPage(1);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!controller.signal.aborted)
-          setError("Nie można pobrać przypisań. Ponów odczyt.");
+          setError(withErrorReference("Nie można pobrać przypisań. Ponów odczyt.", err));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -80,8 +82,8 @@ export function DriverAssignments({
     try {
       onProfile(await api<DriverProfile>(`/drivers/${profile.id}`));
       setRevision((value) => value + 1);
-    } catch {
-      setError("Nie można odświeżyć kierowcy. Zachowano widoczne dane.");
+    } catch (err) {
+      setError(withErrorReference("Nie można odświeżyć kierowcy. Zachowano widoczne dane.", err));
     } finally {
       setBusy(false);
     }
@@ -116,16 +118,16 @@ export function DriverAssignments({
       setRevision((value) => value + 1);
       try {
         onProfile(await api<DriverProfile>(`/drivers/${profile.id}`));
-      } catch {
-        setError(
-          "Zapis został potwierdzony. Odśwież dane kierowcy, aby zobaczyć aktualne podsumowanie.",
-        );
+      } catch (err) {
+        setError(withErrorReference(
+          "Zapis został potwierdzony. Odśwież dane kierowcy, aby zobaczyć aktualne podsumowanie.", err,
+        ));
       }
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 409
           ? "Dane zmieniły się lub przypisanie już istnieje. Odśwież przypisania przed ponowieniem. Twój wybór został zachowany."
-          : "Nie udało się potwierdzić zapisu. Odśwież przypisania i sprawdź bieżący stan. Twój wybór został zachowany.",
+          : withErrorReference("Nie udało się potwierdzić zapisu. Odśwież przypisania i sprawdź bieżący stan. Twój wybór został zachowany.", err),
       );
     } finally {
       setBusy(false);
@@ -176,7 +178,7 @@ export function DriverAssignments({
           </button>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert"><ErrorText message={error} /></p>}
       {notice && <p role="status">{notice}</p>}
       {loading && <p role="status">Pobieranie przypisań…</p>}
       {data && (

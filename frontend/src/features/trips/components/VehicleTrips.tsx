@@ -10,6 +10,7 @@ import { DatePicker } from "../../../shared/components/DatePicker";
 import { TripCoverageNote } from "./TripCoverageNote";
 import { TripStops } from "./TripStops";
 import { tripListPath, tripTime, type TripList } from "../model/annotations";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
   vehicleId: string; day: string; today: string; onDay: (day: string) => void;
@@ -45,7 +46,7 @@ export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
         disabled={dirty} onChange={value => { setPage(1); setThrough(value || null); }} />
       <p className="trip-time-hint">Czas polski · przejazdy obejmujące wybrany okres</p>
       {loading && <p role="status">Pobieranie przejazdów…</p>}
-      {error && <div role="alert"><p>{error}</p><button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button></div>}
+      {error && <div role="alert"><p><ErrorText message={error} /></p><button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button></div>}
       {data && <>
         <TripCoverageNote coverage={data.coverage} />
         {data.items.length === 0 ? <EmptyState icon={Route} title="Brak zapisanych przejazdów" description="Zmień zakres, aby sprawdzić inny okres." /> :

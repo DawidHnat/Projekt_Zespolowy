@@ -33,6 +33,7 @@ import {
 } from "../../shared/model/card-layout";
 import { ListPagination } from "../../shared/components/ListPagination";
 import { EmptyState } from "../../shared/components/EmptyState";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 type Preferences = ReturnType<typeof useDriverPreferences>;
 export function DriversPage() {
@@ -382,7 +383,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
         </p>
         {d.catalogError && (
           <p role="alert">
-            Nie można pobrać kategorii.{" "}
+            <ErrorText message={d.catalogError} />{" "}
             <button
               className="button button-secondary"
               onClick={d.retryCatalog}
@@ -391,7 +392,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
             </button>
           </p>
         )}
-        {d.error && <p role="alert">{d.error}</p>}
+        {d.error && <p role="alert"><ErrorText message={d.error} /></p>}
         {d.loading && !d.data && <p role="status">Pobieranie kierowców…</p>}
         {d.data && (
           <>

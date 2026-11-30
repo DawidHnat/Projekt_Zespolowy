@@ -1,4 +1,5 @@
 import type { AccountPreference } from "../api/account-preferences";
+import { ErrorText } from "./ErrorText";
 
 type Props<T> = {
   title: string;
@@ -31,7 +32,7 @@ export function AccountPreferenceNotice<T>({
       {saving && <p role="status">Zapisywanie ustawień {title} na koncie…</p>}
       {error && (
         <div role="alert">
-          <p>{error}</p>
+          <p><ErrorText message={error} /></p>
           {onRetry && !conflict && (
             <button type="button" onClick={onRetry} disabled={saving}>
               Ponów zapis

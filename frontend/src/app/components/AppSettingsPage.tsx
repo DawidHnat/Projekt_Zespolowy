@@ -25,6 +25,7 @@ import type { BackgroundPreferences } from "../../features/dashboard/model/backg
 import type { BackgroundImageController } from "../../features/dashboard/model/useBackgroundImage";
 import { AccountPreferenceNotice } from "../../shared/components/AccountPreferenceNotice";
 import type { AccountPreference } from "../../shared/api/account-preferences";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 type Props = {
   category: SettingsCategory;
@@ -132,7 +133,7 @@ export function AppSettingsPage({
         <div className="panel-content settings-content">
           {backgroundMedia.error && (
             <p role="alert" className="background-error">
-              {backgroundMedia.error}
+              <ErrorText message={backgroundMedia.error} />
             </p>
           )}
           {category === "appearance" && (

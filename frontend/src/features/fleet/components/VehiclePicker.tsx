@@ -2,6 +2,8 @@ import { useEffect, useId, useState } from "react";
 import { api } from "../../../shared/api/client";
 import type { VehicleList } from "../../../shared/api/generated/contracts";
 import { ListPagination } from "../../../shared/components/ListPagination";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 type Selection = { id: string; name: string };
 export function VehiclePicker({
@@ -26,11 +28,11 @@ export function VehiclePicker({
   const [revision, setRevision] = useState(0);
   const [data, setData] = useState<VehicleList | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setError(false);
+    setError("");
     const timer = setTimeout(() => {
       const query = new URLSearchParams({
         q,
@@ -43,10 +45,10 @@ export function VehiclePicker({
         .then((result) => {
           if (!controller.signal.aborted) setData(result);
         })
-        .catch(() => {
+        .catch((err) => {
           if (!controller.signal.aborted) {
             setData(null);
-            setError(true);
+            setError(withErrorReference("Nie można pobrać pojazdów.", err));
           }
         })
         .finally(() => {
@@ -77,7 +79,7 @@ export function VehiclePicker({
         <p role="status">Pobieranie pojazdów…</p>
       ) : error ? (
         <div role="alert">
-          <p>Nie można pobrać pojazdów.</p>
+          <p><ErrorText message={error} /></p>
           <button
             type="button"
             className="button button-secondary"

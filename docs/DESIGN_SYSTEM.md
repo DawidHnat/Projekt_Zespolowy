@@ -409,6 +409,15 @@ wykonaj `npm test`; testy sprawdzają migrację, granice układu, kolizje i
 zapis z ukrytymi modułami. Po zmianie UI wykonaj build i sprawdzenie
 przeglądarki na dużym i małym ekranie.
 
+### Identyfikator błędu — SCRUM-115
+
+Tekst błędu z API pokazujemy przez `ErrorText` wewnątrz istniejącego
+`role="alert"`. Dla błędu serwera komponent dodaje ID zgłoszenia i przycisk
+„Kopiuj ID”; brak lub niepoprawny ID zostawia sam tekst. Ekran z własnym
+tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adresów,
+treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
+zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
+
 ### Panel pojazdu i wybór dnia
 
 `VehicleDetailsDialog` korzysta z natywnego `dialog` i wspólnej powierzchni
