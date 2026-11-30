@@ -60,13 +60,15 @@ const messages: Record<string, string> = {
   FILE_TOO_LARGE: "Plik przekracza dozwolony rozmiar.",
   EMPTY_FILE: "Wybrany plik jest pusty.",
   INVALID_FILENAME: "Nazwa pliku zawiera niedozwolone znaki. Zmień ją i spróbuj ponownie.",
-  INVALID_FILE_FORMAT: "Plik jest uszkodzony albo nie jest poprawnym PDF, JPG lub PNG.",
-  UNSAFE_FILE_CONTENT: "Plik zawiera niedozwoloną zawartość.",
+  INVALID_FILE_FORMAT: "Plik jest uszkodzony, ma zbyt wiele stron albo nie jest poprawnym PDF, JPG lub PNG.",
+  UNSAFE_FILE_CONTENT: "Plik jest zaszyfrowany albo zawiera niedozwoloną zawartość.",
   IMAGE_DIMENSIONS_EXCEEDED: "Obraz ma zbyt duże wymiary.",
   DOCUMENT_LIMIT_REACHED: "Osiągnięto limit plików w tej sekcji.",
   MALWARE_REJECTED: "Plik został odrzucony przez kontrolę bezpieczeństwa.",
-  SCANNER_UNAVAILABLE: "Kontrola bezpieczeństwa jest niedostępna. Poprzedni dokument został zachowany.",
-  FILE_QUARANTINED: "Nowy plik oczekuje na kontrolę. Poprzedni dokument został zachowany.",
+  SCANNER_UNAVAILABLE: "Kontrola bezpieczeństwa jest niedostępna. Plik nie został zapisany.",
+  FILE_QUARANTINED: "Nowy plik nie przeszedł jeszcze kontroli bezpieczeństwa i nie został zapisany.",
+  UPLOAD_STORAGE_UNCONFIGURED: "Magazyn plików nie jest skonfigurowany. Skontaktuj się z administratorem.",
+  STORAGE_WRITE_FAILED: "Nie udało się zapisać pliku w magazynie. Spróbuj ponownie.",
   FILE_NOT_AVAILABLE: "Plik nie przeszedł jeszcze kontroli bezpieczeństwa.",
   NOT_FOUND: "Dokument już nie istnieje. Odśwież listę.",
   FORBIDDEN: "Nie masz uprawnień do zmiany dokumentów.",
@@ -76,4 +78,11 @@ const messages: Record<string, string> = {
 
 export function documentErrorMessage(code: string | undefined, fallback: string): string {
   return (code && messages[code]) || fallback;
+}
+
+/** A refused replacement keeps the stored document; without a known refusal the result is unknown. */
+export function replacementErrorMessage(code: string | undefined): string {
+  if (!code || !messages[code])
+    return "Nie udało się potwierdzić zastąpienia pliku. Sprawdź listę i spróbuj ponownie.";
+  return code === "NOT_FOUND" ? messages[code] : `${messages[code]} Poprzedni dokument został zachowany.`;
 }

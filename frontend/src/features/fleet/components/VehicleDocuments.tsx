@@ -10,7 +10,7 @@ import { useFleet } from "../model/FleetProvider";
 import type { Vehicle } from "../model/types";
 import {
   documentAccept, documentErrorMessage, documentFileError, documentStatus, documentTypeLabel,
-  formatFileSize, termState, uploadName, type DocumentKind,
+  formatFileSize, replacementErrorMessage, termState, uploadName, type DocumentKind,
 } from "../model/vehicle-documents";
 
 const sections = [
@@ -132,9 +132,9 @@ export function VehicleDocuments({ vehicle, onUnsaved }: {
     } catch (failure) {
       if (!mounted.current) return;
       setPending(null);
-      setError({ place: kind, text: reason(failure, replaced
-        ? "Nie udało się zastąpić pliku. Poprzedni dokument został zachowany."
-        : "Nie udało się wysłać pliku. Spróbuj ponownie.") });
+      setError({ place: kind, text: replaced
+        ? replacementErrorMessage(failure instanceof ApiError ? failure.code : undefined)
+        : reason(failure, "Nie udało się wysłać pliku. Spróbuj ponownie.") });
       // The server may have changed the list before the response was lost.
       setRevision(value => value + 1);
     } finally {
