@@ -260,26 +260,32 @@ def patch_annotation(
     session: SessionDep,
     user: Annotated[User, Depends(editor)],
 ):
-    trip = scoped_trip(session, request, trip_id, lock=True)
+    trip = scoped_trip(session, request, trip_id, lock=False)
     source = account_key(request.app.state.settings.webfleet_account)
-    annotation = session.get(TripAnnotation, trip.id)
-    version = annotation.version if annotation else 1
-    if body.version != version:
-        raise ApiError(
-            409, "VERSION_CONFLICT", "Notatka została zmieniona. Odczytaj bieżącą wersję"
-        )
     selected_driver = None
     if "driver_id" in body.model_fields_set and body.driver_id is not None:
+        # Canonical lock order shared with fleet/drivers:
+        # Vehicle -> Driver -> Trip -> TripAnnotation.
+        vehicle = session.scalar(
+            select(Vehicle)
+            .where(Vehicle.id == trip.vehicle_id, Vehicle.source_account == source)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if vehicle is None:
+            raise ApiError(404, "NOT_FOUND", "Pojazd nie istnieje")
         selected_driver = session.scalar(
-            select(Driver).where(
+            select(Driver)
+            .where(
                 Driver.id == body.driver_id,
                 Driver.source_account == source,
                 Driver.active.is_(True),
             )
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if selected_driver is None:
             raise ApiError(404, "NOT_FOUND", "Wybrany kierowca jest niedostępny")
-        vehicle = session.get(Vehicle, trip.vehicle_id)
         driver_cats = list(
             session.scalars(
                 select(DriverCategory.category).where(
@@ -290,6 +296,18 @@ def patch_annotation(
         comp = evaluate_driver_vehicle(driver_cats, vehicle)
         if comp["status"] == "incompatible":
             raise ApiError(409, "LICENSE_INCOMPATIBLE", comp["message"])
+    trip = scoped_trip(session, request, trip_id, lock=True)
+    annotation = session.scalar(
+        select(TripAnnotation)
+        .where(TripAnnotation.trip_id == trip.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    version = annotation.version if annotation else 1
+    if body.version != version:
+        raise ApiError(
+            409, "VERSION_CONFLICT", "Notatka została zmieniona. Odczytaj bieżącą wersję"
+        )
     if annotation is None:
         annotation = TripAnnotation(trip_id=trip.id)
         session.add(annotation)

@@ -10,6 +10,7 @@ of category strings and never infers heavy-truck (`C`) requirement from the labe
 from __future__ import annotations
 
 from collections.abc import Iterable
+from decimal import Decimal
 from typing import Any
 
 from app.core.models import Vehicle
@@ -57,6 +58,7 @@ REASON_CODES = (
     "missing_driver_categories",
     "missing_vehicle_dmc",
     "missing_passenger_seats",
+    "missing_vehicle_length",
     "missing_vehicle_requirements",
 )
 
@@ -65,6 +67,9 @@ REASON_MESSAGES_PL: dict[str, str] = {
     "missing_driver_categories": "Kierowca nie ma wpisanych kategorii prawa jazdy.",
     "missing_vehicle_dmc": "Brak DMC (kg) w kartotece pojazdu — nie zgadujemy z samej nazwy typu.",
     "missing_passenger_seats": "Brak liczby miejsc pasażerskich autobusu w kartotece pojazdu.",
+    "missing_vehicle_length": (
+        "Brak długości autobusu (m) — art. 6 ust. 1 pkt 9 ogranicza kat. D1 do 8,00 m."
+    ),
     "missing_vehicle_requirements": (
         "Pojazd wymaga jawnego wskazania wymaganej kategorii uprawnień."
     ),
@@ -152,7 +157,19 @@ def vehicle_license_requirement(vehicle: Vehicle) -> dict[str, Any]:
                 "reason": "missing_passenger_seats",
                 "source": "missing",
             }
-        base = "D1" if seats <= 16 else "D"
+        length_m = getattr(vehicle, "vehicle_length_m", None)
+        if seats <= 16:
+            if length_m is None:
+                return {
+                    "status": "unverified",
+                    "required_category": None,
+                    "accepted_categories": [],
+                    "reason": "missing_vehicle_length",
+                    "source": "missing",
+                }
+            base = "D1" if Decimal(str(length_m)) <= Decimal("8.00") else "D"
+        else:
+            base = "D"
         req = _with_trailer(base, tows)
         return {
             "status": "determined",

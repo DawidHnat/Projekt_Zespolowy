@@ -36,6 +36,7 @@ type EditableKey =
   | "manual_odometer_date"
   | "gross_weight_kg"
   | "passenger_seats"
+  | "vehicle_length_m"
   | "tows_heavy_trailer"
   | "required_category_override";
 type Changes = Partial<Record<EditableKey, string>>;
@@ -119,7 +120,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
         return [key, value.trim() ? Number(value) : null];
       if (key === "tows_heavy_trailer")
         return [key, value === "true"];
-      if (key === "manual_odometer_km")
+      if (key === "manual_odometer_km" || key === "vehicle_length_m")
         return [key, value.trim() ? Number(value.replace(",", ".")) : null];
       return [key, value.trim() || null];
     }));
@@ -440,6 +441,22 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
                 <span className="form-error">{fieldErrors.passenger_seats}</span>
               )}
             </label>
+            <label className="field">
+              <span>Długość pojazdu (m)</span>
+              <input
+                type="number"
+                step="0.01"
+                min={0.5}
+                max={40}
+                value={draft.changes.vehicle_length_m ?? fieldValue(draft.base, "vehicle_length_m")}
+                onChange={event => change("vehicle_length_m", event.target.value)}
+                aria-invalid={Boolean(fieldErrors.vehicle_length_m)}
+                readOnly={saving}
+              />
+              {fieldErrors.vehicle_length_m && (
+                <span className="form-error">{fieldErrors.vehicle_length_m}</span>
+              )}
+            </label>
             <label htmlFor={`${id}-required-category-override`}>
               Wymagana kategoria (wyjątek)
               <select
@@ -525,6 +542,10 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
             <div>
               <dt>Miejsca pasażerskie</dt>
               <dd>{visible.passenger_seats != null ? String(visible.passenger_seats) : "Brak danych"}</dd>
+            </div>
+            <div>
+              <dt>Długość pojazdu</dt>
+              <dd>{visible.vehicle_length_m != null ? `${visible.vehicle_length_m} m` : "Brak danych"}</dd>
             </div>
             <div>
               <dt>Przyczepa ciężka (+E)</dt>

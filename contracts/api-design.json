@@ -966,7 +966,9 @@
               "description": null,
               "version": 1,
               "updated_at": null,
-              "updated_by": null
+              "updated_by": null,
+              "driver_id": null,
+              "driver": null
             },
             "geometry": null
           }
@@ -2777,6 +2779,18 @@
         "photo_version": {
           "type": "integer",
           "minimum": 0
+        },
+        "vehicle_length_m": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 40
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [

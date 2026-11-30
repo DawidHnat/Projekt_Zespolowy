@@ -95,10 +95,34 @@ def test_statutory_matrix_is_non_alphabetical_and_pending_po_confirmation():
             "missing_passenger_seats",
         ),
         (
-            {"vehicle_type": "autobus", "passenger_seats": 12},
+            {"vehicle_type": "autobus", "passenger_seats": 12, "vehicle_length_m": Decimal("7.50")},
             "determined",
             "D1",
             None,
+        ),
+        (
+            {"vehicle_type": "autobus", "passenger_seats": 16, "vehicle_length_m": Decimal("7.95")},
+            "determined",
+            "D1",
+            None,
+        ),
+        (
+            {"vehicle_type": "autobus", "passenger_seats": 16, "vehicle_length_m": Decimal("8.00")},
+            "determined",
+            "D1",
+            None,
+        ),
+        (
+            {"vehicle_type": "autobus", "passenger_seats": 16, "vehicle_length_m": Decimal("8.01")},
+            "determined",
+            "D",
+            None,
+        ),
+        (
+            {"vehicle_type": "autobus", "passenger_seats": 16, "vehicle_length_m": None},
+            "unverified",
+            None,
+            "missing_vehicle_length",
         ),
         (
             {"vehicle_type": "autobus", "passenger_seats": 24, "tows_heavy_trailer": True},
@@ -302,6 +326,7 @@ def test_api_blocks_incompatible_assignments_trip_annotations_and_manual_vehicle
             "missing_driver_categories": 0,
             "missing_vehicle_dmc": 1,
             "missing_passenger_seats": 0,
+            "missing_vehicle_length": 0,
             "missing_vehicle_requirements": 0,
         },
         "matrix_version": MATRIX_VERSION,
@@ -422,3 +447,100 @@ def test_migration_0015_blocks_lossy_downgrade_on_postgres():
         run_alembic("downgrade", "base")
         run_alembic("upgrade", "head")
         engine.dispose()
+
+
+def test_api_vehicle_length_d1_boundary_for_16_seat_bus(logged_in):
+    app, client = logged_in
+    with app.state.sessions() as session:
+        source = account_key(app.state.settings.webfleet_account)
+        session.add(SyncState(source_account=source, last_success_at=datetime.now(UTC)))
+        session.commit()
+
+    bus_missing_len = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={"name": "Bus 16 bez długości", "license_plate": "SYN BUS0", "passenger_seats": 16},
+    )
+    assert bus_missing_len.status_code == 201
+    assert bus_missing_len.json()["license_requirement"]["status"] == "unverified"
+    assert bus_missing_len.json()["license_requirement"]["reason"] == "missing_vehicle_length"
+
+    bus_id = bus_missing_len.json()["id"]
+    card_v = bus_missing_len.json()["card_version"]
+    for length, expected_cat in [(7.95, "D1"), (8.0, "D1"), (8.01, "D")]:
+        patched = client.patch(
+            f"/api/v1/fleet/vehicles/{bus_id}",
+            headers=ORIGIN,
+            json={"card_version": card_v, "vehicle_length_m": length},
+        )
+        assert patched.status_code == 200
+        assert patched.json()["license_requirement"]["status"] == "determined"
+        assert patched.json()["license_requirement"]["required_category"] == expected_cat
+        card_v = patched.json()["card_version"]
+
+
+def test_postgresql_concurrent_patch_annotation_lock_order(logged_in):
+    app, client = logged_in
+    if app.state.engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL row-lock concurrency test runs against PostgreSQL")
+
+    import threading
+    import time
+
+    now = datetime.now(UTC)
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        session.add(SyncState(source_account=source, last_success_at=now))
+        van = Vehicle(
+            source_account=source,
+            external_uid="pg-lock-van",
+            name="Dostawczy Lock",
+            license_plate="PG LOCK1",
+            gross_weight_kg=3500,
+        )
+        session.add(van)
+        session.flush()
+        trip = Trip(
+            source_account=source,
+            vehicle_id=van.id,
+            external_uid="pg-lock-trip",
+            started_at=now - timedelta(hours=1),
+            ended_at=now,
+            distance_m=5000,
+        )
+        session.add(trip)
+        session.commit()
+        van_id = van.id
+        trip_id = str(trip.id)
+
+    b_driver = client.post(
+        "/api/v1/drivers",
+        headers=ORIGIN,
+        json={"first_name": "Piotr", "last_name": "Kowalski", "categories": ["B"]},
+    ).json()
+
+    locked_vehicle = threading.Event()
+    result_holder: dict[str, int] = {}
+
+    def hold_vehicle_and_upgrade_dmc():
+        with app.state.sessions() as s1:
+            row = s1.query(Vehicle).filter(Vehicle.id == van_id).with_for_update().one()
+            locked_vehicle.set()
+            time.sleep(0.25)
+            row.gross_weight_kg = 12000
+            s1.commit()
+
+    worker = threading.Thread(target=hold_vehicle_and_upgrade_dmc)
+    worker.start()
+    assert locked_vehicle.wait(timeout=5)
+
+    resp = client.patch(
+        f"/api/v1/trips/{trip_id}/annotation",
+        headers=ORIGIN,
+        json={"version": 1, "purpose": "Dostawa", "driver_id": b_driver["id"]},
+    )
+    result_holder["status"] = resp.status_code
+    worker.join(timeout=5)
+
+    assert result_holder["status"] == 409
+    assert resp.json()["error"]["code"] == "LICENSE_INCOMPATIBLE"

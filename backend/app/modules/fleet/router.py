@@ -99,6 +99,7 @@ class VehicleCardFieldsMixin(BaseModel):
     manual_odometer_date: date | None = None
     gross_weight_kg: Annotated[int | None, Field(default=None, strict=True, ge=1, le=120000)] = None
     passenger_seats: Annotated[int | None, Field(default=None, strict=True, ge=0, le=120)] = None
+    vehicle_length_m: Annotated[Decimal | None, Field(default=None, gt=0, le=40)] = None
     tows_heavy_trailer: bool | None = Field(default=None, strict=True)
     required_category_override: Annotated[str | None, Field(default=None, max_length=10)] = None
 
@@ -428,6 +429,7 @@ def create_manual_vehicle(
         manual_odometer_date=payload.manual_odometer_date,
         gross_weight_kg=payload.gross_weight_kg,
         passenger_seats=payload.passenger_seats,
+        vehicle_length_m=payload.vehicle_length_m,
         tows_heavy_trailer=bool(payload.tows_heavy_trailer),
         required_category_override=payload.required_category_override,
         locally_edited=True,
@@ -900,6 +902,7 @@ def link_manual_vehicle_to_source(
             "vin",
             "gross_weight_kg",
             "passenger_seats",
+            "vehicle_length_m",
             "required_category_override",
         ):
             if getattr(vehicle, optional_field) is None:

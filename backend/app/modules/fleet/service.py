@@ -237,6 +237,9 @@ def serialize_vehicle(
         "source_active": vehicle.active,
         "gross_weight_kg": vehicle.gross_weight_kg,
         "passenger_seats": vehicle.passenger_seats,
+        "vehicle_length_m": (
+            float(vehicle.vehicle_length_m) if vehicle.vehicle_length_m is not None else None
+        ),
         "tows_heavy_trailer": vehicle.tows_heavy_trailer,
         "required_category_override": vehicle.required_category_override,
         "license_requirement": vehicle_license_requirement(vehicle),

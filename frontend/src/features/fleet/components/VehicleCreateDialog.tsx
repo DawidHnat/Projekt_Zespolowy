@@ -28,6 +28,7 @@ type ManualDraft = {
   manual_odometer_date: string;
   gross_weight_kg: string;
   passenger_seats: string;
+  vehicle_length_m: string;
   tows_heavy_trailer: boolean;
   required_category_override: string;
   driver_id: string;
@@ -51,6 +52,7 @@ const emptyDraft = (): ManualDraft => ({
   manual_odometer_date: "",
   gross_weight_kg: "",
   passenger_seats: "",
+  vehicle_length_m: "",
   tows_heavy_trailer: false,
   required_category_override: "",
   driver_id: "",
@@ -170,6 +172,9 @@ export function VehicleCreateDialog({
             : null,
           passenger_seats: draft.passenger_seats.trim()
             ? Number(draft.passenger_seats)
+            : null,
+          vehicle_length_m: draft.vehicle_length_m.trim()
+            ? Number(draft.vehicle_length_m.replace(",", "."))
             : null,
           tows_heavy_trailer: draft.tows_heavy_trailer,
           required_category_override: draft.required_category_override || null,
@@ -357,6 +362,19 @@ export function VehicleCreateDialog({
                   value={draft.passenger_seats}
                   readOnly={saving}
                   onChange={(event) => setField("passenger_seats", event.target.value)}
+                />
+              </label>
+              <label className="field">
+                Długość pojazdu w m (opcjonalnie, dla D1/D)
+                <input
+                  id={`${id}-length-m`}
+                  type="number"
+                  step="0.01"
+                  min={0.5}
+                  max={40}
+                  value={draft.vehicle_length_m}
+                  readOnly={saving}
+                  onChange={(event) => setField("vehicle_length_m", event.target.value)}
                 />
               </label>
               <label htmlFor={`${id}-cat-override`}>
