@@ -19,6 +19,7 @@ from app.core.config import ConfigurationError, SmtpSettings, load_environment
 from app.core.database import get_session
 from app.core.errors import ApiError
 from app.integrations.mail.client import SmtpError, send_account_activation
+from app.modules.audit.service import record_audit_event
 from app.modules.auth.links import PasswordLinkBody, settle_delivery, stage_link
 from app.modules.auth.models import AccountActivation, AccountStatus, User, normalize_identifier
 from app.modules.auth.policies import Role
@@ -173,6 +174,21 @@ def create_account(body: CreateAccount, request: Request, session: SessionDep, a
         password_hash=dummy_hash,
     )
     session.add(user)
+    session.flush()
+    record_audit_event(
+        session,
+        entity_type="user_account",
+        entity_id=user.id,
+        operation="auth.account_created",
+        actor_id=actor.id,
+        changes={
+            "role": {"before": None, "after": user.role},
+            "status": {"before": None, "after": str(user.status)},
+            "active": {"before": None, "after": bool(user.active)},
+            "email_configured": {"before": None, "after": bool(user.email)},
+        },
+        request=request,
+    )
     session.commit()
     return user
 
@@ -204,7 +220,12 @@ def edit_account(
     if not changes and status == user.status:
         return user
     check_identifiers(session, changes.get("username"), changes.get("email"), except_user=user.id)
-    if status != user.status or changes.keys() & {"username", "email", "role"}:
+    before_role = user.role
+    before_status = str(user.status)
+    before_active = bool(user.active)
+    before_email_cfg = bool(user.email)
+    sessions_revoked = bool(status != user.status or changes.keys() & {"username", "email", "role"})
+    if sessions_revoked:
         revoke_sessions(session, user)
         revoke_recovery_links(session, user)
         session.execute(delete(AccountActivation).where(AccountActivation.user_id == user.id))
@@ -216,6 +237,43 @@ def edit_account(
         setattr(user, field, value)
     user.status = status
     user.version += 1
+    audit_changes: dict[str, dict[str, object]] = {}
+    if user.role != before_role:
+        audit_changes["role"] = {"before": before_role, "after": user.role}
+    if str(user.status) != before_status:
+        audit_changes["status"] = {"before": before_status, "after": str(user.status)}
+    if bool(user.active) != before_active:
+        audit_changes["active"] = {"before": before_active, "after": bool(user.active)}
+    if bool(user.email) != before_email_cfg:
+        audit_changes["email_configured"] = {
+            "before": before_email_cfg,
+            "after": bool(user.email),
+        }
+    if "username" in changes:
+        audit_changes["username_changed"] = {"before": False, "after": True}
+    if "email" in changes:
+        audit_changes["email_changed"] = {"before": False, "after": True}
+    if changes.keys() & {"first_name", "last_name"}:
+        audit_changes["profile_changed"] = {"before": False, "after": True}
+    record_audit_event(
+        session,
+        entity_type="user_account",
+        entity_id=user.id,
+        operation="auth.account_updated",
+        actor_id=actor.id,
+        changes=audit_changes,
+        request=request,
+    )
+    if sessions_revoked:
+        record_audit_event(
+            session,
+            entity_type="user_session",
+            entity_id=user.id,
+            operation="auth.sessions_revoked",
+            actor_id=actor.id,
+            changes={"revoked_all": {"before": False, "after": True}},
+            request=request,
+        )
     session.commit()
     return user
 
@@ -253,6 +311,16 @@ def send_activation(
         raise ApiError(503, "ACTIVATION_MAIL_FAILED", "Nie udało się wysłać zaproszenia") from None
     finally:
         settle_delivery(session, AccountActivation, user_id, token, expires_at, delivered)
+        if delivered:
+            record_audit_event(
+                session,
+                entity_type="user_account",
+                entity_id=user_id,
+                operation="auth.activation_sent",
+                actor_id=actor.id,
+                changes={"activation_sent": {"before": False, "after": True}},
+                request=request,
+            )
         session.commit()
     return {"ok": True}
 
@@ -280,5 +348,18 @@ def confirm_activation(body: PasswordLinkBody, request: Request, session: Sessio
     user.status = AccountStatus.ACTIVE
     user.version += 1
     session.execute(delete(AccountActivation).where(AccountActivation.user_id == user.id))
+    record_audit_event(
+        session,
+        entity_type="user_account",
+        entity_id=user.id,
+        operation="auth.account_activated",
+        actor_id=user.id,
+        changes={
+            "status": {"before": "pending", "after": str(user.status)},
+            "active": {"before": False, "after": True},
+            "needs_activation": {"before": True, "after": False},
+        },
+        request=request,
+    )
     session.commit()
     return {"ok": True}

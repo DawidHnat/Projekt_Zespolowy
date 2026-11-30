@@ -210,34 +210,8 @@ z co najmniej 10 s przerwy wymaganej przez raport i z uwzględnieniem `Retry-Aft
 do 60 s. Adapter i diagnostyka pozostają bez automatycznych ponowień. Po
 wyczerpaniu prób API nadal udostępnia ostatni zapisany cache ze statusem źródła
 `degraded` i czasem ostatniego sukcesu.
-### Import historii pojazdu — SCRUM-24
-
-Importer działa jako oddzielny proces operatora. Po migracji 0012 i uzgodnieniu
-próby dostawcy operator wskazuje wewnętrzne UUID pojazdu oraz od jednego do 93
-zakończonych dni w Europe/Warsaw. Przykład poniżej jest poleceniem **żywego**
-odczytu. W testach używamy wyłącznie atrapy.
-
-```shell
-python -m app.trip_history_control --vehicle 11111111-1111-4111-8111-111111111111   --from 2026-10-24 --through 2026-10-25
-```
-
-Jedna próba przetwarza jeden najwcześniejszy dzień wymagający pobrania. Kolejne
-uruchomienie wznawia pracę po wspólnym limicie 60 s na konto i uwzględnia
-`Retry-After`. PostgreSQL blokuje drugi proces dla konta. Doba liczy 23, 24 lub
-25 godzin. Raport dostawcy filtruje po czasie końca, a API historii pokazuje
-zdarzenia pokrywające wybrany okres. Pokrycie informuje, które dobowe raporty
-odebrano i które mają błąd. Opóźnione zgłoszenie można pobrać ponownie dla jednego
-dnia z `--refresh`; pełna ciągła replikacja pozostaje dalszym zakresem SCRUM-24.
-
-Przejazd zachowuje UUID, adnotację i identyfikację wynikającą z pojedynczego
-znanego przypisania w chwili rozpoczęcia. Przy niejednoznaczności identyfikacja
-pozostaje pusta. Korekty licznika nie są przejazdami. Dystans jest w kilometrach,
-postój ma czasy, czas trwania w sekundach i dostępny opis miejsca. Odczyt
-`/trips/stops` domyślnie obejmuje postoje od 300 s, parametr
-`min_duration_seconds=0` pozwala zobaczyć także krótsze. Zakres operacji i
-jednostki opisuje [dokumentacja WEBFLEET](https://media.webfleet.com/fl_attachment/media/doc/documentations/webfleet.connect-doc-1.74.0.pdf#page=244).
-Rollback aplikacji zachowuje nowe kolumny i tabele. Przed cofnięciem DDL zachowaj
-kopię, ponieważ downgrade usuwa pokrycie, postoje i dodatkowe fakty przejazdu.
+Historia przejazdów nie jest jeszcze synchronizowana. Jej import, postoje
+i harmonogram należą do SCRUM-24; adnotacje są kolejnym przyrostem.
 
 ## API floty — SCRUM-19
 
@@ -272,23 +246,6 @@ kopię rozszerzonego schematu.
 Publiczne API nie zwraca UID źródła.
 `/docs` pokazuje aktualny OpenAPI; plan kolejnych operacji jest w contracts/.
 
-### Pomiar zapytań i odpowiedzi HTTP — SCRUM-123
-
-Na lokalnej syntetycznej bazie PostgreSQL `fleet_flow_test_benchmark` uruchom
-migracje (`alembic upgrade head`). Z katalogu `backend` uruchom oba narzędzia
-z `TEST_DATABASE_URL` wskazującym tę bazę i `PYTHONPATH=.`.
-
-```shell
-python tools/benchmark_fleet_queries.py
-python tools/benchmark_fleet_http.py
-```
-
-Każdy pomiar ma rozgrzewkę i 20 kolejnych prób dla 100, 1 000 oraz 10 000
-syntetycznych pojazdów. Pierwszy raport porównuje SQL historycznego i obecnego
-odczytu w tym samym procesie. Drugi mierzy p95 oraz bajty JSON osobno dla listy
-25 pojazdów, mapy i podsumowania, z prawdziwym HTTP na loopback. Do porównania
-na hostingu trzeba dodać kompresję, profil sieci i współbieżność użytkowników.
-
 ### Archiwizacja i przywracanie pojazdów — SCRUM-88
 
 `POST /api/v1/fleet/vehicles/{UUID}/archive` oraz `POST /api/v1/fleet/vehicles/{UUID}/restore`
@@ -321,27 +278,6 @@ Migracja `0013_manual_vehicles` chroni dane przed stratnym downgrade'em; poniewa
 `SCRUM-85` nie miały filtra `is_manual` w `sync.py` (aktywny rekord z `external_uid IS NULL`
 wywołałby `INCOMPLETE_REPORT`), przy aktywnych pojazdach ręcznych obowiązuje naprawa w przód
 (**forward fix**) na schemacie `0013+` zgodnie z [instrukcją wdrożenia](../infra/deploy/README.md).
-
-### Dokumenty pojazdu, skany i wspólne zdjęcie — SCRUM-58
-
-- Terminy `inspection_due_on` i `insurance_due_on` w `vehicles` stanowią jedyne źródło
-  dat badania technicznego oraz polisy OC (`PATCH /api/v1/fleet/vehicles/{UUID}/documents/dates`
-  oraz `PATCH /api/v1/fleet/vehicles/{UUID}`) i nie są nadpisywane przez synchronizację WEBFLEET.
-- Wspólny prywatny magazyn (`FLEET_FLOW_UPLOAD_DIR`, poza webrootem i repozytorium,
-  losowe klucze w `quarantine/` i `clean/`, migracja `0014_vehicle_documents`) obsługuje:
-  - skany `inspection` i `insurance` (`POST/PUT/DELETE /vehicles/{UUID}/documents...`,
-    `GET .../content`, formaty `PDF`/`JPG`/`PNG`, limit `UPLOAD_MAX_FILES_PER_KIND=3`
-    i `UPLOAD_MAX_FILE_BYTES=10 MB`, odrzucenie aktywnych elementów PDF),
-  - wspólne zdjęcie pojazdu (`PUT/DELETE /vehicles/{UUID}/photo`, `GET .../photo/content`,
-    formaty `JPG`/`PNG`/`WebP` do `10 MB`, `40 MP` i maksymalnego boku
-    `UPLOAD_PHOTO_MAX_EDGE_PX=1024`, wycinanie metadanych EXIF/XMP/IPTC/komentarzy
-    oraz wersjonowanie `photo_version`).
-- Kontrola malware działa w trybie **fail-closed**: domyślny adapter `UnconfiguredMalwareScanner`
-  utrzymuje status `scanner_unavailable` i blokuje pobranie (`409 FILE_NOT_AVAILABLE`)
-  do czasu zatwierdzenia silnika skanowania i jego kosztu przez właściciela.
-  Błąd walidacji lub skanera podczas podmiany zachowuje wcześniejszy opublikowany plik.
-- Model zagrożeń, wymagania kopii (`SCRUM-84`) i prywatności (`SCRUM-94`):
-  [SCRUM-58 upload threat model](../docs/security/SCRUM-58-upload-threat-model.md).
 
 ## Ręczne odświeżanie floty — SCRUM-150
 
@@ -480,19 +416,26 @@ nie rozszerzają źródła. POST search zwraca te same filtry w agregatach, niez
 od strony; kontakt nadal pozostaje w body. Telefon dopuszcza jeden opcjonalny
 plus na początku i 7–20 cyfr, ze spacjami/nawiasami/kropkami/myślnikami.
 
-## Metryki i bezpieczny identyfikator korelacji (SCRUM-114)
+### Zgodność kategorii prawa jazdy z pojazdem (SCRUM-70)
 
-- Każde żądanie HTTP oraz cykl workera synchronizacji posiada ograniczony
-  identyfikator korelacji (`X-Correlation-ID`, akceptowane `^[A-Za-z0-9._-]{8,64}$`,
-  w przeciwnym razie losowe `uuid4().hex`), zwracany w nagłówku odpowiedzi,
-  w `error.correlation_id` dla błędów `5xx` oraz w bezpiecznych logach błędów `5xx` i synchronizacji.
-- `GET /api/v1/observability/metrics` (`?format=json` lub `?format=prometheus`)
-  wymaga uwierzytelnionego konta z rolą `admin` (`403 FORBIDDEN` dla `editor`
-  i `viewer`). Udostępnia `api_up`, liczniki i `p95` żądań HTTP po szablonach tras,
-  stan puli połączeń DB, wiek i kody synchronizacji WEBFLEET, wolne miejsce na dysku,
-  stan znaczników backupu/odtworzenia (`not_configured` z `deferred_to: "SCRUM-84"`
-  gdy `FLEET_FLOW_BACKUP_STATE` jest puste), dni ważności certyfikatu TLS
-  (`TLS_CERT_PATH`, progi `TLS_WARNING_DAYS=21` i `TLS_CRITICAL_DAYS=7`) oraz
-  zanonimizowane kody zdarzeń auth i SMTP.
-- Szczegóły granic prywatności, uprawnień i retencji:
-  [SCRUM-114 observability](../docs/security/SCRUM-114-observability.md).
+Migracja `0015_license_compatibility` dodaje do `vehicles` pola `gross_weight_kg` (DMC),
+`passenger_seats`, `tows_heavy_trailer` oraz `required_category_override`, a do
+`trip_annotations` opcjonalne `driver_id`. Reguły macierzy
+`pl-ustawa-o-kierujacych-v1-pending-po` ([macierz SCRUM-70](../docs/SCRUM-70-license-matrix.md),
+oczekująca na końcowe zatwierdzenie PO) rozróżniają stany `compatible`, `incompatible`
+oraz `unverified` (brak kategorii lub brak DMC nigdy nie daje `compatible`, a sama
+etykieta `"ciężarowy"` bez DMC pozostaje `unverified`). Potwierdzona niezgodność
+blokuje nowe przypisanie (`POST /api/v1/drivers/{id}/assignments`), przypisanie przy
+tworzeniu pojazdu oraz wybór kierowcy w ewidencji (`PATCH /api/v1/trips/{id}/annotation`)
+błędem `409 LICENSE_INCOMPATIBLE`, nie usuwając historycznych przypisań i przejazdów.
+
+## Wspólny dziennik zmian (SCRUM-87)
+
+Chronione endpointy tylko do odczytu `GET /api/v1/audit/events` oraz `GET /api/v1/audit/actors`
+udostępniają paginowany ślad zmian kartoteki pojazdu, przebiegu ręcznego, dokumentów i zdjęć,
+kierowców, przypisań kierowca–pojazd, adnotacji podróży oraz operacji bezpieczeństwa kont i sesji.
+Wpisy powstają w jednej transakcji ze zmianą biznesową; tabela `audit_events` (migracja
+`0016_audit_events`) ma bazodanowy wyzwalacz `append-only` blokujący `UPDATE` i `DELETE`.
+Import WEBFLEET jest oznaczony `actor_type = "import"`. Hasła, tokeny, klucze API, PIN, pełne
+numery kart i surowe współrzędne GPS są wykluczone białą listą pól.
+[Polityka bezpieczeństwa i retencji](../docs/security/SCRUM-87-audit-log.md).
