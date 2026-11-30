@@ -47,7 +47,8 @@ export async function apiResponse(
     throw new Error("Invalid API path");
   const requestedSession = sessionVersion;
   const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && options.body !== undefined)
+  // FormData needs the boundary that only the browser can set.
+  if (!headers.has("Content-Type") && options.body !== undefined && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/v1${path}`, {
     ...options,
