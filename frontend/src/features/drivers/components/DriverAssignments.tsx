@@ -168,7 +168,8 @@ export function DriverAssignments({
         </button>
         {canEdit && profile.active && (
           <button
-            className="button button-secondary"
+            className="button button-primary"
+            data-assign-trigger
             disabled={busy || adding}
             onClick={() => setAdding(true)}
           >

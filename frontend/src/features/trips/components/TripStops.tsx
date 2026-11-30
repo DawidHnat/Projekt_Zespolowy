@@ -35,6 +35,7 @@ export function TripStops({ vehicleId, day, through }: { vehicleId: string; day:
         {data.items.map(stop => <li key={stop.start_at}>
           <strong>{tripTime(stop.start_at)} → {tripTime(stop.end_at)}</strong>
           <span>{Math.floor(stop.duration_seconds / 60)} min · {stop.address ?? "Brak adresu"}</span>
+          {stop.withdrawn_at && <small>Wycofany z raportu źródła</small>}
         </li>)}
       </ul> : <p>Brak zapisanych postojów w wybranym okresie.</p>}
       <ListPagination page={page} pageSize={size} total={data.total} loading={false} label="Postoje pojazdu"
