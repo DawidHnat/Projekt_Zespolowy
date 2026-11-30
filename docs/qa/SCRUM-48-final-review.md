@@ -5,6 +5,38 @@
 Story w jednym miejscu. Nie dopisuje odbioru QA ani decyzji reviewera.
 Przygotował Codex na polecenie Jakuba Czai, **30.11.2026**.
 
+## Decyzja PO: implementacja i QA osobno
+
+30.11.2026 Jakub Czaja wybrał wydzielenie zadania implementacyjnego
+[SCRUM-185](https://fleet-flow.atlassian.net/browse/SCRUM-185).
+Jego końcowy PR używa gałęzi `codex/SCRUM-185-account-implementation-review`.
+To jedyny klucz zadania, które ma zamknąć zdarzenie merge tego PR-a.
+
+**SCRUM-185:** kompletny zakres implementacji i pakiet przekazania do oceny →
+niezależny review + zielone wymagane CI + zwykły merge do main → Gotowe
+według istniejącej reguły SCRUM-151 dla zadań/podzadań. Rzeczywisty diff
+finalizuje dokumentację i przekazanie już istniejącego kodu; nie tworzy
+ponownie implementacji #161. Reviewer sprawdza zakres i wyniki testów kodu.
+Warunkiem zakończenia SCRUM-185 nie jest ukończenie ręcznej regresji sprintu.
+
+**SCRUM-152:** Marcel zapisuje osobno rzeczywisty ręczny wynik QA kont
+i regresji wspólnego wydania. **SCRUM-48:** pozostaje Story; jej pełne
+zamknięcie obejmuje właściwe kryteria Story i nie jest automatycznym skutkiem
+merge SCRUM-185. Operacje SMTP/powrotu zachowują własny wynik w SCRUM-182.
+Ta decyzja nie dopisuje PASS ani nie zmienia estymaty lub sprintu rodzica.
+
+### Warunki Gotowe zadania implementacyjnego SCRUM-185
+
+- [ ] Reviewer potwierdził cały zadeklarowany zakres implementacji oraz mapę AC do kodu/testów.
+- [ ] Końcowy SHA ma aktualne niezależne Approved i zielone wymagane CI.
+- [ ] Zależny kod #208 jest w main, a bazę końcowego PR-a przestawiono na main i sprawdzono rzeczywisty diff.
+- [ ] Nie ma otwartych uwag blokujących; sprawdzono reguły main, dokumentację i adekwatne dowody migracji.
+- [ ] PR całego SCRUM-185 scalono zwykłą drogą do main.
+- [ ] Odczytano rzeczywisty wynik reguły Jira: SCRUM-185 Gotowe; nie zamknięto przez nią Story ani QA.
+
+Samo Approved nie wyzwala istniejącej reguły — wyzwalaczem jest merge.
+Nie deklarujemy wyniku przyszłego zdarzenia jako już przetestowanego.
+
 ## Wersja do oceny i droga PR
 
 Implementacja administracji kontami została dostarczona przez
@@ -51,7 +83,7 @@ Migracje/restore mają zachowane dowody w #161 i
 Reviewer potwierdza ich adekwatność do końcowej wersji i ograniczenia powrotu;
 nie przypisujemy historycznemu wynikowi nowego czasu wykonania.
 
-## Jednoznaczna decyzja końcowa
+## Końcowy odbiór pełnej Story SCRUM-48 — osobno od SCRUM-185
 
 Reviewer: **Dawid Hnat**, ewentualnie inny developer niezależny od autora.
 Odbiór kryteriów QA: **Marcel Głowacki**. Zakres i status Story:
@@ -74,7 +106,8 @@ przypadki i ocenianą wersję. Nie należy wpisywać drugiej fikcyjnej sesji.
 działa po merge do main dla zadań/podzadań i pomija Story.
 SCRUM-48 zachowuje typ Story; końcowe Gotowe ustawiamy ręcznie po pełnym
 odbiorze i dostarczeniu do main, zgodnie z [DoD](../../DEFINITION_OF_DONE.md).
-Ten PR nie zmienia automatyzacji, typu zgłoszenia ani estymaty/sprintu.
+Merge SCRUM-185 nie zastępuje tych kryteriów Story. PR nie zmienia
+automatyzacji, typu Story ani estymaty/sprintu.
 
 ## Format wyniku oceniającego
 
