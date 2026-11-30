@@ -163,6 +163,16 @@ def request_email_change(
         raise ApiError(503, "EMAIL_CONFIRMATION_FAILED", "Nie udało się wysłać linku") from None
     finally:
         settle_delivery(session, EmailChange, user_id, token, expires_at, delivered)
+        if delivered:
+            record_audit_event(
+                session,
+                entity_type="user_account",
+                entity_id=user_id,
+                operation="auth.email_change_requested",
+                actor_id=user_id,
+                changes={"email_change_requested": {"before": False, "after": True}},
+                request=request,
+            )
         session.commit()
     return {"ok": True}
 
@@ -192,6 +202,24 @@ def confirm_email_change(
     revoke_sessions(session, locked)
     revoke_recovery_links(session, locked)
     issue_session(request, response, session, locked)
+    record_audit_event(
+        session,
+        entity_type="user_account",
+        entity_id=locked.id,
+        operation="auth.email_changed",
+        actor_id=locked.id,
+        changes={"email_changed": {"before": False, "after": True}},
+        request=request,
+    )
+    record_audit_event(
+        session,
+        entity_type="user_session",
+        entity_id=locked.id,
+        operation="auth.sessions_revoked",
+        actor_id=locked.id,
+        changes={"revoked_all": {"before": False, "after": True}},
+        request=request,
+    )
     session.commit()
     return {"ok": True}
 

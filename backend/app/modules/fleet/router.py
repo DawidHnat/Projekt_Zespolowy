@@ -1644,6 +1644,7 @@ async def upload_vehicle_document(
         )
 
     store = request.app.state.attachment_store
+
     def _commit_document():
         with request.app.state.sessions() as session:
             try:

@@ -6,15 +6,20 @@ import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
 from typing import Any
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import Request
 from sqlalchemy.orm import Session
 
 from app.core.models import Driver, Vehicle
+from app.core.observability import (
+    CORRELATION_HEADER,
+    CORRELATION_PATTERN,
+    current_correlation_id,
+    get_bound_correlation_id,
+)
 from app.modules.audit.models import ACTOR_TYPES, ENTITY_TYPES, OUTCOMES, AuditEvent
 
-CORRELATION_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _CARD_PAN_RE = re.compile(r"(?<!\d)(?:\d[ -]?){13,19}(?!\d)")
 
 FORBIDDEN_KEYS: frozenset[str] = frozenset(
@@ -31,6 +36,8 @@ FORBIDDEN_KEYS: frozenset[str] = frozenset(
         "card_number",
         "pan",
         "cvv",
+        "email",
+        "new_email",
         "latitude",
         "longitude",
         "position_address",
@@ -64,6 +71,7 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
             "manual_odometer_date",
             "gross_weight_kg",
             "passenger_seats",
+            "vehicle_length_m",
             "tows_heavy_trailer",
             "required_category_override",
             "archived",
@@ -99,22 +107,37 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
     ),
     "driver_assignment": frozenset({"driver_id", "vehicle_id", "active", "started_at", "ended_at"}),
     "trip_annotation": frozenset({"purpose", "description", "driver_id", "version"}),
-    "user_account": frozenset({"role", "active", "password_changed", "password_reset"}),
+    "user_account": frozenset(
+        {
+            "role",
+            "active",
+            "status",
+            "needs_activation",
+            "email_configured",
+            "username_changed",
+            "email_changed",
+            "profile_changed",
+            "activation_sent",
+            "email_change_requested",
+            "password_changed",
+            "password_reset",
+        }
+    ),
     "user_session": frozenset({"action", "revoked_all"}),
 }
 
 
 def resolve_correlation_id(request: Request | None = None, explicit: str | None = None) -> str:
-    if explicit and CORRELATION_ID_RE.fullmatch(explicit):
-        return explicit
+    if isinstance(explicit, str) and CORRELATION_PATTERN.fullmatch(explicit.strip()):
+        return explicit.strip()
     if request is not None:
         state_cid = getattr(request.state, "correlation_id", None)
-        if isinstance(state_cid, str) and CORRELATION_ID_RE.fullmatch(state_cid):
+        if isinstance(state_cid, str) and CORRELATION_PATTERN.fullmatch(state_cid):
             return state_cid
-        header_cid = request.headers.get("X-Correlation-ID", "").strip()
-        if header_cid and CORRELATION_ID_RE.fullmatch(header_cid):
+        header_cid = request.headers.get(CORRELATION_HEADER, "").strip()
+        if CORRELATION_PATTERN.fullmatch(header_cid):
             return header_cid
-    return uuid4().hex
+    return get_bound_correlation_id() or current_correlation_id()
 
 
 def json_safe(value: Any) -> Any:
@@ -187,6 +210,7 @@ def vehicle_card_snapshot(vehicle: Vehicle) -> dict[str, Any]:
         "manual_odometer_date": vehicle.manual_odometer_date,
         "gross_weight_kg": vehicle.gross_weight_kg,
         "passenger_seats": vehicle.passenger_seats,
+        "vehicle_length_m": vehicle.vehicle_length_m,
         "tows_heavy_trailer": vehicle.tows_heavy_trailer,
         "required_category_override": vehicle.required_category_override,
         "archived": vehicle.archived,

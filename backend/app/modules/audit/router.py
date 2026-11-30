@@ -21,6 +21,8 @@ router = APIRouter(prefix="/api/v1/audit", tags=["audit"])
 SessionDep = Annotated[Session, Depends(get_session)]
 UserDep = Annotated[User, Depends(current_user)]
 WARSAW = ZoneInfo("Europe/Warsaw")
+MIN_AUDIT_DATE = date(2000, 1, 1)
+MAX_AUDIT_DATE = date(2100, 12, 31)
 
 EntityTypeParam = Literal[
     "vehicle",
@@ -88,6 +90,14 @@ def list_audit_events(
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
 ):
+    if (from_date is not None and not (MIN_AUDIT_DATE <= from_date <= MAX_AUDIT_DATE)) or (
+        to_date is not None and not (MIN_AUDIT_DATE <= to_date <= MAX_AUDIT_DATE)
+    ):
+        raise ApiError(
+            422,
+            "VALIDATION_ERROR",
+            "Zakres dat dziennika zmian musi mieścić się między 2000-01-01 a 2100-12-31",
+        )
     if from_date is not None and to_date is not None and from_date > to_date:
         raise ApiError(
             422, "VALIDATION_ERROR", "Data początkowa nie może być późniejsza niż końcowa"

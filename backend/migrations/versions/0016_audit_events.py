@@ -59,14 +59,35 @@ def upgrade():
         connection.execute(
             sa.text(
                 """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_roles WHERE rolname = 'fleet_flow_audit_retention'
+                    ) THEN
+                        CREATE ROLE fleet_flow_audit_retention NOLOGIN;
+                    END IF;
+                END
+                $$;
+                """
+            )
+        )
+        connection.execute(
+            sa.text("REVOKE UPDATE, DELETE, TRUNCATE ON TABLE audit_events FROM PUBLIC")
+        )
+        connection.execute(
+            sa.text("GRANT SELECT, DELETE ON TABLE audit_events TO fleet_flow_audit_retention")
+        )
+        connection.execute(
+            sa.text(
+                """
                 CREATE OR REPLACE FUNCTION prevent_audit_events_mutation()
                 RETURNS trigger AS $$
                 BEGIN
-                    IF current_setting('fleet_flow.audit_maintenance', true) = 'allow' THEN
-                        IF TG_OP = 'DELETE' THEN
-                            RETURN OLD;
-                        END IF;
-                        RETURN NEW;
+                    IF TG_OP = 'DELETE'
+                        AND current_setting('fleet_flow.audit_maintenance', true) = 'allow'
+                        AND current_user = 'fleet_flow_audit_retention'
+                    THEN
+                        RETURN OLD;
                     END IF;
                     RAISE EXCEPTION
                         'SCRUM-87: audit_events is append-only; UPDATE and DELETE are prohibited';
@@ -89,10 +110,27 @@ def upgrade():
 def downgrade():
     connection = op.get_bind()
     if connection.dialect.name == "postgresql":
+        connection.execute(sa.text("LOCK TABLE audit_events IN ACCESS EXCLUSIVE MODE"))
+        connection.execute(
+            sa.text(
+                """
+                DO $$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM audit_events) THEN
+                        RAISE EXCEPTION 'SCRUM-87: audit_events is not empty';
+                    END IF;
+                END
+                $$;
+                """
+            )
+        )
         connection.execute(
             sa.text("DROP TRIGGER IF EXISTS trg_audit_events_append_only ON audit_events")
         )
         connection.execute(sa.text("DROP FUNCTION IF EXISTS prevent_audit_events_mutation()"))
+        connection.execute(
+            sa.text("REVOKE ALL PRIVILEGES ON TABLE audit_events FROM fleet_flow_audit_retention")
+        )
     op.drop_index("ix_audit_events_vehicle_occurred", table_name="audit_events")
     op.drop_index("ix_audit_events_source_occurred", table_name="audit_events")
     op.drop_index("ix_audit_events_correlation_id", table_name="audit_events")

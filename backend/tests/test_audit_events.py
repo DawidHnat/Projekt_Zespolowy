@@ -395,14 +395,204 @@ def test_postgres_migration_0016_append_only_trigger_and_controlled_retention():
                     {"id": event_uuid},
                 )
 
-        # Controlled maintenance parameter allows legal retention cleanup in an admin transaction.
+        # Controlled maintenance parameter + dedicated retention role allows legal retention
+        # cleanup in an admin transaction, while normal roles and UPDATE remain blocked!
         with engine.begin() as conn:
+            conn.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
+            with pytest.raises(DBAPIError, match="append-only"):
+                conn.execute(
+                    text("DELETE FROM audit_events WHERE id = :id"),
+                    {"id": event_uuid},
+                )
+
+        with engine.begin() as conn:
+            conn.execute(text("GRANT fleet_flow_audit_retention TO CURRENT_USER"))
+            conn.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
+            conn.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
+            with pytest.raises(DBAPIError, match="append-only"):
+                conn.execute(
+                    text("UPDATE audit_events SET operation = 'hacked' WHERE id = :id"),
+                    {"id": event_uuid},
+                )
+            conn.execute(
+                text("DELETE FROM audit_events WHERE id = :id"),
+                {"id": event_uuid},
+            )
+
+        # Downgrade must refuse to drop a non-empty audit_events table!
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO audit_events (id, occurred_at, source_account, actor_id, "
+                    "actor_type, entity_type, entity_id, vehicle_id, operation, outcome, "
+                    "correlation_id, changes) VALUES (:id, now(), 'syn', NULL, 'import', "
+                    "'vehicle', :entity_id, NULL, 'vehicle.imported', 'succeeded', 'corr-pg', '{}')"
+                ),
+                {"id": event_uuid, "entity_id": event_id_str},
+            )
+        failed_dg = run_alembic("downgrade", "0015_license_compatibility")
+        assert failed_dg.returncode != 0
+        assert "SCRUM-87" in (failed_dg.stderr + failed_dg.stdout)
+
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
             conn.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
             conn.execute(
                 text("DELETE FROM audit_events WHERE id = :id"),
                 {"id": event_uuid},
             )
+        assert run_alembic("downgrade", "0015_license_compatibility").returncode == 0
+        assert run_alembic("upgrade", "head").returncode == 0
     finally:
         run_alembic("downgrade", "base")
         run_alembic("upgrade", "head")
         engine.dispose()
+
+
+def test_audit_date_bounds_and_correlation_normalization(logged_in):
+    _, client = logged_in
+    for params in [{"from": "0001-01-01"}, {"to": "9999-12-31"}]:
+        resp = client.get("/api/v1/audit/events", params=params)
+        assert resp.status_code == 422
+
+    bad_corr = client.post(
+        "/api/v1/fleet/vehicles",
+        headers={**ORIGIN, "X-Correlation-ID": "bad header with spaces!"},
+        json={"name": "Bus korelacja", "license_plate": "SYN COR1", "vehicle_length_m": 7.5},
+    )
+    assert bad_corr.status_code == 201
+    ev = client.get(
+        "/api/v1/audit/events",
+        params={"vehicle_id": bad_corr.json()["id"], "entity_type": "vehicle"},
+    ).json()["items"][0]
+    assert ev["correlation_id"]
+    assert " " not in ev["correlation_id"]
+    assert ev["changes"]["vehicle_length_m"] == {"before": None, "after": 7.5}
+
+
+def test_account_and_profile_audit_hooks_and_security_scope(logged_in, monkeypatch):
+    from uuid import UUID
+
+    app, client = logged_in
+    from app.modules.auth import accounts as accounts_mod
+    from app.modules.auth import profile as profile_mod
+    from app.modules.auth.models import AccountStatus, User
+    from app.modules.auth.service import password_hasher
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.mail.ovh.net")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    monkeypatch.setenv("SMTP_USERNAME", "mailer@example.com")
+    monkeypatch.setenv("SMTP_PASSWORD", "secret-pass")
+
+    sent_links: list[str] = []
+    monkeypatch.setattr(
+        accounts_mod, "send_account_activation", lambda _s, _r, url: sent_links.append(url)
+    )
+    monkeypatch.setattr(
+        profile_mod, "send_email_confirmation", lambda _s, _r, url: sent_links.append(url)
+    )
+
+    created = client.post(
+        "/api/v1/admin/users",
+        headers=ORIGIN,
+        json={
+            "username": "nowy_edytor",
+            "email": "nowy.edytor@example.com",
+            "first_name": "Anna",
+            "last_name": "Nowak",
+            "role": "editor",
+        },
+    )
+    assert created.status_code == 201
+    user_id = created.json()["id"]
+
+    inv = client.post(
+        f"/api/v1/admin/users/{user_id}/activation",
+        headers=ORIGIN,
+        json={"version": 1},
+    )
+    assert inv.status_code == 200
+    act_token = sent_links[-1].split("token=")[-1]
+
+    # Failed activation rollback must not write any audit event.
+    bad_act = client.post(
+        "/api/v1/auth/activation/confirm",
+        headers=ORIGIN,
+        json={"token": "invalid-token-0000000000000", "password": "StrongPassword123!"},
+    )
+    assert bad_act.status_code == 400
+
+    ok_act = client.post(
+        "/api/v1/auth/activation/confirm",
+        headers=ORIGIN,
+        json={"token": act_token, "password": "StrongPassword123!"},
+    )
+    assert ok_act.status_code == 200
+
+    patched = client.patch(
+        f"/api/v1/admin/users/{user_id}",
+        headers=ORIGIN,
+        json={"version": 2, "role": "viewer"},
+    )
+    assert patched.status_code == 200
+
+    events_admin = client.get("/api/v1/audit/events").json()["items"]
+    ops_for_user = [e["operation"] for e in events_admin if e["entity_id"] == user_id]
+    for expected in (
+        "auth.account_created",
+        "auth.activation_sent",
+        "auth.account_activated",
+        "auth.account_updated",
+        "auth.sessions_revoked",
+    ):
+        assert expected in ops_for_user
+
+    # Ensure raw email and tokens never leak into any audit changes.
+    serialized = str(events_admin)
+    assert "nowy.edytor@example.com" not in serialized
+    assert act_token not in serialized
+
+    # Request + confirm email change as the activated viewer.
+    with app.state.sessions() as s:
+        viewer_user = s.get(User, UUID(user_id))
+        assert viewer_user is not None and viewer_user.status == AccountStatus.ACTIVE
+        viewer_user.password_hash = password_hasher.hash("StrongPassword123!")
+        s.commit()
+
+    viewer_client = type(client)(app)
+    assert (
+        viewer_client.post(
+            "/api/v1/auth/login",
+            headers=ORIGIN,
+            json={"username": "nowy_edytor", "password": "StrongPassword123!"},
+        ).status_code
+        == 200
+    )
+    req_email = viewer_client.post(
+        "/api/v1/auth/email/change/request",
+        headers=ORIGIN,
+        json={"current_password": "StrongPassword123!", "new_email": "zmiana@example.com"},
+    )
+    assert req_email.status_code == 200
+    email_token = sent_links[-1].split("token=")[-1]
+    conf_email = viewer_client.post(
+        "/api/v1/auth/email/change/confirm",
+        headers=ORIGIN,
+        json={"token": email_token},
+    )
+    assert conf_email.status_code == 200
+
+    viewer_events = viewer_client.get("/api/v1/audit/events").json()["items"]
+    viewer_ops = [e["operation"] for e in viewer_events if e["entity_id"] == user_id]
+    assert "auth.email_change_requested" in viewer_ops
+    assert "auth.email_changed" in viewer_ops
+    assert "zmiana@example.com" not in str(viewer_events)
+    assert email_token not in str(viewer_events)
+
+    # Non-admin viewer cannot see other users' security events.
+    other_security = [
+        e
+        for e in viewer_events
+        if e["entity_type"] in {"user_account", "user_session"} and e["entity_id"] != user_id
+    ]
+    assert other_security == []

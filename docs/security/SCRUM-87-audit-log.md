@@ -18,7 +18,7 @@ Moduł `backend/app/modules/audit` zapewnia jeden wspólny, transakcyjny dzienni
    - udane i odrzucone logowanie (`auth.login_succeeded`, `auth.login_failed`),
    - wylogowanie bieżącej sesji oraz unieważnienie wszystkich sesji (`auth.logout`, `auth.sessions_revoked`),
    - zmiana hasła i potwierdzenie resetu hasła (`auth.password_changed`, `auth.password_reset_confirmed`),
-   - gotowość kontraktu `user_account` pod przyszłe operacje administracyjne zmiany roli i aktywności kont (`role`, `active`) bez tworzenia drugiego rejestru.
+   - administracja kontami i zmiana e-maila (`auth.account_created`, `auth.account_updated`, `auth.activation_sent`, `auth.account_activated`, `auth.email_change_requested`, `auth.email_changed`) z zapisem wyłącznie bezpiecznych flag i pól bez adresów e-mail i tokenów.
 
 ## Minimalizacja danych i wykluczenie sekretów (zgodność z SCRUM-94)
 
@@ -43,4 +43,6 @@ Zapis `changes` przechodzi przez jawną białą listę pól (`ALLOWED_FIELDS_BY_
 Tryb `append-only` dla bieżącej pracy aplikacji nie oznacza bezterminowego przechowywania danych osobowych:
 
 - Docelowy okres retencji operacyjnej dziennika wynosi **365 dni** dla zdarzeń operacyjnych i bezpieczeństwa (do potwierdzenia w polityce retencji `SCRUM-94`).
-- Wyłącznie kontrolowane zadanie utrzymaniowe/prawne (np. wykonanie obowiązku prawnego usunięcia danych lub retencji po upływie okresu przechowywania) może w dedykowanej transakcji administracyjnej ustawić parametr sesji PostgreSQL `SET LOCAL fleet_flow.audit_maintenance = 'allow'` przed wykonaniem archiwizacji/usunięcia przeterminowanych rekordów. Aplikacja webowa nigdy nie ustawia tego parametru.
+- Migracja `0016_audit_events` tworzy nieuprzywilejowaną rolę bez logowania `fleet_flow_audit_retention`, odbiera `UPDATE`/`DELETE`/`TRUNCATE` dla `PUBLIC` i zezwala wyzwalaczowi wyłącznie na `DELETE` (nigdy `UPDATE`), gdy `current_setting('fleet_flow.audit_maintenance', true) = 'allow'` **oraz** `current_user = 'fleet_flow_audit_retention'`. Aplikacja webowa nigdy nie używa tej roli ani nie ustawia parametru sesji.
+- Cofnięcie migracji (`downgrade`) blokuje tabelę `audit_events` (`ACCESS EXCLUSIVE`) i przerywa operację, jeżeli tabela zawiera zapisane wpisy (ochrona ciągłości śladu audytowego).
+- **Kompatybilność wdrożenia kroczącego (rolling deploy)**: podczas krótkiego okna, gdy starsza wersja aplikacji działa na bazie po migracji `0016_audit_events`, brak zapisu nowych zdarzeń ze starej instancji nie powoduje błędów schematu (brak niekompatybilnych kluczy obcych i brak wymuszonych kolumn w tabelach domenowych).
