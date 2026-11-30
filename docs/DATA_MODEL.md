@@ -27,7 +27,10 @@ dezaktywuje rekord po kompletnym odczycie, bez usuwania historii i ręcznych pó
 Archiwizacja pojazdu przez użytkownika (`Vehicle.archived`, `archived_at`,
 `archived_by`, `archived_reason` w SCRUM-88) jest odrębna od źródłowego `active`:
 synchronizacja nie cofa archiwizacji, a historia przejazdów, alertów i przypisań
-pozostaje nienaruszona.
+pozostaje nienaruszona. Pojazdy dodane ręcznie (`Vehicle.is_manual=true`,
+`external_uid=null` w SCRUM-85) mają stabilne UUID, pola kartoteki (paliwo, leasing,
+terminy badania/OC) oraz datowany przebieg ręczny bez sztucznego GPS; synchronizacja
+WEBFLEET ich nie nadpisuje ani nie scala automatycznie.
 Nie importujemy nazw, loginów, kontaktów ani innych pól kierowców ze źródła.
 User oznacza osobę korzystającą z aplikacji, Driver — ręcznie opisany wpis floty.
 
@@ -205,3 +208,13 @@ zaczyna się w czasie zapisu, zamknięcie zachowuje wiersz. Profile i relacje
 nie są danymi WEBFLEET. Vehicle.driver_id jest projekcją zgodności dla
 jednego przypisania; przy wielu API zwraca driver=null, liczbę i podgląd osób.
 [API, migracja starych rekordów, ograniczenia i rollback](qa/SCRUM-52.md).
+
+## Dokumenty pojazdu i wspólne zdjęcie — SCRUM-58
+
+Migracja `0014_vehicle_documents` dodaje `vehicles.photo_version` oraz tabelę
+`vehicle_attachments` (`inspection`, `insurance`, `vehicle_photo`) z sumą `sha256`,
+rozmiarem, wymiarem obrazu, wersją oraz statusem skanowania (`quarantined`,
+`clean`, `rejected`, `scanner_unavailable`). Pliki są przechowywane poza webrootem
+pod losowymi kluczami i udostępniane wyłącznie po uwierzytelnieniu, weryfikacji
+`source_account` i pozytywnym statusie `clean`.
+[Model zagrożeń i zakres kopii SCRUM-84](security/SCRUM-58-upload-threat-model.md).
