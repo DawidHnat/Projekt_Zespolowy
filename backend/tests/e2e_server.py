@@ -267,8 +267,13 @@ def main():
         return
     if sys.argv[1:] == ["reset-case"]:
         with Session(engine) as session:
-            session.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
+            if engine.dialect.name == "postgresql":
+                session.execute(text("GRANT fleet_flow_audit_retention TO CURRENT_USER"))
+                session.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
+                session.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
             session.execute(delete(AuditEvent))
+            if engine.dialect.name == "postgresql":
+                session.execute(text("RESET ROLE"))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
@@ -289,6 +294,7 @@ def main():
                     photo_version=0,
                     gross_weight_kg=None,
                     passenger_seats=None,
+                    vehicle_length_m=None,
                     tows_heavy_trailer=False,
                     required_category_override=None,
                 )
