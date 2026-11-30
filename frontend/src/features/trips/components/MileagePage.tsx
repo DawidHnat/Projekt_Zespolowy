@@ -7,7 +7,7 @@ import { useAuth } from "../../auth/AuthProvider";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
 import { tripTime } from "../model/annotations";
 import { initialPeriod, periodError } from "../model/mileage-period";
-import { previousDay } from "../model/trip-day";
+import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
 
@@ -16,7 +16,8 @@ const kilometres = (value: number | null) => value === null ? "Brak danych" : `$
 
 export function MileagePage() {
   const [initial] = useState(() => initialPeriod());
-  const today = initial.through;
+  // Recomputed on render: the page may stay open past Warsaw midnight.
+  const today = warsawDay();
   const { user } = useAuth();
   const [from, setFrom] = useState(initial.from);
   const [through, setThrough] = useState(initial.through);

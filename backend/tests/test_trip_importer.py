@@ -238,35 +238,81 @@ def test_postgres_import_resumes_and_preserves_trip_identity_and_annotations():
             assert client.get(path + "/stops", params=query).json()["total"] == 1
             assert restored["withdrawn_at"] is None
 
-            # A later complete report drops the annotated trip and the stop, adds trip 103.
-            source_report["trips"], source_report["stops"] = [{"tripid": "103"}], []
-            now += timedelta(minutes=1)
-            assert run(refresh=True) == "imported"
-            items = {item["id"]: item for item in client.get(path, params=query).json()["items"]}
-            kept = items[trip["id"]]
-            assert kept["withdrawn_at"] is not None and kept["annotation"] == annotation
-            assert len(items) == 2
-            assert (
-                client.get(path + "/stops", params={**query, "min_duration_seconds": 0}).json()[
-                    "total"
-                ]
-                == 0
-            )
+            def trips_by_id():
+                return {row["id"]: row for row in client.get(path, params=query).json()["items"]}
 
-            # Trip 103 had no local annotation, so its withdrawal removes it.
-            source_report["trips"] = []
-            now += timedelta(minutes=1)
-            assert run(refresh=True) == "imported"
-            (only,) = client.get(path, params=query).json()["items"]
-            assert only["id"] == trip["id"] and only["withdrawn_at"] is not None
+            def all_stops():
+                return client.get(
+                    path + "/stops", params={**query, "min_duration_seconds": 0}
+                ).json()["items"]
 
-            # The trip is back in the source report: same UUID, annotation kept, flag cleared.
-            source_report["trips"], source_report["stops"] = None, None
+            def metrics():
+                period = {"from_day": FIRST.isoformat(), "through": LAST.isoformat()}
+                mileage = client.get(
+                    path + "/mileage", params={"vehicle_id": str(vehicle_id), **period}
+                ).json()
+                usage = client.get(
+                    "/api/v1/analytics/usage", params={"vehicle_ids": str(vehicle_id), **period}
+                ).json()
+                assert mileage["coverage"]["state"] == "complete"
+                return (
+                    mileage["total"],
+                    mileage["summary"]["known_km"],
+                    mileage["summary"]["missing_purpose"],
+                    usage["summary"]["trip_count"],
+                    usage["summary"]["distance_km"],
+                )
+
+            def refresh(trips, stops):
+                nonlocal now
+                source_report["trips"], source_report["stops"] = trips, stops
+                now += timedelta(minutes=1)
+                assert run(refresh=True) == "imported"
+
+            # 1. Complete report: annotated trip 101, unannotated trip 103 and two stops.
+            refresh([{}, {"tripid": "103"}], None)
+            full = trips_by_id()
+            assert len(full) == 2 and all(row["withdrawn_at"] is None for row in full.values())
+            (second_id,) = set(full) - {trip["id"]}
+            stops_before = all_stops()
+            assert len(stops_before) == 2
+            active = metrics()
+            assert active == (2, 24.69, 1, 2, 24.69)
+
+            # 2. The next complete report omits everything: all records stay, marked.
+            refresh([], [])
+            marked, marked_stops = trips_by_id(), all_stops()
+            assert set(marked) == set(full)
+            assert [row["start_at"] for row in marked_stops] == [
+                row["start_at"] for row in stops_before
+            ]
+            assert all(row["withdrawn_at"] for row in [*marked.values(), *marked_stops])
+            assert marked[trip["id"]]["annotation"] == annotation
+            assert marked[trip["id"]]["driver_id"] == trip["driver_id"]
+            assert metrics() == (0, None, 0, 0, None)
+
+            # 3. Repeating the same report changes nothing, including the first mark.
+            refresh([], [])
+            assert trips_by_id() == marked and all_stops() == marked_stops
+
+            # 4. A failed report is not complete and must not touch the marks.
+            fail_stops = True
             now += timedelta(minutes=1)
-            assert run(refresh=True) == "imported"
-            (back,) = client.get(path, params=query).json()["items"]
-            assert back["id"] == trip["id"] and back["withdrawn_at"] is None
-            assert back["annotation"] == annotation
+            assert run(refresh=True) == "degraded"
+            assert trips_by_id() == marked and all_stops() == marked_stops
+            fail_stops = False
+            now += timedelta(minutes=2)
+
+            # 5. Everything returns: same IDs, annotation and driver, counted once.
+            refresh([{}, {"tripid": "103"}], None)
+            assert trips_by_id() == full and all_stops() == stops_before
+            assert metrics() == active
+
+            # 6. Only the unannotated trip is withdrawn; it is still not deleted.
+            refresh([{}], None)
+            partial = trips_by_id()
+            assert partial[second_id]["withdrawn_at"] and not partial[trip["id"]]["withdrawn_at"]
+            assert metrics() == (1, 12.345, 0, 1, 12.345)
 
             fleet = client.get(
                 path, params={k: v for k, v in query.items() if k != "vehicle_id"}

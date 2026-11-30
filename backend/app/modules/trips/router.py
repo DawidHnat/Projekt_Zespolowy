@@ -243,6 +243,9 @@ def stops(
                 "address": stop.address,
                 "latitude": stop.latitude,
                 "longitude": stop.longitude,
+                "withdrawn_at": (
+                    aware(stop.withdrawn_at).isoformat() if stop.withdrawn_at else None
+                ),
             }
             for stop in rows
         ],

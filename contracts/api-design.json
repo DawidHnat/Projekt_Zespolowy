@@ -689,7 +689,8 @@
             "duration_seconds": 600,
             "address": null,
             "latitude": null,
-            "longitude": null
+            "longitude": null,
+            "withdrawn_at": null
           }
         ],
         "total": 1,
@@ -2260,7 +2261,7 @@
               "type": "null"
             }
           ],
-          "description": "Set when a later complete report no longer lists this annotated trip."
+          "description": "Set when a later complete report no longer lists this record. The record is kept and the value is cleared when it returns."
         },
         "vehicle_name": {
           "anyOf": [
@@ -3270,6 +3271,18 @@
               "type": "null"
             }
           ]
+        },
+        "withdrawn_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when a later complete report no longer lists this record. The record is kept and the value is cleared when it returns."
         }
       },
       "required": [
@@ -3278,7 +3291,8 @@
         "duration_seconds",
         "address",
         "latitude",
-        "longitude"
+        "longitude",
+        "withdrawn_at"
       ]
     },
     "TripStopList": {

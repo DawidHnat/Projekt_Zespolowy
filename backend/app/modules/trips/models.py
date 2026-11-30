@@ -38,7 +38,7 @@ class Trip(Base):
     start_address: Mapped[str | None] = mapped_column(String(500))
     end_address: Mapped[str | None] = mapped_column(String(500))
     driver_id: Mapped[UUID | None] = mapped_column(ForeignKey("drivers.id"))
-    # Set when a later complete report no longer contains an annotated trip.
+    # Set when a later complete report no longer lists the trip; the record is kept.
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -63,6 +63,8 @@ class TripStop(Base):
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
     address: Mapped[str | None] = mapped_column(String(500))
+    # Set when a later complete report no longer lists the stop; the record is kept.
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TripHistoryDay(Base):

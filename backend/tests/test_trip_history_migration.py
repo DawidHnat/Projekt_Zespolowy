@@ -145,3 +145,65 @@ def test_migration_0012_trip_history_downgrade_waits_for_a_concurrent_import():
         run_alembic("downgrade", "base")
         run_alembic("upgrade", "head")
         engine.dispose()
+
+
+@pytest.mark.parametrize("table", ["trips", "trip_stops"])
+def test_migration_0016_keeps_withdrawn_records_on_downgrade(table):
+    db_url = os.environ.get("TEST_DATABASE_URL")
+    if not db_url or not db_url.startswith("postgresql"):
+        pytest.skip("PostgreSQL migration check")
+    assert make_url(db_url).database.startswith("fleet_flow_test")
+    environment = {**os.environ, "DATABASE_URL": db_url, "SYNC_ENABLED": "false"}
+
+    def run_alembic(*args):
+        return subprocess.run(
+            [sys.executable, "-m", "alembic", *args],
+            env=environment,
+            capture_output=True,
+            text=True,
+        )
+
+    def clear():
+        with engine.begin() as conn:
+            for name in ("trip_stops", "trips"):
+                conn.execute(text(f"DELETE FROM {name} WHERE vehicle_id = :id"), {"id": VEHICLE})
+            conn.execute(text("DELETE FROM vehicles WHERE id = :id"), {"id": VEHICLE})
+
+    engine = create_engine(db_url)
+    assert run_alembic("upgrade", "head").returncode == 0
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO vehicles (id, source_account, external_uid, name, active, "
+                    "locally_edited, manual_name, manual_license_plate, manual_vehicle_type, "
+                    "card_version) VALUES (:id, 'syn', 'wf-24', 'Historia', true, false, false, "
+                    "false, false, 1)"
+                ),
+                {"id": VEHICLE},
+            )
+            columns, values = {
+                "trips": ("id, external_uid, end_at", ":id, 'withdrawn', now()"),
+                "trip_stops": ("end_at, duration_seconds", "now(), 0"),
+            }[table]
+            conn.execute(
+                text(
+                    f"INSERT INTO {table} (vehicle_id, start_at, withdrawn_at, {columns}) "
+                    f"VALUES (:id, now(), now(), {values})"
+                ),
+                {"id": VEHICLE},
+            )
+        failed = run_alembic("downgrade", "0012_account_background_images")
+        assert failed.returncode != 0 and "SCRUM-24" in failed.stdout + failed.stderr
+        with engine.connect() as conn:
+            assert (
+                conn.scalar(text(f"SELECT count(*) FROM {table} WHERE withdrawn_at IS NOT NULL"))
+                == 1
+            )
+        clear()
+        assert run_alembic("downgrade", "0012_account_background_images").returncode == 0
+        assert run_alembic("upgrade", "head").returncode == 0
+    finally:
+        clear()
+        run_alembic("upgrade", "head")
+        engine.dispose()
