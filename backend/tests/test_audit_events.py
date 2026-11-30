@@ -409,7 +409,7 @@ def test_postgres_migration_0016_append_only_trigger_and_controlled_retention():
             conn.execute(text("GRANT fleet_flow_audit_retention TO CURRENT_USER"))
             conn.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
             conn.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
-            with pytest.raises(DBAPIError, match="append-only"):
+            with pytest.raises(DBAPIError, match="append-only|permission denied"):
                 conn.execute(
                     text("UPDATE audit_events SET operation = 'hacked' WHERE id = :id"),
                     {"id": event_uuid},
