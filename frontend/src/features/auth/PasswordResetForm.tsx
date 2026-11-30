@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { LockKeyhole } from "lucide-react";
 import { api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
+import { newPasswordValidation } from "./profile-model";
 import { Brand } from "../../shared/components/Brand";
 import { validResetToken } from "./reset-model";
 import { useAuth } from "./AuthProvider";
@@ -24,8 +26,9 @@ export function PasswordResetForm({
   const valid = validResetToken(token);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (password !== confirm) {
-      setError("Hasła muszą być identyczne.");
+    const validation = newPasswordValidation(password, confirm);
+    if (validation) {
+      setError(validation);
       return;
     }
     setBusy(true);
@@ -39,9 +42,7 @@ export function PasswordResetForm({
       if (!activation) auth.clearSession();
       onDone();
     } catch (e) {
-      setError(e instanceof Error ? e.message : activation
-        ? "Nie udało się aktywować konta."
-        : "Nie udało się zmienić hasła.");
+      setError(authErrorMessage(e, { VALIDATION_ERROR: "Sprawdź hasło i spróbuj ponownie." }));
     } finally {
       setPassword("");
       setConfirm("");

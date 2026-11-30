@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Mail } from "lucide-react";
-import { ApiError, api } from "../../shared/api/client";
+import { api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
 
 export function ProfileEmailForm() {
   const [editing, setEditing] = useState(false);
@@ -44,11 +45,7 @@ export function ProfileEmailForm() {
       close();
       setNotice(`Link potwierdzający został wysłany na ${newEmail}. Jest ważny przez 20 minut.`);
     } catch (err) {
-      if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
-        setError("Sprawdź format nowego adresu e-mail.");
-      } else {
-        setError(err instanceof Error ? err.message : "Nie udało się wysłać linku.");
-      }
+      setError(authErrorMessage(err, { VALIDATION_ERROR: "Sprawdź format nowego adresu e-mail." }));
     } finally {
       setPassword("");
       setBusy(false);

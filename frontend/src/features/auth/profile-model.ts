@@ -9,14 +9,20 @@ export type Profile = {
   role: string;
 };
 
+/** The server counts characters (code points), unlike the HTML length attributes. */
+export function newPasswordValidation(next: string, confirmation: string): string | null {
+  const length = Array.from(next).length;
+  if (length < 12) return "Nowe hasło musi mieć co najmniej 12 znaków.";
+  if (length > 1024) return "Hasło może mieć najwyżej 1024 znaki.";
+  return next === confirmation ? null : "Nowe hasła muszą być zgodne.";
+}
+
 export function passwordChangeValidation(current: string, next: string, confirmation: string): string | null {
   if (!current) return "Wpisz aktualne hasło.";
-  if (Array.from(next).length < 12) return "Nowe hasło musi mieć co najmniej 12 znaków.";
-  if (Array.from(current).length > 1024 || Array.from(next).length > 1024)
-    return "Hasło może mieć najwyżej 1024 znaki.";
-  if (next !== confirmation) return "Nowe hasła muszą być zgodne.";
-  if (next === current) return "Wybierz inne nowe hasło.";
-  return null;
+  if (Array.from(current).length > 1024) return "Hasło może mieć najwyżej 1024 znaki.";
+  const invalid = newPasswordValidation(next, confirmation);
+  if (invalid) return invalid;
+  return next === current ? "Wybierz inne nowe hasło." : null;
 }
 
 export function profileError(error: unknown): string {
