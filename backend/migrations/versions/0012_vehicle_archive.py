@@ -28,6 +28,8 @@ def upgrade():
 
 def downgrade():
     connection = op.get_bind()
+    if connection.dialect.name == "postgresql":
+        connection.execute(sa.text("LOCK TABLE vehicles IN ACCESS EXCLUSIVE MODE"))
     archived_count = connection.scalar(
         sa.text("SELECT count(*) FROM vehicles WHERE archived IS TRUE")
     )

@@ -736,3 +736,108 @@ def test_postgres_concurrent_archive_with_driver_assign_and_close():
                 session.execute(delete(User).where(User.id == test_user_id))
             session.commit()
         engine.dispose()
+
+
+def test_archive_and_restore_preserve_imported_trips_stops_coverage_and_annotations(logged_in):
+    from app.modules.trips.models import TripHistoryDay, TripStop
+
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    day = datetime(2026, 11, 20, 8, 0, tzinfo=UTC)
+    trip_id = uuid4()
+    with app.state.sessions() as session:
+        ed_id = session.scalar(select(User.id).where(User.username == "test-user"))
+        session.add(SyncState(source_account=source, last_success_at=day))
+        driver = Driver(
+            source_account=source,
+            first_name="Tomasz",
+            last_name="Zieliński",
+            display_name="Tomasz Zieliński",
+            identifier="DRV-ARCH-TRIPS",
+            active=True,
+        )
+        session.add(driver)
+        session.flush()
+        vehicle = Vehicle(
+            source_account=source,
+            external_uid="wf-arch-trips-1",
+            name="Auto z historią",
+            license_plate="GD 880TR",
+            driver_id=driver.id,
+        )
+        session.add(vehicle)
+        session.flush()
+        vehicle_id = vehicle.id
+        session.add(
+            Trip(
+                id=trip_id,
+                vehicle_id=vehicle_id,
+                external_uid="wf-trip-arch-1",
+                start_at=day,
+                end_at=day + timedelta(minutes=40),
+                distance_km=Decimal("24.500"),
+                start_address="Gdańsk",
+                end_address="Sopot",
+                driver_id=driver.id,
+            )
+        )
+        session.flush()
+        session.add(
+            TripAnnotation(
+                trip_id=trip_id,
+                purpose="Serwis",
+                description="Przegląd okresowy",
+                version=2,
+                updated_by=ed_id,
+                updated_at=day + timedelta(hours=1),
+            )
+        )
+        session.add(
+            TripStop(
+                vehicle_id=vehicle_id,
+                start_at=day + timedelta(minutes=40),
+                end_at=day + timedelta(minutes=55),
+                duration_seconds=900,
+                address="Sopot Centrum",
+            )
+        )
+        session.add(
+            TripHistoryDay(
+                vehicle_id=vehicle_id,
+                report_day=day.date(),
+                imported_at=day + timedelta(hours=2),
+            )
+        )
+        session.commit()
+
+    archived = client.post(
+        f"/api/v1/fleet/vehicles/{vehicle_id}/archive",
+        headers=ORIGIN,
+        json={"card_version": 1, "reason": "Sprzedaż"},
+    )
+    assert archived.status_code == 200
+
+    # Archived vehicle's trips, annotations, stops, and coverage remain readable.
+    trips_res = client.get(
+        f"/api/v1/trips?vehicle_id={vehicle_id}&from=2026-11-19T23:00:00Z&to=2026-11-20T22:59:59Z"
+    )
+    assert trips_res.status_code == 200
+    assert trips_res.json()["total"] == 1
+    assert trips_res.json()["items"][0]["annotation"]["purpose"] == "Serwis"
+    assert trips_res.json()["coverage"]["state"] == "complete"
+
+    restored = client.post(
+        f"/api/v1/fleet/vehicles/{vehicle_id}/restore",
+        headers=ORIGIN,
+        json={"card_version": 2},
+    )
+    assert restored.status_code == 200
+
+    with app.state.sessions() as session:
+        assert session.get(Trip, trip_id) is not None
+        assert session.get(TripAnnotation, trip_id) is not None
+        assert session.scalar(select(TripStop).where(TripStop.vehicle_id == vehicle_id)) is not None
+        assert (
+            session.scalar(select(TripHistoryDay).where(TripHistoryDay.vehicle_id == vehicle_id))
+            is not None
+        )
