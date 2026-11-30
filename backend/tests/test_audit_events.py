@@ -414,6 +414,10 @@ def test_postgres_migration_0016_append_only_trigger_and_controlled_retention():
                     text("UPDATE audit_events SET operation = 'hacked' WHERE id = :id"),
                     {"id": event_uuid},
                 )
+
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
+            conn.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
             conn.execute(
                 text("DELETE FROM audit_events WHERE id = :id"),
                 {"id": event_uuid},
