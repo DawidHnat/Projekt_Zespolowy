@@ -35,18 +35,21 @@ export function onSessionExpired(listener: () => void) {
   };
 }
 
-export async function api<T>(
+export async function apiResponse(
   path: string,
   options: RequestInit = {},
   notifyExpiry = true,
-): Promise<T> {
+): Promise<Response> {
   if (!path.startsWith("/") || path.startsWith("//"))
     throw new Error("Invalid API path");
   const requestedSession = sessionVersion;
+  const headers = new Headers(options.headers);
+  if (!headers.has("Content-Type") && options.body !== undefined)
+    headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/v1${path}`, {
     ...options,
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", ...options.headers },
+    headers,
   });
   if (!response.ok) {
     if (
@@ -71,7 +74,28 @@ export async function api<T>(
       RATE_LIMITED: "Zbyt wiele prób. Spróbuj ponownie za minutę.",
       UNAUTHENTICATED: "Sesja wygasła. Zaloguj się ponownie.",
       INVALID_RESET: "Link jest niepoprawny lub wygasł. Poproś o nowy link.",
+      INVALID_CURRENT_PASSWORD: "Aktualne hasło jest niepoprawne.",
+      EMAIL_UNCHANGED: "Wpisz adres inny niż aktualny.",
+      EMAIL_CONFIRMATION_UNAVAILABLE: "Wysyłka linku jest chwilowo niedostępna. Spróbuj ponownie później.",
+      EMAIL_CONFIRMATION_FAILED: "Nie udało się wysłać linku. Spróbuj ponownie.",
+      INVALID_EMAIL_CONFIRMATION: "Link jest niepoprawny lub wygasł. Poproś o nowy link w Profilu.",
+      INVALID_ACTIVATION: "Link jest niepoprawny lub wygasł. Poproś administratora o nowe zaproszenie.",
+      ACCOUNT_IDENTIFIER_TAKEN: "Login lub adres e-mail jest już używany.",
+      ACCOUNT_VERSION_CONFLICT: "Konto zmieniono. Wczytaj jego aktualne dane i spróbuj ponownie.",
+      ACCOUNT_ACTIVATION_REQUIRED: "Użytkownik musi ustawić pierwsze hasło z linku aktywacyjnego.",
+      ACCOUNT_ALREADY_ACTIVATED: "To konto zostało już aktywowane.",
+      ACCOUNT_INVITE_UNAVAILABLE: "Zaproszenie wymaga oczekującego konta z adresem e-mail.",
+      ACTIVATION_MAIL_UNAVAILABLE: "Poczta SMTP wymaga konfiguracji. Konto jest gotowe do ponowienia zaproszenia.",
+      ACTIVATION_MAIL_FAILED: "Nie udało się wysłać zaproszenia. Spróbuj ponownie.",
+      LAST_ADMIN: "Zachowaj co najmniej jednego aktywnego administratora.",
       DATABASE_UNAVAILABLE: "Baza danych jest chwilowo niedostępna.",
+      VERSION_CONFLICT:
+        "Ustawienia zmieniły się na innym urządzeniu. Wybierz, którą wersję zachować.",
+      PAYLOAD_TOO_LARGE: "Wybrane tło przekracza dozwolony limit 8 MB.",
+      IMAGE_NOT_FOUND: "Zapisane tło nie jest już dostępne na koncie.",
+      UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
+      INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
+      IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
     };
     const baseMessage = messages[code] || "Nie udało się pobrać danych. Spróbuj ponownie.";
     const displayMessage =
@@ -80,5 +104,15 @@ export async function api<T>(
         : baseMessage;
     throw new ApiError(response.status, code, displayMessage, correlationId);
   }
-  return response.json() as Promise<T>;
+  return response;
+}
+
+export async function api<T>(
+  path: string,
+  options: RequestInit = {},
+  notifyExpiry = true,
+): Promise<T> {
+  return apiResponse(path, options, notifyExpiry).then(
+    (response) => response.json() as Promise<T>,
+  );
 }

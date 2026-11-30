@@ -202,6 +202,11 @@ export function DriverDetailsPanel({
                 Kategorie są wpisane ręcznie. Ocena zgodności z pojazdem nie
                 jest jeszcze dostępna.
               </p>
+              {canEdit && <button className="button button-secondary" onClick={() => {
+                setMode("assignments");
+                section.current?.scrollIntoView({ block: "start" });
+                section.current?.querySelector<HTMLButtonElement>("button[data-assign-trigger]")?.focus();
+              }}>Przejdź do przypisania pojazdu</button>}
               {canEdit && (
                 <button
                   className="button button-primary"

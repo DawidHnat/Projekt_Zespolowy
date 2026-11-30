@@ -22,6 +22,7 @@ from app.core.observability import (
 from app.core.observability import router as observability_router
 from app.core.settings import Settings
 from app.modules.analytics.router import router as analytics_router
+from app.modules.auth.accounts import router as accounts_router
 from app.modules.auth.profile import router as profile_router
 from app.modules.auth.reset import router as reset_router
 from app.modules.auth.router import router as auth_router
@@ -80,12 +81,13 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.origins),
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "PUT"],
+        allow_methods=["DELETE", "GET", "POST", "PATCH", "PUT"],
         allow_headers=["Content-Type", CORRELATION_HEADER],
         expose_headers=[CORRELATION_HEADER],
     )
     register_handlers(app)
     app.include_router(auth_router)
+    app.include_router(accounts_router)
     protect_driver_access_logs()
     app.include_router(drivers_router)
     app.include_router(reset_router)
