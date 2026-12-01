@@ -9,7 +9,7 @@ Dokument opisuje zakres i granice bezpieczeństwa kodu obserwacji dostarczonego 
 - Zweryfikowany lub wygenerowany identyfikator jest:
   - zwracany w nagłówku odpowiedzi `X-Correlation-ID` (udostępnionym przez `Access-Control-Expose-Headers`),
   - dołączany jako pole `error.correlation_id` w odpowiedziach błędów serwera (`HTTP 5xx`), przy zachowaniu identycznych ciał odpowiedzi `4xx` (np. anty-enumeracja logowania),
-  - udostępniany w UI przy błędach serwera (`ID zgłoszenia: <correlation_id>`) w celu jednoznacznego zgłoszenia incydentu bez ujawniania szczegółów wewnętrznych,
+  - udostępniany w UI przy błędach serwera (`ID zgłoszenia: <correlation_id>`) w celu jednoznacznego zgłoszenia incydentu bez ujawniania szczegółów wewnętrznych (kopiowanie: SCRUM-115),
   - zapisywany w ustrukturyzowanych zdarzeniach błędów HTTP `5xx` (`fleet_flow.observability`) oraz w istniejących zanonimizowanych zdarzeniach synchronizacji (`fleet_flow.sync`, bez duplikowania logów z `SCRUM-64`).
 
 ## 2. Zakres metryk i ograniczenie liczności etykiet (bounded cardinality)

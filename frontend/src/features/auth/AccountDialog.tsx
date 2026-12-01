@@ -8,6 +8,7 @@ import {
   type AccountRole,
   type AccountStatus,
 } from "./accounts-model";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 function draftFrom(account: Account | null) {
   return {
@@ -184,7 +185,7 @@ export function AccountDialog({
             </select>
           </label>}
         </fieldset>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
         {notice && <p className="auth-notice" role="status">{notice}</p>}
         {saved?.status === "pending" && (
           <div className="account-invite">

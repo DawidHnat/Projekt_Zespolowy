@@ -3,6 +3,8 @@ import { api, ApiError } from "../../../shared/api/client";
 import { useAuth } from "../../auth/AuthProvider";
 import { useFleet } from "../model/FleetProvider";
 import type { Vehicle } from "../model/types";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 const fields = [
   { key: "name", label: "Nazwa", max: 200 },
@@ -81,7 +83,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
       setConflict(versionConflict);
       setError(versionConflict
         ? "Kartoteka zmieniła się podczas edycji. Twój szkic pozostał w formularzu."
-        : "Zapis kartoteki nie powiódł się. Spróbuj ponownie.");
+        : withErrorReference("Zapis kartoteki nie powiódł się. Spróbuj ponownie.", failure));
     } finally {
       setSaving(false);
     }
@@ -95,8 +97,8 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
       setConflict(false);
       setError("");
       setNotice("Wczytano aktualne dane i zachowano pola ze szkicu. Sprawdź je przed zapisem.");
-    } catch {
-      setError("Nie udało się wczytać aktualnych danych. Twój szkic jest nadal dostępny.");
+    } catch (failure) {
+      setError(withErrorReference("Nie udało się wczytać aktualnych danych. Twój szkic jest nadal dostępny.", failure));
     } finally {
       setSaving(false);
     }
@@ -125,7 +127,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
               </label>
             ))}
           </div>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
           <div className="vehicle-card-actions">
             {conflict && <button type="button" className="button button-secondary" disabled={saving}
               onClick={readLatest}>Wczytaj bieżącą wersję</button>}
