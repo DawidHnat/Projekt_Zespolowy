@@ -434,6 +434,15 @@ wykonaj `npm test`; testy sprawdzają migrację, granice układu, kolizje i
 zapis z ukrytymi modułami. Po zmianie UI wykonaj build i sprawdzenie
 przeglądarki na dużym i małym ekranie.
 
+### Identyfikator błędu — SCRUM-115
+
+Tekst błędu z API pokazujemy przez `ErrorText` wewnątrz istniejącego
+`role="alert"`. Dla błędu serwera komponent dodaje ID zgłoszenia i przycisk
+„Kopiuj ID”; brak lub niepoprawny ID zostawia sam tekst. Ekran z własnym
+tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adresów,
+treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
+zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
+
 ### Panel pojazdu i wybór dnia
 
 `VehicleDetailsDialog` korzysta z natywnego `dialog` i wspólnej powierzchni
@@ -506,6 +515,12 @@ kartoteka jest podłączona w SCRUM-53; nawigacja nie oznacza już jej jako Plan
 
 ### Ręczna kartoteka kierowców — SCRUM-53
 
+SCRUM-186 utrzymuje główne dodawanie kierowcy nad konfigurowalnymi modułami.
+Konto viewer widzi nieaktywną akcję i wyjaśnienie wymaganej roli;
+nie zmieniamy uprawnień. Lista i kafelki mają bezpośrednią akcję Pojazdy,
+a zapisany profil prowadzi do przypisania z zachowaniem historii i wersji.
+Pusty wynik oferuje wyczyszczenie filtrów oraz dodawanie dla uprawnionego konta.
+
 `DriversPage` używa API SCRUM-52 przez wspólny klient i POST search z kontaktem w body.
 Cztery moduły mają trwałe ID `driver-active`, `driver-unassigned`, `driver-missing`,
 `driver-checks` w rejestrze oraz osobną grupę `drivers`. Nie są automatycznie
@@ -528,3 +543,18 @@ Rozmiary korzystają ze wspólnego `shared/model/card-layout` i hooka
 Suwak i strzałki są alternatywą dla przeciągania; różne rozmiary są opisane.
 Dialog chroni niezapisany formularz/wybór auta przy zamknięciu, a Escape
 i powrót fokusu są objęte E2E. Odbiór Safari i niezależny QA należą do SCRUM-54.
+
+### Ewidencja przebiegu — SCRUM-186
+
+Filtry są jednym kompaktowym panelem: zwijany VehiclePicker z wyszukiwaniem
+i paginacją, wspólny DatePicker i skrót Wczoraj. Wybór zamyka listę pojazdów,
+Escape wraca do przycisku, a niezapisany szkic blokuje zmianę zakresu/pojazdu.
+Pozostałe zastosowania VehiclePicker zachowują dotychczasowy wariant listy.
+
+Cztery podsumowania korzystają z istniejących powierzchni, tokenów i ikon:
+przejazdy, suma znanych kilometrów, brak celu i brak dystansu. Przy niepobranym
+okresie bez rekordów liczniki pokazują kreskę, a dystans Brak danych.
+Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koniec,
+cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
+dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
+To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.

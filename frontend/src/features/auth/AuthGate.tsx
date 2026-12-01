@@ -7,6 +7,7 @@ import { PasswordResetForm } from "./PasswordResetForm";
 import { EmailChangeConfirmation } from "./EmailChangeConfirmation";
 import { activationTokenFromHash, emailTokenFromHash, resetTokenFromHash } from "./reset-model";
 import { api } from "../../shared/api/client";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -299,7 +300,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               )}
               {(error || auth.error) && (
                 <p className="form-error" role="alert">
-                  {error || auth.error}
+                  <ErrorText message={error || auth.error || ""} />
                 </p>
               )}
               <button className="button button-primary" disabled={busy}>
