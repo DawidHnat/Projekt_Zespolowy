@@ -68,9 +68,9 @@ export async function apiResponse(
     try {
       const payload = await response.json();
       code = payload.error?.code || code;
-      bodyCorrelationId = validCorrelationId(payload.error?.correlation_id);
       if (payload.error?.fields && typeof payload.error.fields === "object")
         fields = payload.error.fields as Record<string, string>;
+      bodyCorrelationId = validCorrelationId(payload.error?.correlation_id);
     } catch {
       /* Non-JSON proxy failure. */
     }

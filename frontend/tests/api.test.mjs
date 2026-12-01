@@ -147,3 +147,24 @@ test("SCRUM-114: bounded X-Correlation-ID surfaces on 5xx errors and rejects uns
     globalThis.fetch = saved;
   }
 });
+
+test("SCRUM-88 integration: field validation and error references survive together", async () => {
+  const saved = globalThis.fetch;
+  const id = "0123456789abcdef0123456789abcdef";
+  const fields = { license_plate: "Podaj inny numer rejestracyjny." };
+  try {
+    for (const status of [422, 503]) {
+      globalThis.fetch = async () => new Response(JSON.stringify({
+        error: { code: "VALIDATION_ERROR", fields, correlation_id: id },
+      }), { status });
+      await assert.rejects(api("/fleet/vehicles"), error => {
+        assert.deepEqual(error.fields, fields);
+        assert.equal(error.correlationId, id);
+        assert.equal(error.message.includes(`ID zgłoszenia: ${id}`), status >= 500);
+        return true;
+      });
+    }
+  } finally {
+    globalThis.fetch = saved;
+  }
+});

@@ -4,7 +4,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "0013_manual_vehicles"
-down_revision = "0012_vehicle_archive"
+down_revision = "0016_merge_archive_and_main"
 
 
 def upgrade():
@@ -49,6 +49,8 @@ def upgrade():
 
 def downgrade():
     connection = op.get_bind()
+    if connection.dialect.name == "postgresql":
+        connection.execute(sa.text("LOCK TABLE vehicles IN ACCESS EXCLUSIVE MODE"))
     manual_or_extended = connection.scalar(
         sa.text(
             "SELECT count(*) FROM vehicles WHERE is_manual IS TRUE "

@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID
 
+import anyio
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -16,7 +17,7 @@ from app.core.errors import ApiError
 from app.core.models import Driver, Measurement, SyncState, Vehicle
 from app.modules.analytics.models import Alert, AlertReceipt, DailyDistance, Rule
 from app.modules.auth.models import User
-from app.modules.auth.service import check_origin, current_user, editor
+from app.modules.auth.service import aware, check_origin, current_user, editor
 from app.modules.drivers.compatibility import evaluate_driver_vehicle
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.drivers.schemas import CATEGORIES
@@ -25,6 +26,7 @@ from app.modules.fleet.documents import (
     DOCUMENT_KINDS,
     VehicleAttachment,
     read_bounded_upload,
+    rescan_quarantined_attachments,
     serialize_document_item,
     serialize_photo_state,
     validate_and_prepare_upload,
@@ -602,7 +604,6 @@ def vehicle_detail(vehicle_id: UUID, request: Request, session: SessionDep):
         .where(
             Vehicle.id == vehicle_id,
             Vehicle.source_account == source,
-            or_(Vehicle.active.is_(True), Vehicle.archived.is_(True)),
         )
     ).first()
     if not row:
@@ -642,7 +643,6 @@ def update_vehicle_card(
         .where(
             Vehicle.id == vehicle_id,
             Vehicle.source_account == source,
-            or_(Vehicle.active.is_(True), Vehicle.archived.is_(True)),
         )
         .with_for_update(of=Vehicle)
         .execution_options(populate_existing=True)
@@ -733,6 +733,93 @@ def update_vehicle_card(
     )
 
 
+def _relink_trip_history_tables(
+    session: Session,
+    source_vehicle_id: UUID,
+    target_vehicle_id: UUID,
+) -> None:
+    """Migrate SCRUM-24 trip_stops and trip_history_days rows to target vehicle."""
+    from app.modules.trips.models import TripHistoryDay, TripStop
+
+    target_stops = {
+        aware(stop.start_at): stop
+        for stop in session.scalars(
+            select(TripStop).where(TripStop.vehicle_id == target_vehicle_id)
+        ).all()
+    }
+    for src in session.scalars(
+        select(TripStop).where(TripStop.vehicle_id == source_vehicle_id)
+    ).all():
+        existing = target_stops.get(aware(src.start_at))
+        if existing is None:
+            src.vehicle_id = target_vehicle_id
+            target_stops[aware(src.start_at)] = src
+            continue
+        if aware(src.end_at) > aware(existing.end_at):
+            existing.end_at = src.end_at
+        existing.duration_seconds = max(existing.duration_seconds, src.duration_seconds)
+        if existing.latitude is None and src.latitude is not None:
+            existing.latitude = src.latitude
+        if existing.longitude is None and src.longitude is not None:
+            existing.longitude = src.longitude
+        if not existing.address and src.address:
+            existing.address = src.address
+        session.delete(src)
+
+    target_days = {
+        day.report_day: day
+        for day in session.scalars(
+            select(TripHistoryDay).where(TripHistoryDay.vehicle_id == target_vehicle_id)
+        ).all()
+    }
+    for src in session.scalars(
+        select(TripHistoryDay).where(TripHistoryDay.vehicle_id == source_vehicle_id)
+    ).all():
+        existing = target_days.get(src.report_day)
+        if existing is None:
+            src.vehicle_id = target_vehicle_id
+            target_days[src.report_day] = src
+            continue
+        t_imp = aware(existing.imported_at) if existing.imported_at else None
+        s_imp = aware(src.imported_at) if src.imported_at else None
+        if t_imp and s_imp:
+            if s_imp > t_imp:
+                existing.imported_at = src.imported_at
+        elif s_imp is not None:
+            existing.imported_at = src.imported_at
+        if (t_imp is not None and existing.error_code is None) or (
+            s_imp is not None and src.error_code is None
+        ):
+            existing.error_code = None
+        elif not existing.error_code and src.error_code:
+            existing.error_code = src.error_code
+        session.delete(src)
+
+
+def _merge_extended_trip_columns_if_present(
+    session: Session,
+    source_trip_id: UUID,
+    target_trip_id: UUID,
+) -> None:
+    src = session.get(Trip, source_trip_id)
+    dst = session.get(Trip, target_trip_id)
+    if not src or not dst:
+        return
+    for attr in ("start_address", "end_address", "driver_id"):
+        if (
+            hasattr(dst, attr)
+            and getattr(dst, attr) is None
+            and getattr(src, attr, None) is not None
+        ):
+            setattr(dst, attr, getattr(src, attr))
+    if (
+        hasattr(dst, "withdrawn_at")
+        and dst.withdrawn_at is not None
+        and getattr(src, "withdrawn_at", None) is None
+    ):
+        dst.withdrawn_at = None
+
+
 @router.put("/vehicles/{vehicle_id}/odometer", dependencies=[Depends(check_origin)])
 def update_manual_odometer(
     vehicle_id: UUID,
@@ -752,7 +839,6 @@ def update_manual_odometer(
         .where(
             Vehicle.id == vehicle_id,
             Vehicle.source_account == source,
-            or_(Vehicle.active.is_(True), Vehicle.archived.is_(True)),
         )
         .with_for_update(of=Vehicle)
         .execution_options(populate_existing=True)
@@ -918,13 +1004,15 @@ def link_manual_vehicle_to_source(
         if source_measurement is not None:
             session.delete(source_measurement)
 
-        existing_trip_uids = set(
-            session.scalars(select(Trip.external_uid).where(Trip.vehicle_id == vehicle.id)).all()
-        )
+        existing_trips = {
+            t.external_uid: t
+            for t in session.scalars(select(Trip).where(Trip.vehicle_id == vehicle.id)).all()
+        }
         for trip in session.scalars(select(Trip).where(Trip.vehicle_id == source_vehicle.id)).all():
-            if trip.external_uid not in existing_trip_uids:
+            target_trip = existing_trips.get(trip.external_uid)
+            if target_trip is None:
                 trip.vehicle_id = vehicle.id
-                existing_trip_uids.add(trip.external_uid)
+                existing_trips[trip.external_uid] = trip
             elif session.get(TripAnnotation, trip.id) is not None:
                 session.rollback()
                 raise ApiError(
@@ -933,7 +1021,10 @@ def link_manual_vehicle_to_source(
                     "Wykryto konflikt adnotacji przejazdu podczas łączenia pojazdów",
                 )
             else:
+                _merge_extended_trip_columns_if_present(session, trip.id, target_trip.id)
                 session.delete(trip)
+
+        _relink_trip_history_tables(session, source_vehicle.id, vehicle.id)
 
         manual_distances = {
             row.event_day: row
@@ -998,6 +1089,26 @@ def link_manual_vehicle_to_source(
                     session.delete(src_rec)
                 session.flush()
                 session.delete(src_alert)
+
+        for doc_kind in DOCUMENT_KINDS:
+            combined_count = (
+                session.scalar(
+                    select(func.count())
+                    .select_from(VehicleAttachment)
+                    .where(
+                        VehicleAttachment.vehicle_id.in_((vehicle.id, source_vehicle.id)),
+                        VehicleAttachment.kind == doc_kind,
+                    )
+                )
+                or 0
+            )
+            if combined_count > settings.upload_max_files_per_kind:
+                raise ApiError(
+                    409,
+                    "DOCUMENT_LIMIT_EXCEEDED",
+                    f"Połączenie pojazdów przekracza limit {settings.upload_max_files_per_kind} "
+                    f"dokumentów rodzaju {doc_kind}",
+                )
 
         orphan_photo_keys: list[str] = []
         has_manual_photo = session.scalar(
@@ -1103,7 +1214,6 @@ def archive_vehicle(
         .where(
             Vehicle.id == vehicle_id,
             Vehicle.source_account == source,
-            or_(Vehicle.active.is_(True), Vehicle.archived.is_(True)),
         )
         .with_for_update(of=Vehicle)
         .execution_options(populate_existing=True)
@@ -1200,7 +1310,6 @@ def restore_vehicle(
         .where(
             Vehicle.id == vehicle_id,
             Vehicle.source_account == source,
-            or_(Vehicle.active.is_(True), Vehicle.archived.is_(True)),
         )
         .with_for_update(of=Vehicle)
         .execution_options(populate_existing=True)
@@ -1275,15 +1384,26 @@ def _documents_state_payload(session: Session, settings, vehicle: Vehicle) -> di
     }
 
 
-def _scan_quarantined_file(request: Request, storage_key: str, quarantine_path, mime_type: str):
-    store = request.app.state.attachment_store
-    scanner = request.app.state.malware_scanner
+_UPLOAD_LIMITER = anyio.CapacityLimiter(4)
+_SCAN_TIMEOUT_SECONDS = 15.0
+
+
+def _scan_quarantined_file(
+    store,
+    scanner,
+    storage_key: str,
+    quarantine_path,
+    mime_type: str,
+    *,
+    promote: bool = True,
+):
     try:
         verdict = scanner.scan(quarantine_path, mime_type=mime_type)
     except Exception:
         return "scanner_unavailable", "SCANNER_ERROR", storage_key
     if verdict.status == "clean":
-        store.promote_to_clean(storage_key)
+        if promote:
+            store.promote_to_clean(storage_key)
         return "clean", None, storage_key
     if verdict.status == "rejected":
         store.remove(storage_key)
@@ -1317,6 +1437,12 @@ def list_vehicle_documents(vehicle_id: UUID, request: Request, session: SessionD
     settings = request.app.state.settings
     source = account_key(settings.webfleet_account)
     vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+    rescan_quarantined_attachments(
+        session,
+        request.app.state.attachment_store,
+        request.app.state.malware_scanner,
+        vehicle_id=vehicle.id,
+    )
     return _documents_state_payload(session, settings, vehicle)
 
 
@@ -1345,13 +1471,61 @@ def update_vehicle_document_dates(
     return _documents_state_payload(session, settings, vehicle)
 
 
+async def _prepare_and_scan_upload(
+    request: Request,
+    *,
+    kind: str,
+    raw_name: str | None,
+    declared_mime: str | None,
+    raw_bytes: bytes,
+) -> tuple[object, str, str, str | None, str | None]:
+    settings = request.app.state.settings
+    store = request.app.state.attachment_store
+    scanner = request.app.state.malware_scanner
+
+    def _run_cpu_and_scan():
+        validated = validate_and_prepare_upload(
+            kind=kind,
+            raw_filename=raw_name,
+            declared_mime=declared_mime,
+            raw_bytes=raw_bytes,
+            max_bytes=settings.upload_max_file_bytes,
+            max_pixels=settings.upload_max_image_pixels,
+            photo_max_edge_px=settings.upload_photo_max_edge_px,
+        )
+        candidate_key, qpath = store.write_quarantine(validated.payload)
+        try:
+            scan_status, scan_code, stored_key = _scan_quarantined_file(
+                store,
+                scanner,
+                candidate_key,
+                qpath,
+                validated.mime_type,
+                promote=False,
+            )
+        except Exception:
+            store.remove(candidate_key)
+            raise
+        return validated, candidate_key, scan_status, scan_code, stored_key
+
+    async with _UPLOAD_LIMITER:
+        try:
+            with anyio.fail_after(_SCAN_TIMEOUT_SECONDS):
+                return await anyio.to_thread.run_sync(_run_cpu_and_scan, abandon_on_cancel=True)
+        except TimeoutError:
+            raise ApiError(
+                503,
+                "SCANNER_UNAVAILABLE",
+                "Przekroczono czas oczekiwania na skaner bezpieczeństwa",
+            ) from None
+
+
 @router.post(
     "/vehicles/{vehicle_id}/documents", status_code=201, dependencies=[Depends(check_origin)]
 )
 async def upload_vehicle_document(
     vehicle_id: UUID,
     request: Request,
-    session: SessionDep,
     user: Annotated[User, Depends(editor)],
     kind: Annotated[Literal["inspection", "insurance"] | None, Query()] = None,
 ):
@@ -1364,67 +1538,94 @@ async def upload_vehicle_document(
     if resolved_kind not in DOCUMENT_KINDS:
         raise ApiError(422, "VALIDATION_ERROR", "Wskaż rodzaj dokumentu (inspection lub insurance)")
 
-    vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=True)
-    if vehicle.archived:
-        raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed dodaniem dokumentu")
+    def _precheck():
+        with request.app.state.sessions() as session:
+            vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+            if vehicle.archived:
+                raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed dodaniem dokumentu")
+            existing_count = session.scalar(
+                select(func.count())
+                .select_from(VehicleAttachment)
+                .where(
+                    VehicleAttachment.vehicle_id == vehicle.id,
+                    VehicleAttachment.kind == resolved_kind,
+                )
+            )
+            if (existing_count or 0) >= settings.upload_max_files_per_kind:
+                limit = settings.upload_max_files_per_kind
+                raise ApiError(
+                    409,
+                    "DOCUMENT_LIMIT_REACHED",
+                    f"Osiągnięto limit {limit} plików dla tego rodzaju dokumentu",
+                )
 
-    existing_count = session.scalar(
-        select(func.count())
-        .select_from(VehicleAttachment)
-        .where(VehicleAttachment.vehicle_id == vehicle.id, VehicleAttachment.kind == resolved_kind)
-    )
-    if (existing_count or 0) >= settings.upload_max_files_per_kind:
-        limit = settings.upload_max_files_per_kind
-        raise ApiError(
-            409,
-            "DOCUMENT_LIMIT_REACHED",
-            f"Osiągnięto limit {limit} plików dla tego rodzaju dokumentu",
-        )
-
-    validated = validate_and_prepare_upload(
+    await anyio.to_thread.run_sync(_precheck)
+    validated, candidate_key, scan_status, scan_code, stored_key = await _prepare_and_scan_upload(
+        request,
         kind=resolved_kind,
-        raw_filename=raw_name,
+        raw_name=raw_name,
         declared_mime=declared_mime,
         raw_bytes=raw_bytes,
-        max_bytes=settings.upload_max_file_bytes,
-        max_pixels=settings.upload_max_image_pixels,
-        photo_max_edge_px=settings.upload_photo_max_edge_px,
     )
+    if scan_status == "rejected":
+        raise ApiError(
+            422, "MALWARE_REJECTED", "Plik został odrzucony przez kontrolę bezpieczeństwa"
+        )
+
     store = request.app.state.attachment_store
-    candidate_key, qpath = store.write_quarantine(validated.payload)
-    try:
-        scan_status, scan_code, stored_key = _scan_quarantined_file(
-            request, candidate_key, qpath, validated.mime_type
-        )
-        if scan_status == "rejected":
-            raise ApiError(
-                422, "MALWARE_REJECTED", "Plik został odrzucony przez kontrolę bezpieczeństwa"
-            )
-        now = datetime.now(UTC)
-        record = VehicleAttachment(
-            vehicle_id=vehicle.id,
-            kind=resolved_kind,
-            original_name=validated.safe_name,
-            mime_type=validated.mime_type,
-            size_bytes=len(validated.payload),
-            sha256=validated.sha256,
-            storage_key=stored_key,
-            scan_status=scan_status,
-            scan_code=scan_code,
-            width_px=validated.width_px,
-            height_px=validated.height_px,
-            version=1,
-            uploaded_by=user.id,
-            created_at=now,
-            updated_at=now,
-        )
-        session.add(record)
-        session.commit()
-        return serialize_document_item(record)
-    except Exception:
-        session.rollback()
-        store.remove(candidate_key)
-        raise
+
+    def _commit_document():
+        with request.app.state.sessions() as session:
+            try:
+                vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=True)
+                if vehicle.archived:
+                    raise ApiError(
+                        409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed dodaniem dokumentu"
+                    )
+                existing_count = session.scalar(
+                    select(func.count())
+                    .select_from(VehicleAttachment)
+                    .where(
+                        VehicleAttachment.vehicle_id == vehicle.id,
+                        VehicleAttachment.kind == resolved_kind,
+                    )
+                )
+                if (existing_count or 0) >= settings.upload_max_files_per_kind:
+                    limit = settings.upload_max_files_per_kind
+                    raise ApiError(
+                        409,
+                        "DOCUMENT_LIMIT_REACHED",
+                        f"Osiągnięto limit {limit} plików dla tego rodzaju dokumentu",
+                    )
+                if scan_status == "clean" and stored_key:
+                    store.promote_to_clean(stored_key)
+                now = datetime.now(UTC)
+                record = VehicleAttachment(
+                    vehicle_id=vehicle.id,
+                    kind=resolved_kind,
+                    original_name=validated.safe_name,
+                    mime_type=validated.mime_type,
+                    size_bytes=len(validated.payload),
+                    sha256=validated.sha256,
+                    storage_key=stored_key,
+                    scan_status=scan_status,
+                    scan_code=scan_code,
+                    width_px=validated.width_px,
+                    height_px=validated.height_px,
+                    version=1,
+                    uploaded_by=user.id,
+                    created_at=now,
+                    updated_at=now,
+                )
+                session.add(record)
+                session.commit()
+                return serialize_document_item(record)
+            except Exception:
+                session.rollback()
+                store.remove(candidate_key)
+                raise
+
+    return await anyio.to_thread.run_sync(_commit_document)
 
 
 @router.get("/vehicles/{vehicle_id}/documents/{document_id}/content")
@@ -1434,6 +1635,12 @@ def download_vehicle_document(
     settings = request.app.state.settings
     source = account_key(settings.webfleet_account)
     vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+    rescan_quarantined_attachments(
+        session,
+        request.app.state.attachment_store,
+        request.app.state.malware_scanner,
+        vehicle_id=vehicle.id,
+    )
     record = session.scalar(
         select(VehicleAttachment).where(
             VehicleAttachment.id == document_id,
@@ -1465,7 +1672,6 @@ async def replace_vehicle_document(
     vehicle_id: UUID,
     document_id: UUID,
     request: Request,
-    session: SessionDep,
     user: Annotated[User, Depends(editor)],
 ):
     settings = request.app.state.settings
@@ -1473,76 +1679,96 @@ async def replace_vehicle_document(
     raw_name, declared_mime, raw_bytes, _ = await read_bounded_upload(
         request, max_bytes=settings.upload_max_file_bytes
     )
-    vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=True)
-    if vehicle.archived:
-        raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed podmianą dokumentu")
-    record = session.scalar(
-        select(VehicleAttachment)
-        .where(
-            VehicleAttachment.id == document_id,
-            VehicleAttachment.vehicle_id == vehicle.id,
-            VehicleAttachment.kind.in_(DOCUMENT_KINDS),
-        )
-        .with_for_update()
-    )
-    if not record:
-        raise ApiError(404, "NOT_FOUND", "Dokument nie istnieje")
 
-    validated = validate_and_prepare_upload(
-        kind=record.kind,
-        raw_filename=raw_name,
+    def _precheck():
+        with request.app.state.sessions() as session:
+            vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+            if vehicle.archived:
+                raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed podmianą dokumentu")
+            record = session.scalar(
+                select(VehicleAttachment).where(
+                    VehicleAttachment.id == document_id,
+                    VehicleAttachment.vehicle_id == vehicle.id,
+                    VehicleAttachment.kind.in_(DOCUMENT_KINDS),
+                )
+            )
+            if not record:
+                raise ApiError(404, "NOT_FOUND", "Dokument nie istnieje")
+            return record.kind
+
+    doc_kind = await anyio.to_thread.run_sync(_precheck)
+    validated, candidate_key, scan_status, _, stored_key = await _prepare_and_scan_upload(
+        request,
+        kind=doc_kind,
+        raw_name=raw_name,
         declared_mime=declared_mime,
         raw_bytes=raw_bytes,
-        max_bytes=settings.upload_max_file_bytes,
-        max_pixels=settings.upload_max_image_pixels,
-        photo_max_edge_px=settings.upload_photo_max_edge_px,
     )
     store = request.app.state.attachment_store
-    candidate_key, qpath = store.write_quarantine(validated.payload)
-    try:
-        scan_status, _, stored_key = _scan_quarantined_file(
-            request, candidate_key, qpath, validated.mime_type
+    if scan_status == "rejected":
+        raise ApiError(
+            422, "MALWARE_REJECTED", "Nowy plik został odrzucony — zachowano poprzedni dokument"
         )
-        if scan_status == "rejected":
-            raise ApiError(
-                422, "MALWARE_REJECTED", "Nowy plik został odrzucony — zachowano poprzedni dokument"
-            )
-        if scan_status == "scanner_unavailable":
-            store.remove(candidate_key)
-            raise ApiError(
-                503,
-                "SCANNER_UNAVAILABLE",
-                "Skaner bezpieczeństwa jest niedostępny — zachowano poprzedni dokument",
-            )
-        if scan_status != "clean" or not stored_key:
-            store.remove(candidate_key)
-            raise ApiError(
-                409,
-                "FILE_QUARANTINED",
-                "Nowy plik oczekuje w kwarantannie — zachowano poprzedni dokument",
-            )
-        previous_key = record.storage_key
-        record.original_name = validated.safe_name
-        record.mime_type = validated.mime_type
-        record.size_bytes = len(validated.payload)
-        record.sha256 = validated.sha256
-        record.storage_key = stored_key
-        record.scan_status = "clean"
-        record.scan_code = None
-        record.width_px = validated.width_px
-        record.height_px = validated.height_px
-        record.version += 1
-        record.uploaded_by = user.id
-        record.updated_at = datetime.now(UTC)
-        session.commit()
-    except Exception:
-        session.rollback()
+    if scan_status == "scanner_unavailable":
         store.remove(candidate_key)
-        raise
+        raise ApiError(
+            503,
+            "SCANNER_UNAVAILABLE",
+            "Skaner bezpieczeństwa jest niedostępny — zachowano poprzedni dokument",
+        )
+    if scan_status != "clean" or not stored_key:
+        store.remove(candidate_key)
+        raise ApiError(
+            409,
+            "FILE_QUARANTINED",
+            "Nowy plik oczekuje w kwarantannie — zachowano poprzedni dokument",
+        )
 
-    if previous_key and previous_key != stored_key:
-        store.remove(previous_key)
-    return serialize_document_item(record)
+    def _commit_replace():
+        previous_key: str | None = None
+        with request.app.state.sessions() as session:
+            try:
+                vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=True)
+                if vehicle.archived:
+                    raise ApiError(
+                        409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed podmianą dokumentu"
+                    )
+                record = session.scalar(
+                    select(VehicleAttachment)
+                    .where(
+                        VehicleAttachment.id == document_id,
+                        VehicleAttachment.vehicle_id == vehicle.id,
+                        VehicleAttachment.kind.in_(DOCUMENT_KINDS),
+                    )
+                    .with_for_update()
+                )
+                if not record:
+                    raise ApiError(404, "NOT_FOUND", "Dokument nie istnieje")
+                store.promote_to_clean(stored_key)
+                previous_key = record.storage_key
+                record.original_name = validated.safe_name
+                record.mime_type = validated.mime_type
+                record.size_bytes = len(validated.payload)
+                record.sha256 = validated.sha256
+                record.storage_key = stored_key
+                record.scan_status = "clean"
+                record.scan_code = None
+                record.width_px = validated.width_px
+                record.height_px = validated.height_px
+                record.version += 1
+                record.uploaded_by = user.id
+                record.updated_at = datetime.now(UTC)
+                session.commit()
+                result = serialize_document_item(record)
+            except Exception:
+                session.rollback()
+                store.remove(candidate_key)
+                raise
+        if previous_key and previous_key != stored_key:
+            store.remove(previous_key)
+        return result
+
+    return await anyio.to_thread.run_sync(_commit_replace)
 
 
 @router.delete(
@@ -1582,7 +1808,6 @@ def delete_vehicle_document(
 async def put_vehicle_photo(
     vehicle_id: UUID,
     request: Request,
-    session: SessionDep,
     user: Annotated[User, Depends(editor)],
 ):
     settings = request.app.state.settings
@@ -1590,99 +1815,112 @@ async def put_vehicle_photo(
     raw_name, declared_mime, raw_bytes, _ = await read_bounded_upload(
         request, max_bytes=settings.upload_max_file_bytes
     )
-    vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=True)
-    if vehicle.archived:
-        raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed zmianą zdjęcia")
 
-    validated = validate_and_prepare_upload(
+    def _precheck():
+        with request.app.state.sessions() as session:
+            vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+            if vehicle.archived:
+                raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed zmianą zdjęcia")
+
+    await anyio.to_thread.run_sync(_precheck)
+    validated, candidate_key, scan_status, scan_code, stored_key = await _prepare_and_scan_upload(
+        request,
         kind="vehicle_photo",
-        raw_filename=raw_name,
+        raw_name=raw_name,
         declared_mime=declared_mime,
         raw_bytes=raw_bytes,
-        max_bytes=settings.upload_max_file_bytes,
-        max_pixels=settings.upload_max_image_pixels,
-        photo_max_edge_px=settings.upload_photo_max_edge_px,
     )
-    existing = session.scalar(
-        select(VehicleAttachment)
-        .where(
-            VehicleAttachment.vehicle_id == vehicle.id,
-            VehicleAttachment.kind == "vehicle_photo",
+    if scan_status == "rejected":
+        raise ApiError(
+            422, "MALWARE_REJECTED", "Zdjęcie zostało odrzucone przez kontrolę bezpieczeństwa"
         )
-        .with_for_update()
-    )
+
     store = request.app.state.attachment_store
-    candidate_key, qpath = store.write_quarantine(validated.payload)
-    previous_key: str | None = None
-    try:
-        scan_status, scan_code, stored_key = _scan_quarantined_file(
-            request, candidate_key, qpath, validated.mime_type
-        )
-        if scan_status == "rejected":
-            raise ApiError(
-                422, "MALWARE_REJECTED", "Zdjęcie zostało odrzucone przez kontrolę bezpieczeństwa"
-            )
-        if existing is not None and existing.scan_status == "clean" and scan_status != "clean":
-            store.remove(candidate_key)
-            if scan_status == "scanner_unavailable":
-                raise ApiError(
-                    503,
-                    "SCANNER_UNAVAILABLE",
-                    "Skaner bezpieczeństwa jest niedostępny — zachowano poprzednie zdjęcie",
+
+    def _commit_photo():
+        previous_key: str | None = None
+        with request.app.state.sessions() as session:
+            try:
+                vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=True)
+                if vehicle.archived:
+                    raise ApiError(409, "VEHICLE_ARCHIVED", "Przywróć pojazd przed zmianą zdjęcia")
+                existing = session.scalar(
+                    select(VehicleAttachment)
+                    .where(
+                        VehicleAttachment.vehicle_id == vehicle.id,
+                        VehicleAttachment.kind == "vehicle_photo",
+                    )
+                    .with_for_update()
                 )
-            raise ApiError(
-                409,
-                "FILE_QUARANTINED",
-                "Nowe zdjęcie oczekuje w kwarantannie — zachowano poprzednie zdjęcie",
-            )
+                if (
+                    existing is not None
+                    and existing.scan_status == "clean"
+                    and scan_status != "clean"
+                ):
+                    store.remove(candidate_key)
+                    if scan_status == "scanner_unavailable":
+                        raise ApiError(
+                            503,
+                            "SCANNER_UNAVAILABLE",
+                            "Skaner bezpieczeństwa jest niedostępny — zachowano poprzednie zdjęcie",
+                        )
+                    raise ApiError(
+                        409,
+                        "FILE_QUARANTINED",
+                        "Nowe zdjęcie oczekuje w kwarantannie — zachowano poprzednie zdjęcie",
+                    )
+                if scan_status == "clean" and stored_key:
+                    store.promote_to_clean(stored_key)
 
-        now = datetime.now(UTC)
-        if existing is None:
-            record = VehicleAttachment(
-                vehicle_id=vehicle.id,
-                kind="vehicle_photo",
-                original_name=validated.safe_name,
-                mime_type=validated.mime_type,
-                size_bytes=len(validated.payload),
-                sha256=validated.sha256,
-                storage_key=stored_key,
-                scan_status=scan_status,
-                scan_code=scan_code,
-                width_px=validated.width_px,
-                height_px=validated.height_px,
-                version=1,
-                uploaded_by=user.id,
-                created_at=now,
-                updated_at=now,
-            )
-            session.add(record)
-        else:
-            previous_key = existing.storage_key
-            existing.original_name = validated.safe_name
-            existing.mime_type = validated.mime_type
-            existing.size_bytes = len(validated.payload)
-            existing.sha256 = validated.sha256
-            existing.storage_key = stored_key
-            existing.scan_status = scan_status
-            existing.scan_code = scan_code
-            existing.width_px = validated.width_px
-            existing.height_px = validated.height_px
-            existing.version += 1
-            existing.uploaded_by = user.id
-            existing.updated_at = now
-            record = existing
+                now = datetime.now(UTC)
+                if existing is None:
+                    record = VehicleAttachment(
+                        vehicle_id=vehicle.id,
+                        kind="vehicle_photo",
+                        original_name=validated.safe_name,
+                        mime_type=validated.mime_type,
+                        size_bytes=len(validated.payload),
+                        sha256=validated.sha256,
+                        storage_key=stored_key,
+                        scan_status=scan_status,
+                        scan_code=scan_code,
+                        width_px=validated.width_px,
+                        height_px=validated.height_px,
+                        version=1,
+                        uploaded_by=user.id,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                    session.add(record)
+                else:
+                    previous_key = existing.storage_key
+                    existing.original_name = validated.safe_name
+                    existing.mime_type = validated.mime_type
+                    existing.size_bytes = len(validated.payload)
+                    existing.sha256 = validated.sha256
+                    existing.storage_key = stored_key
+                    existing.scan_status = scan_status
+                    existing.scan_code = scan_code
+                    existing.width_px = validated.width_px
+                    existing.height_px = validated.height_px
+                    existing.version += 1
+                    existing.uploaded_by = user.id
+                    existing.updated_at = now
+                    record = existing
 
-        if scan_status == "clean":
-            vehicle.photo_version += 1
-        session.commit()
-    except Exception:
-        session.rollback()
-        store.remove(candidate_key)
-        raise
+                if scan_status == "clean":
+                    vehicle.photo_version += 1
+                session.commit()
+                result = serialize_photo_state(vehicle.photo_version, record)
+            except Exception:
+                session.rollback()
+                store.remove(candidate_key)
+                raise
+        if previous_key and previous_key != stored_key:
+            store.remove(previous_key)
+        return result
 
-    if previous_key and previous_key != stored_key:
-        store.remove(previous_key)
-    return serialize_photo_state(vehicle.photo_version, record)
+    return await anyio.to_thread.run_sync(_commit_photo)
 
 
 @router.get("/vehicles/{vehicle_id}/photo/content")
@@ -1690,6 +1928,12 @@ def get_vehicle_photo_content(vehicle_id: UUID, request: Request, session: Sessi
     settings = request.app.state.settings
     source = account_key(settings.webfleet_account)
     vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+    rescan_quarantined_attachments(
+        session,
+        request.app.state.attachment_store,
+        request.app.state.malware_scanner,
+        vehicle_id=vehicle.id,
+    )
     record = session.scalar(
         select(VehicleAttachment).where(
             VehicleAttachment.vehicle_id == vehicle.id,
