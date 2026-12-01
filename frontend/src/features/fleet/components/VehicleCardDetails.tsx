@@ -5,6 +5,8 @@ import { displayCalendarDate } from "../../../shared/components/calendar-date";
 import { useAuth } from "../../auth/AuthProvider";
 import { useFleet } from "../model/FleetProvider";
 import { measurementLabel, updateTime, type Vehicle } from "../model/types";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 const textFields = [
   { key: "name", label: "Nazwa", max: 200 },
@@ -121,7 +123,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
         ? "Kartoteka zmieniła się podczas edycji. Twój szkic pozostał w formularzu."
         : failure instanceof ApiError
           ? failure.message
-          : "Zapis kartoteki nie powiódł się. Spróbuj ponownie.");
+          : withErrorReference("Zapis kartoteki nie powiódł się. Spróbuj ponownie.", failure));
     } finally {
       setSaving(false);
     }
@@ -233,8 +235,8 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
       setConflict(false);
       setError("");
       setNotice("Wczytano aktualne dane i zachowano pola ze szkicu. Sprawdź je przed zapisem.");
-    } catch {
-      setError("Nie udało się wczytać aktualnych danych. Twój szkic jest nadal dostępny.");
+    } catch (failure) {
+      setError(withErrorReference("Nie udało się wczytać aktualnych danych. Twój szkic jest nadal dostępny.", failure));
     } finally {
       setSaving(false);
     }
@@ -375,7 +377,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
               )}
             </div>
           </div>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
           <div className="vehicle-card-actions">
             {conflict && <button type="button" className="button button-secondary" disabled={saving}
               onClick={readLatest}>Wczytaj bieżącą wersję</button>}
@@ -417,7 +419,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
               </dd>
             </div>
           </dl>
-          {error && !archiving && <p className="form-error" role="alert">{error}</p>}
+          {error && !archiving && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
           {editable && visible.card_version && !visible.archived && !archiving && (
             <div className="vehicle-card-actions">
               <button type="button" className="button button-secondary"
@@ -447,7 +449,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
               <small>
                 Bieżące przypisania kierowców zostaną zakończone z zachowaniem historii. Kolejna synchronizacja WEBFLEET nie przywróci pojazdu.
               </small>
-              {error && <p className="form-error" role="alert">{error}</p>}
+              {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
               <div className="vehicle-card-actions">
                 <button className="button button-primary" disabled={saving}>
                   Potwierdź archiwizację
