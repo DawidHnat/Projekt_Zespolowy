@@ -7,21 +7,23 @@ import { TripDayPicker } from "./TripDayPicker";
 import { useTripDay } from "../model/useTripDay";
 import { tripDayLabel } from "../model/trip-day";
 import { tripListPath, tripTime, type TripList } from "../model/annotations";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 export function TripsWidget() {
   const day = useTripDay();
   const [data, setData] = useState<TripList | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);
   const selectedDay = day.value;
 
   useEffect(() => {
     const controller = new AbortController();
     setData(null);
-    setFailed(false);
+    setFailed("");
     api<TripList>(tripListPath(null, selectedDay, 1, 5), { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+      .catch(err => { if (!controller.signal.aborted) setFailed(withErrorReference("Nie można pobrać przejazdów.", err)); });
     return () => controller.abort();
   }, [selectedDay, retry]);
 
@@ -32,7 +34,7 @@ export function TripsWidget() {
         <TripDayPicker value={day.value} today={day.today} onChange={day.select} label="Dzień ostatnich przejazdów" />
         {failed ? (
           <div role="alert">
-            <p>Nie można pobrać przejazdów.</p>
+            <p><ErrorText message={failed} /></p>
             <button className="button button-secondary" onClick={() => setRetry(value => value + 1)}>Spróbuj ponownie</button>
           </div>
         ) : !data ? <p role="status">Pobieranie przejazdów…</p> : data.items.length ? (
@@ -40,6 +42,7 @@ export function TripsWidget() {
             {data.items.map(trip => <li key={trip.id}>
               <strong>{trip.vehicle_name ?? "Pojazd"} · {tripTime(trip.start_at)}</strong>
               <span>{trip.start_address || "Brak adresu"} → {trip.end_address || "Brak adresu"}</span>
+              {trip.withdrawn_at && <small>Wycofany z raportu źródła</small>}
             </li>)}
           </ul>
         ) : <EmptyState icon={Route} title="Brak zapisanych przejazdów" description="Wybierz inny dzień." />}

@@ -1,4 +1,5 @@
 import { accountRoles, type AccountRole } from "./accounts-model.ts";
+import { withErrorReference } from "../../shared/api/error-reference.ts";
 
 export type Profile = {
   display_name: string;
@@ -31,7 +32,7 @@ export function profileError(error: unknown): string {
   if (code === "PASSWORD_UNCHANGED") return "Wybierz inne nowe hasło.";
   if (code === "RATE_LIMITED") return "Zbyt wiele prób. Spróbuj ponownie za 15 minut.";
   if (code === "VALIDATION_ERROR") return "Sprawdź pola formularza i wpisz hasła ponownie.";
-  return "Nie udało się potwierdzić operacji. Sprawdź połączenie i spróbuj ponownie.";
+  return withErrorReference("Nie udało się potwierdzić operacji. Sprawdź połączenie i spróbuj ponownie.", error);
 }
 
 export function profileRole(role: string): string {

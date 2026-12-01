@@ -376,3 +376,44 @@
     margin-left: auto;
   }
 }
+
+/* Primary workflows stay visible above the customizable summary. */
+.driver-workspace-header { height: auto; display: flex; flex-direction: row; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px; padding: 22px 24px; }
+.driver-workspace-header h2 { margin: 8px 0; font-size: 21px; letter-spacing: -.03em; }
+.driver-workspace-header p { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.7; }
+.driver-workspace-header > .button { min-height: 44px; }
+.driver-workspace-header .driver-permission-note { display: flex; gap: 10px; align-items: start; flex-basis: 100%; border-top: 1px solid var(--border); padding-top: 16px; font-size: 12px; }
+.driver-permission-note svg { flex-shrink: 0; margin-top: 2px; }
+.driver-directory-description { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.driver-actions [aria-pressed="true"] { background: var(--accent-soft); border-color: var(--border); box-shadow: inset 0 -2px var(--accent); }
+.driver-search-input { display: flex; position: relative; align-items: center; }
+.driver-search-input > svg { position: absolute; left: 12px; color: var(--muted); pointer-events: none; }
+.drivers-page .driver-filters .driver-search-input input { padding-left: 38px; }
+.drivers-page .driver-filters select { min-height: 44px; border-radius: 11px; padding: 10px; }
+.driver-filters > .button { min-height: 44px; }
+.driver-filters { grid-template-columns: minmax(220px, 1.6fr) repeat(4, minmax(130px, 1fr)); gap: 16px; }
+.driver-filters > label:first-child { grid-column: auto; }
+.driver-filters > .button { grid-column: 5; }
+.driver-empty .empty-state { min-height: 170px; height: auto; padding: 24px 24px 12px; }
+.driver-empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; padding: 0 24px 28px; }
+.driver-assignments { border-top: 1px solid var(--border); margin-top: 24px; }
+.driver-assignments > p { margin-bottom: 18px; }
+.driver-assign-form .rule-vehicle-picker { background: var(--surface-muted); }
+.driver-assign-form .rule-vehicle-picker ul { max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.driver-assignments .driver-actions > label { display: grid; gap: 7px; font-size: 12px; color: var(--muted); }
+.driver-panel-content > .button { margin: 5px 8px 5px 0; }
+.driver-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.driver-form > :is(h3, p, fieldset, div, .driver-checkbox) { grid-column: 1 / -1; }
+@media (max-width: 1200px) { .driver-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .driver-filters > label:first-child { grid-column: 1 / -1; } .driver-filters > .button { grid-column: auto; } }
+@media (max-width: 600px) {
+ .driver-workspace-header { padding: 18px; }
+ .driver-workspace-header > .button { width: 100%; }
+ .driver-workspace-header h2 { font-size: 19px; }
+ .driver-directory-header > div:first-child { flex-basis: 100%; }
+ .driver-filters { gap: 12px; }
+ .driver-form { grid-template-columns: 1fr; }
+ .driver-form > * { grid-column: 1; }
+ .driver-empty-actions { padding-inline: 18px; }
+}
+
+.driver-form > .driver-checkbox { display: flex; align-items: center; gap: 10px; }

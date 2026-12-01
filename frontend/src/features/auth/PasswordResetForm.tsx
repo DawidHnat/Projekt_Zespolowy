@@ -6,6 +6,7 @@ import { newPasswordValidation } from "./profile-model";
 import { Brand } from "../../shared/components/Brand";
 import { validResetToken } from "./reset-model";
 import { useAuth } from "./AuthProvider";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 export function PasswordResetForm({
   token,
@@ -91,7 +92,7 @@ export function PasswordResetForm({
             </small>
             {error && (
               <p role="alert" className="form-error">
-                {error}
+                <ErrorText message={error} />
               </p>
             )}
             <button className="button button-primary" disabled={busy}>

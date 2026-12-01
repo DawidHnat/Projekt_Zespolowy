@@ -4,6 +4,7 @@ import { api } from "../../shared/api/client";
 import { authErrorMessage } from "./auth-error";
 import { Brand } from "../../shared/components/Brand";
 import { validResetToken } from "./reset-model";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 export function EmailChangeConfirmation({
   token,
@@ -58,7 +59,7 @@ export function EmailChangeConfirmation({
         ) : valid ? (
           <form onSubmit={submit} aria-busy={busy}>
             <p>Potwierdź, aby przypisać nowy adres do zalogowanego konta.</p>
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
             <button className="button button-primary" disabled={busy}>
               {busy ? "Potwierdzanie…" : "Potwierdź zmianę adresu"}
             </button>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Mail } from "lucide-react";
 import { api } from "../../shared/api/client";
 import { authErrorMessage } from "./auth-error";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 export function ProfileEmailForm() {
   const [editing, setEditing] = useState(false);
@@ -84,7 +85,7 @@ export function ProfileEmailForm() {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          {error && <p className="profile-error" role="alert">{error}</p>}
+          {error && <p className="profile-error" role="alert"><ErrorText message={error} /></p>}
           <div className="profile-actions">
             <button className="button button-primary" disabled={busy}>
               {busy ? "Wysyłanie…" : "Wyślij link potwierdzający"}
