@@ -6,6 +6,7 @@ import { ListPagination } from "../../../shared/components/ListPagination";
 import { useAlerts, type ReadFilter } from "../model/useAlerts";
 import { AlertRows } from "./AlertRows";
 import { RulesPanel } from "./RulesPanel";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 export function AlertsPage() {
   const [read, setRead] = useState<ReadFilter>("all");
@@ -26,7 +27,7 @@ export function AlertsPage() {
       </div>
       <p className="alert-note">Odczyt zapisuje się dla Twojego konta. Przeczytany alert nie oznacza rozwiązania sprawy.</p>
       {alerts.loading && !alerts.data && <p role="status">Pobieranie alertów…</p>}
-      {alerts.error && <p role="alert">{alerts.error}</p>}
+      {alerts.error && <p role="alert"><ErrorText message={alerts.error} /></p>}
       {alerts.saved && <p role="status">{alerts.saved}</p>}
       {alerts.data && <>
         {alerts.data.items.length ? <AlertRows items={alerts.data.items} saving={alerts.saving} onReceipt={item => void alerts.receipt(item)} /> :
