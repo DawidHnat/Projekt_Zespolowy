@@ -7,6 +7,8 @@ import { ListPagination } from "../../../shared/components/ListPagination";
 import { useAuth } from "../../auth/AuthProvider";
 import { useFleet } from "../../fleet/model/FleetProvider";
 import { RuleVehiclePicker } from "./RuleVehiclePicker";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 export function RulesPanel({ onChanged }: { onChanged: () => void }) {
   const { user } = useAuth();
@@ -46,7 +48,7 @@ export function RulesPanel({ onChanged }: { onChanged: () => void }) {
     setLoading(true); setError(null);
     api<RuleList>(`/analytics/rules?page=${page}&page_size=${pageSize}`, { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(() => { if (!controller.signal.aborted) setError("Nie można pobrać reguł. Ponów odczyt."); })
+      .catch(err => { if (!controller.signal.aborted) setError(withErrorReference("Nie można pobrać reguł. Ponów odczyt.", err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [page, pageSize, revision]);
@@ -75,14 +77,14 @@ export function RulesPanel({ onChanged }: { onChanged: () => void }) {
       if (controller.signal.aborted) return;
       setError(err instanceof ApiError && err.status === 404 ? "Pojazd lub reguła są niedostępne. Wybierz aktywny pojazd i ponów zapis." :
         err instanceof ApiError && err.status === 403 ? "Brak uprawnień do zmiany reguły." :
-        "Nie zapisano reguły. Sprawdź dodatni próg (maksymalnie jedno miejsce po przecinku) i ponów zapis. Dane formularza pozostały na ekranie.");
+        withErrorReference("Nie zapisano reguły. Sprawdź dodatni próg (maksymalnie jedno miejsce po przecinku) i ponów zapis. Dane formularza pozostały na ekranie.", err));
     } finally { write.current = null; if (!controller.signal.aborted) setBusy(false); }
   };
   return <WidgetFrame title="Reguły dziennego dystansu" icon={Settings2}>
     <p className="alert-note">Próg dotyczy dystansu zaobserwowanego w polskim dniu kalendarzowym. Równość nie tworzy alertu. Pokrycie pomiarami może być niepełne.</p>
     {!canEdit && <p>Masz dostęp do reguł tylko do odczytu. Możesz oznaczać własne alerty jako przeczytane.</p>}
     {loading && !data && <p role="status">Pobieranie reguł…</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert"><ErrorText message={error} /></p>}
     {saved && <p role="status">Reguła została zapisana.</p>}
     <div className="alert-controls">
       <button type="button" className="button button-secondary" disabled={loading || busy || !!editing} onClick={() => setRevision(v => v + 1)}>Odśwież reguły</button>

@@ -14,6 +14,8 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useDrivers } from "../model/DriverContext";
 import { DriverForm } from "./DriverForm";
 import { DriverAssignments } from "./DriverAssignments";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 export type DriverPanel = {
   id: string | null;
@@ -36,7 +38,7 @@ export function DriverDetailsPanel({
   const [mode, setMode] = useState(panel.mode);
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [loading, setLoading] = useState(!!panel.id);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const [revision, setRevision] = useState(0);
   const [formDirty, setFormDirty] = useState(false);
   const [assignmentDirty, setAssignmentDirty] = useState(false);
@@ -50,13 +52,14 @@ export function DriverDetailsPanel({
     if (!panel.id) return;
     const controller = new AbortController();
     setLoading(true);
-    setError(false);
+    setError("");
     api<DriverProfile>(`/drivers/${panel.id}`, { signal: controller.signal })
       .then((value) => {
         if (!controller.signal.aborted) setProfile(value);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
+      .catch((err) => {
+        if (!controller.signal.aborted)
+          setError(withErrorReference("Nie można pobrać kierowcy. Nie pokazujemy danych innej osoby.", err));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -124,7 +127,7 @@ export function DriverDetailsPanel({
         {loading && <p role="status">Pobieranie danych kierowcy…</p>}
         {error && (
           <div role="alert">
-            <p>Nie można pobrać kierowcy. Nie pokazujemy danych innej osoby.</p>
+            <p><ErrorText message={error} /></p>
             <button
               className="button button-secondary"
               onClick={() => setRevision((value) => value + 1)}
@@ -202,6 +205,11 @@ export function DriverDetailsPanel({
                 Kategorie są wpisane ręcznie. Ocena zgodności z pojazdem nie
                 jest jeszcze dostępna.
               </p>
+              {canEdit && <button className="button button-secondary" onClick={() => {
+                setMode("assignments");
+                section.current?.scrollIntoView({ block: "start" });
+                section.current?.querySelector<HTMLButtonElement>("button[data-assign-trigger]")?.focus();
+              }}>Przejdź do przypisania pojazdu</button>}
               {canEdit && (
                 <button
                   className="button button-primary"

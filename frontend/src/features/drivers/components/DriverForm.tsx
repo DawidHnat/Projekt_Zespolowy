@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "../../../shared/api/client";
 import type { DriverProfile } from "../../../shared/api/generated/contracts";
 import { useDrivers } from "../model/DriverContext";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 function draftOf(profile: DriverProfile | null) {
   return {
@@ -121,7 +123,7 @@ export function DriverForm({
         setError(
           err instanceof ApiError && err.status === 403
             ? "Brak uprawnień do zapisu danych kierowcy."
-            : "Nie zapisano danych. Sprawdź pola i ponów zapis. Formularz został zachowany.",
+            : withErrorReference("Nie zapisano danych. Sprawdź pola i ponów zapis. Formularz został zachowany.", err),
         );
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -137,11 +139,11 @@ export function DriverForm({
         signal: controller.signal,
       });
       if (!controller.signal.aborted) setLatest(value);
-    } catch {
+    } catch (err) {
       if (!controller.signal.aborted)
-        setError(
-          "Nie można odczytać bieżącej wersji. Formularz pozostał na ekranie.",
-        );
+        setError(withErrorReference(
+          "Nie można odczytać bieżącej wersji. Formularz pozostał na ekranie.", err,
+        ));
     } finally {
       if (!controller.signal.aborted) setBusy(false);
     }
@@ -232,7 +234,7 @@ export function DriverForm({
         {!catalog &&
           (catalogError ? (
             <div role="alert">
-              <p>Nie można pobrać kategorii.</p>
+              <p><ErrorText message={catalogError} /></p>
               <button
                 type="button"
                 className="button button-secondary"
@@ -266,7 +268,7 @@ export function DriverForm({
       </fieldset>
       {error && (
         <p role="alert" className="form-error">
-          {error}
+          <ErrorText message={error} />
         </p>
       )}
       {conflict && (
