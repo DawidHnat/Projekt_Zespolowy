@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 from uuid import UUID
 
-from sqlalchemy import or_, select, text
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -97,7 +97,7 @@ def import_pending_day(session, settings, vehicle, first, last, refresh, factory
     start, end = polish_day(day)
     try:
         trips, stops = asyncio.run(fetch_day(factory, settings, vehicle.external_uid, start, end))
-        save_day(session, vehicle, start, end, trips, stops)
+        save_day(session, vehicle, start, end, trips, stops, clock())
         status.imported_at = clock()
         status.error_code = None
         session.commit()
@@ -114,7 +114,7 @@ def import_pending_day(session, settings, vehicle, first, last, refresh, factory
     return "imported"
 
 
-def save_day(session, vehicle, start, end, trips, stops):
+def save_day(session, vehicle, start, end, trips, stops, now):
     trip_rows = {}
     for row in trips:
         if str(row.get("tripmode")) == "4":
@@ -155,7 +155,11 @@ def save_day(session, vehicle, start, end, trips, stops):
         session.execute(
             write.on_conflict_do_update(
                 index_elements=[Trip.vehicle_id, Trip.external_uid],
-                set_={field: value for field, value in values.items() if field != "external_uid"},
+                set_={
+                    **{field: value for field, value in values.items() if field != "external_uid"},
+                    # A trip that is back in the complete report is current again.
+                    "withdrawn_at": None,
+                },
             )
         )
     for values in stop_rows.values():
@@ -163,6 +167,43 @@ def save_day(session, vehicle, start, end, trips, stops):
         session.execute(
             write.on_conflict_do_update(
                 index_elements=[TripStop.vehicle_id, TripStop.start_at],
-                set_={field: value for field, value in values.items() if field != "start_at"},
+                set_={
+                    **{field: value for field, value in values.items() if field != "start_at"},
+                    "withdrawn_at": None,
+                },
             )
         )
+    reconcile_day(session, vehicle, start, end, set(trip_rows), set(stop_rows), now)
+
+
+def reconcile_day(session, vehicle, start, end, trip_uids, stop_starts, now):
+    """Mark what a completed day's report no longer lists; never delete it.
+
+    IDs, history and local annotations stay. The first withdrawal time is kept on
+    repeated imports, and the upsert above clears it when the record comes back.
+    """
+    trip_day = func.coalesce(Trip.end_at, Trip.start_at)
+    session.execute(
+        update(Trip)
+        .where(
+            Trip.vehicle_id == vehicle.id,
+            trip_day >= start,
+            trip_day < end,
+            Trip.external_uid.not_in(trip_uids),
+            Trip.withdrawn_at.is_(None),
+        )
+        .values(withdrawn_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    session.execute(
+        update(TripStop)
+        .where(
+            TripStop.vehicle_id == vehicle.id,
+            TripStop.end_at >= start,
+            TripStop.end_at < end,
+            TripStop.start_at.not_in(stop_starts),
+            TripStop.withdrawn_at.is_(None),
+        )
+        .values(withdrawn_at=now)
+        .execution_options(synchronize_session=False)
+    )
