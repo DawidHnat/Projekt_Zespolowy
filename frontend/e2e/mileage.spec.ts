@@ -29,7 +29,6 @@ const trip = (id: string, distance: number | null, purpose: string | null) => ({
   duration_seconds: 3600,
   annotation: { purpose, description: null, version: 2, updated_at: null, updated_by: null },
   geometry: null,
-  driver_id: null,
 });
 
 const partial = {
@@ -37,8 +36,11 @@ const partial = {
   total: 2,
   page: 1,
   page_size: 10,
-  coverage: null,
-  summary: { distance_km: 12.5, documented_km: 0, missing_purpose: 1, missing_driver: 2, missing_distance: 1 },
+  summary: { known_km: 12.5, missing_purpose: 1, missing_distance: 1 },
+  coverage: {
+    basis: "report_end_day", state: "partial", requested_days: 27,
+    covered_days: ["2026-11-03"], failed_days: [], last_success_at: "2026-11-04T00:00:00Z",
+  },
 };
 
 async function openMileage(page: Page) {
@@ -84,8 +86,9 @@ test("SCRUM-27: mileage view shows the current month, partial data and recovers 
   await expect(page.getByRole("button", { name: `Do dnia: ${day}.${month}.${year}` })).toBeVisible();
   await expect(page.getByText("Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy.")).toBeVisible();
 
+  await page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true }).click();
   await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
-  await expect(page.getByRole("alert").filter({ hasText: "Nie można pobrać ewidencji. Sprawdź zakres do 93 dni." })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "Nie można pobrać ewidencji." })).toBeVisible();
   expect(queries[0].get("from_day")).toBe(`${year}-${month}-01`);
   expect(queries[0].get("through")).toBe(`${year}-${month}-${day}`);
 
@@ -93,8 +96,10 @@ test("SCRUM-27: mileage view shows the current month, partial data and recovers 
   const summary = page.getByRole("region", { name: "Podsumowanie ewidencji" });
   await expect(summary).toBeVisible();
   await expect(summary.locator("dd").nth(0)).toHaveText("2");
-  await expect(summary.getByText("Brak celu · Brak kierowcy", { exact: true })).toBeVisible();
+  await expect(summary.getByRole("list", { name: "Przejazdy w ewidencji" })).toContainText("Brak celu · Brak kierowcy");
   await expect(summary.locator("dt", { hasText: "Brak dystansu" }).locator("+ dd")).toHaveText("1");
+  await expect(summary.locator("dt", { hasText: "Suma znanych kilometrów" }).locator("+ dd")).toHaveText("12,5 km");
+  await expect(summary.getByText(/Raporty według daty zakończenia przejazdu: 1 z 27 dni/)).toBeVisible();
 
   // Change the actual period, rather than only asserting the default labels.
   await page.getByRole("button", { name: /^Od dnia:/ }).click();
@@ -107,7 +112,7 @@ test("SCRUM-27: mileage view shows the current month, partial data and recovers 
   await expect(page.getByRole("button", { name: `Od dnia: 01.${previousMonthText}.${previousYear}` })).toBeVisible();
   await expect.poll(() => queries.at(-1)?.get("from_day")).toBe(`${previousYear}-${previousMonthText}-01`);
   expect(queries.at(-1)?.get("through")).toBe(`${year}-${month}-${day}`);
-  await expect(summary.getByText("Brak celu · Brak kierowcy", { exact: true })).toBeVisible();
+  await expect(summary.getByRole("list", { name: "Przejazdy w ewidencji" })).toContainText("Brak celu · Brak kierowcy");
 
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
@@ -122,4 +127,54 @@ test("SCRUM-27: mileage view shows the current month, partial data and recovers 
     await page.keyboard.press("Enter");
     await expect(page.locator(".planned-page").getByText("Planowane", { exact: true })).toBeVisible();
   }
+});
+
+test("SCRUM-27: an invalid range during a slow read clears the loading status", async ({ page }) => {
+  let release: () => void = () => {};
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/trips/mileage?*", async route => {
+    await gate;
+    await route.fulfill({ json: partial }).catch(() => {});
+  });
+  await openMileage(page);
+  await page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true }).click();
+  await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
+  await expect(page.getByRole("status").filter({ hasText: "Pobieranie ewidencji" })).toBeVisible();
+
+  // While the read is pending, move the start date more than 93 days back.
+  await page.getByRole("button", { name: /^Od dnia:/ }).click();
+  const calendar = page.getByRole("dialog", { name: /Wybierz datę: Od dnia/ });
+  for (let month = 0; month < 4; month += 1) await calendar.locator(".flatpickr-prev-month").click();
+  await calendar.locator(".flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)").first().click();
+
+  await expect(page.getByRole("alert").filter({ hasText: /najwyżej 93 dni/ })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Pobieranie ewidencji" })).toHaveCount(0);
+  release();
+  // The aborted response must not bring back stale results for the invalid range.
+  await page.waitForTimeout(300);
+  await expect(page.getByRole("region", { name: "Podsumowanie ewidencji" })).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: "Pobieranie ewidencji" })).toHaveCount(0);
+});
+
+test("SCRUM-186: missing report coverage stays unknown and the vehicle picker works by keyboard", async ({ page }) => {
+  await page.route("**/api/v1/trips/mileage?*", route => route.fulfill({ json: {
+    ...partial, items: [], total: 0,
+    summary: { known_km: null, missing_purpose: 0, missing_distance: 0 },
+    coverage: { ...partial.coverage, state: "unavailable", covered_days: [], last_success_at: null },
+  } }));
+  await openMileage(page);
+  const picker = page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true });
+  await picker.focus();
+  await picker.press("Enter");
+  await expect(page.getByRole("radio", { name: /Pojazd E2E/ })).toBeVisible();
+  await picker.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(page.getByRole("radio", { name: /Pojazd E2E/ })).toBeHidden();
+  await picker.press("Enter");
+  await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
+  const summary = page.getByRole("region", { name: "Podsumowanie ewidencji" });
+  await expect(summary.locator("dt", { hasText: "Przejazdy w okresie" }).locator("+ dd")).toHaveText("—");
+  await expect(summary.locator("dt", { hasText: "Suma znanych kilometrów" }).locator("+ dd")).toHaveText("Brak danych");
+  await expect(summary.getByRole("heading", { name: "Historia nie jest jeszcze kompletna" })).toBeVisible();
+  await expect(summary.getByText("Brak przejazdów w tym okresie.", { exact: true })).toHaveCount(0);
 });

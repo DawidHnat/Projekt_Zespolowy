@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Users } from "lucide-react";
+import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import {
   DriverProvider,
@@ -33,6 +33,7 @@ import {
 } from "../../shared/model/card-layout";
 import { ListPagination } from "../../shared/components/ListPagination";
 import { EmptyState } from "../../shared/components/EmptyState";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 type Preferences = ReturnType<typeof useDriverPreferences>;
 export function DriversPage() {
@@ -158,6 +159,21 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
   }, [sizesOpen]);
   return (
     <div className="drivers-page">
+      <section className="widget driver-workspace-header" aria-label="Zarządzanie kierowcami">
+        <div><span className="eyebrow">KARTOTEKA ZESPOŁU</span>
+          <h2>Kierowcy i ich pojazdy</h2>
+          <p>Dodawaj osoby ręcznie i zarządzaj przypisaniami bez utraty historii.</p>
+        </div>
+        <button className="button button-primary" disabled={!canEdit || editing}
+          aria-describedby={!canEdit ? "driver-permission-note" : undefined}
+          onClick={() => open(null, "create")}>
+          <UserPlus size={18} aria-hidden="true" /> Dodaj kierowcę
+        </button>
+        {!canEdit && <p className="driver-permission-note" id="driver-permission-note">
+          <LockKeyhole size={16} aria-hidden="true" /> Masz dostęp tylko do odczytu.
+          Dodawanie kierowców i przypisywanie pojazdów wymaga roli Administrator lub Kierownik floty.
+        </p>}
+      </section>
       <div className="driver-page-actions">
         <p>
           Tylko na tym urządzeniu i w tej przeglądarce: widok, układ i rozmiary
@@ -259,7 +275,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
         aria-busy={d.loading}
       >
         <header className="driver-directory-header">
-          <h2>Kartoteka kierowców</h2>
+          <div><h2>Kartoteka kierowców</h2><p className="driver-directory-description">Kontakt, kategorie i bieżące przypisania w jednym miejscu.</p></div>
           <div className="driver-actions">
             <div role="group" aria-label="Prezentacja kierowców">
               <button
@@ -277,28 +293,26 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
                 Kafelki
               </button>
             </div>
-            {canEdit && (
-              <button
-                className="button button-primary"
-                disabled={editing}
-                onClick={() => open(null, "create")}
-              >
-                Dodaj kierowcę
-              </button>
-            )}
+          <button
+            className="button button-secondary"
+            disabled={d.loading || editing}
+            onClick={d.refresh}
+          >
+            <RefreshCw size={16} aria-hidden="true" /> Odśwież kierowców
+          </button>
           </div>
         </header>
         <div className="driver-filters">
-          <label>
+          <label className="driver-search-field">
             Szukaj kierowcy
-            <input
+            <span className="driver-search-input"><Search size={17} aria-hidden="true" /><input
               type="search"
               value={d.filters.q}
               maxLength={200}
               disabled={editing}
               placeholder="Osoba, kontakt lub pojazd"
               onChange={(event) => d.change({ q: event.target.value })}
-            />
+            /></span>
           </label>
           <label>
             Aktywność
@@ -368,13 +382,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
               <option value="custom">Własna kolejność</option>
             </select>
           </label>
-          <button
-            className="button button-secondary"
-            disabled={d.loading || editing}
-            onClick={d.refresh}
-          >
-            Odśwież kierowców
-          </button>
+
         </div>
         <p className="driver-note">
           Kategorie są wpisane ręcznie. Ocena zgodności kierowca–pojazd nie jest
@@ -382,7 +390,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
         </p>
         {d.catalogError && (
           <p role="alert">
-            Nie można pobrać kategorii.{" "}
+            <ErrorText message={d.catalogError} />{" "}
             <button
               className="button button-secondary"
               onClick={d.retryCatalog}
@@ -391,16 +399,19 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
             </button>
           </p>
         )}
-        {d.error && <p role="alert">{d.error}</p>}
+        {d.error && <p role="alert"><ErrorText message={d.error} /></p>}
         {d.loading && !d.data && <p role="status">Pobieranie kierowców…</p>}
         {d.data && (
           <>
             {!display.length ? (
-              <EmptyState
+              <div className="driver-empty"><EmptyState
                 icon={Users}
                 title="Brak kierowców w tym widoku"
-                description="Zmień filtry lub dodaj kierowcę ręcznie, jeśli masz uprawnienia do edycji."
-              />
+                description={canEdit ? "Dodaj osobę, a następnie przypisz jej pojazdy. Możesz też zmienić aktywne filtry." : "Zmień filtry, aby znaleźć osobę. Dodawanie i przypisania są dostępne dla kont z uprawnieniami do edycji."}
+              /><div className="driver-empty-actions">
+                {canEdit && <button className="button button-primary" disabled={editing} onClick={() => open(null, "create")}><UserPlus size={17} aria-hidden="true" /> Dodaj kierowcę ręcznie</button>}
+                <button className="button button-secondary" disabled={editing} onClick={() => d.change({ q: "", active: "all", assigned: "all", category: "" })}>Wyczyść filtry</button>
+              </div></div>
             ) : p.effective.view === "list" ? (
               <div
                 className="driver-table-wrap"
@@ -489,13 +500,14 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
                               Szczegóły
                             </button>
                             {canEdit && (
-                              <button
+                              <><button className="button button-secondary" disabled={editing || !person.active}
+                                onClick={() => open(person.id, "assignments")}><CarFront size={15} aria-hidden="true" /> Pojazdy</button><button
                                 className="button button-secondary"
                                 disabled={editing}
                                 onClick={() => open(person.id, "edit")}
                               >
                                 Edytuj
-                              </button>
+                              </button></>
                             )}
                           </div>
                         </td>

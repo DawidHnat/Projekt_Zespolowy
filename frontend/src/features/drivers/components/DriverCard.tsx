@@ -151,11 +151,10 @@ export function DriverCard({
             >
               Szczegóły
             </button>
-            {canEdit && (
-              <button className="button button-secondary" onClick={onEdit}>
-                Edytuj
-              </button>
-            )}
+            {canEdit && <>
+              <button className="button button-secondary" disabled={!profile.active} onClick={() => onOpen(true)}>Pojazdy</button>
+              <button className="button button-secondary" onClick={onEdit}>Edytuj</button>
+            </>}
           </>
         ) : (
           <>

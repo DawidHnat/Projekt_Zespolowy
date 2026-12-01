@@ -58,10 +58,11 @@ test("mileage shows the persisted period sum and recalculates missing purposes a
     await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
     await expect(page.getByRole("heading", { name: /^Ewidencja przebiegu\.?$/, level: 1 })).toBeVisible();
     await page.getByRole("button", { name: "Wczoraj", exact: true }).click();
-    await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
+    await page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true }).click();
+  await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
 
     const summary = page.getByRole("region", { name: "Podsumowanie ewidencji" });
-    await expect(summary.getByText("12,345 km", { exact: true })).toBeVisible();
+    await expect(summary.locator(".mileage-stats").getByText("12,345 km", { exact: true })).toBeVisible();
     const missing = summary.locator("dl > div").filter({ hasText: /^Brak celu/ }).locator("dd");
     await expect(missing).toHaveText("1");
     const entry = summary.getByRole("list", { name: "Przejazdy w ewidencji" }).getByRole("button");
@@ -70,7 +71,7 @@ test("mileage shows the persisted period sum and recalculates missing purposes a
     await summary.getByRole("button", { name: "Zapisz cel i opis" }).click();
     await expect(missing).toHaveText("0");
     await expect(entry).toContainText("Ewidencja E2E");
-    await expect(summary.getByText("12,345 km", { exact: true })).toBeVisible();
+    await expect(summary.locator(".mileage-stats").getByText("12,345 km", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   } finally {
     fixture("clear");
