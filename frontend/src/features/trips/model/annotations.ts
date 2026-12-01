@@ -1,4 +1,5 @@
 import { validTripDay } from "./trip-day.ts";
+import { withErrorReference } from "../../../shared/api/error-reference.ts";
 
 import type { Annotation } from "../../../shared/api/generated/contracts";
 export type { Annotation, Trip, TripList } from "../../../shared/api/generated/contracts";
@@ -70,5 +71,5 @@ export function annotationError(error: unknown): string {
   if (code === "FORBIDDEN") return "Nie masz uprawnień do zapisu. Twój tekst pozostał w formularzu.";
   if (code === "VALIDATION_ERROR") return "Sprawdź cel i opis. Twój tekst pozostał w formularzu.";
   if (code === "NOT_FOUND") return "Ten przejazd nie jest już dostępny. Twój tekst pozostał w formularzu.";
-  return "Nie udało się potwierdzić zapisu. Twój tekst pozostał w formularzu. Spróbuj ponownie.";
+  return withErrorReference("Nie udało się potwierdzić zapisu. Twój tekst pozostał w formularzu. Spróbuj ponownie.", error);
 }

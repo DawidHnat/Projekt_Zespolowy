@@ -363,7 +363,8 @@ test("drivers: contact and vehicle searches, summary scope, pagination and viewe
   await login(page, "viewer");
   await expect(
     page.getByRole("button", { name: "Dodaj kierowcę", exact: true }),
-  ).toHaveCount(0);
+  ).toBeDisabled();
+  await expect(page.getByText(/Dodawanie kierowców i przypisywanie pojazdów wymaga roli/)).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: "Strony: Kierowcy" }),
   ).toContainText("1–25 z 26");
@@ -629,4 +630,26 @@ test("drivers: selected resize, hide-all recovery and account/session isolation"
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
     "Prywatny szkic",
   );
+});
+
+
+test("SCRUM-186: create a driver, assign a vehicle and retain it after reload", async ({ page }) => {
+  await login(page);
+  const form = await createPerson(page, "SYN-UI-186");
+  await form.getByRole("button", { name: "Zapisz kierowcę", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Dane kierowcy zostały zapisane.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Przejdź do przypisania pojazdu", exact: true }).click();
+  await dialog.getByRole("button", { name: "Przypisz pojazd", exact: true }).click();
+  await dialog.getByRole("radio", { name: /Pojazd E2E/ }).check();
+  await dialog.getByRole("button", { name: "Zapisz przypisanie", exact: true }).click();
+  await expect(dialog.getByText("Pojazd został przypisany.", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Zamknij panel kierowcy", exact: true }).click();
+  await page.reload();
+  const row = page.getByRole("row").filter({ hasText: "Zofia Żółć" });
+  await expect(row).toContainText("Pojazd E2E");
+  await row.getByRole("button", { name: "Pojazdy", exact: true }).click();
+  await expect(dialog.getByText("Bieżące przypisania: 1.", { exact: false })).toBeVisible();
+  await dialog.getByRole("button", { name: "Zakończ przypisanie", exact: true }).click();
+  await expect(dialog.getByText("Zakończono przypisanie. Historia została zachowana.", { exact: true })).toBeVisible();
 });

@@ -987,10 +987,8 @@
           "last_success_at": "2026-01-11T00:00:00Z"
         },
         "summary": {
-          "distance_km": 25.5,
-          "documented_km": null,
+          "known_km": 25.5,
           "missing_purpose": 1,
-          "missing_driver": 1,
           "missing_distance": 0
         }
       },
@@ -1033,7 +1031,8 @@
             "duration_seconds": 600,
             "address": null,
             "latitude": null,
-            "longitude": null
+            "longitude": null,
+            "withdrawn_at": null
           }
         ],
         "total": 1,
@@ -3314,6 +3313,18 @@
             }
           ]
         },
+        "withdrawn_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when a later complete report no longer lists this record. The record is kept and the value is cleared when it returns."
+        },
         "vehicle_name": {
           "anyOf": [
             {
@@ -4473,6 +4484,18 @@
               "type": "null"
             }
           ]
+        },
+        "withdrawn_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when a later complete report no longer lists this record. The record is kept and the value is cleared when it returns."
         }
       },
       "required": [
@@ -4481,7 +4504,8 @@
         "duration_seconds",
         "address",
         "latitude",
-        "longitude"
+        "longitude",
+        "withdrawn_at"
       ]
     },
     "TripStopList": {
@@ -4528,19 +4552,9 @@
     },
     "MileageSummary": {
       "type": "object",
+      "description": "PO 27.11 (SCRUM-62): sum of known, non-negative distances and trips without purpose or distance across the whole period, excluding trips withdrawn by the source report. Documented km belong to the separate extension.",
       "properties": {
-        "distance_km": {
-          "anyOf": [
-            {
-              "type": "number",
-              "minimum": 0
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "documented_km": {
+        "known_km": {
           "anyOf": [
             {
               "type": "number",
@@ -4555,22 +4569,17 @@
           "type": "integer",
           "minimum": 0
         },
-        "missing_driver": {
-          "type": "integer",
-          "minimum": 0
-        },
         "missing_distance": {
           "type": "integer",
           "minimum": 0
         }
       },
       "required": [
-        "distance_km",
-        "documented_km",
+        "known_km",
         "missing_purpose",
-        "missing_driver",
         "missing_distance"
-      ]
+      ],
+      "additionalProperties": false
     },
     "MileagePeriod": {
       "type": "object",

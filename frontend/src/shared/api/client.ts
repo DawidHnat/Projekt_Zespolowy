@@ -1,3 +1,5 @@
+import { withErrorReference } from "./error-reference.ts";
+
 const CORRELATION_ID = /^[A-Za-z0-9._-]{8,64}$/;
 
 export function validCorrelationId(value: unknown): string | null {
@@ -116,10 +118,7 @@ export async function apiResponse(
       IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
     };
     const baseMessage = messages[code] || "Nie udało się pobrać danych. Spróbuj ponownie.";
-    const displayMessage =
-      response.status >= 500 && code !== "SOURCE_UNAVAILABLE" && correlationId
-        ? `${baseMessage} (ID zgłoszenia: ${correlationId})`
-        : baseMessage;
+    const displayMessage = withErrorReference(baseMessage, { status: response.status, code, correlationId });
     throw new ApiError(response.status, code, displayMessage, fields, correlationId);
   }
   return response;

@@ -8,6 +8,7 @@ import { VehiclePhoto } from "./VehiclePhoto";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { VehicleTrips } from "../../trips/components/VehicleTrips";
 import { useTripDay } from "../../trips/model/useTripDay";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 const tabs = [
   {
@@ -202,7 +203,7 @@ export function VehicleDetailsDialog() {
           </header>
           {fleet.detailsError && (
             <div className="fleet-notice vehicle-details-error" role="alert">
-              <span>{fleet.detailsError}</span>
+              <span><ErrorText message={fleet.detailsError} /></span>
               <button type="button" onClick={fleet.retryDetails}>Spróbuj ponownie</button>
             </div>
           )}

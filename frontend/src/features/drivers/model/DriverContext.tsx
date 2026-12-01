@@ -16,6 +16,7 @@ import {
   browserPollingEnvironment,
   startPolling,
 } from "../../../shared/api/polling";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 export type DriverSort =
   | "name_asc"
@@ -49,19 +50,19 @@ function useDriverData(customOrder: string[]) {
   const [error, setError] = useState<string | null>(null);
   const polling = useRef<ReturnType<typeof startPolling> | null>(null);
   const [catalog, setCatalog] = useState<DriverCategoryCatalog | null>(null);
-  const [catalogError, setCatalogError] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
   const [catalogRevision, setCatalogRevision] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
-    setCatalogError(false);
+    setCatalogError("");
     api<DriverCategoryCatalog>("/drivers/categories", {
       signal: controller.signal,
     })
       .then((value) => {
         if (!controller.signal.aborted) setCatalog(value);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setCatalogError(true);
+      .catch((err) => {
+        if (!controller.signal.aborted) setCatalogError(withErrorReference("Nie można pobrać kategorii.", err));
       });
     return () => controller.abort();
   }, [catalogRevision]);

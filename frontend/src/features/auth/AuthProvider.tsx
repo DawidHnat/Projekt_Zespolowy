@@ -9,6 +9,7 @@ import {
 } from "react";
 import { advanceSessionVersion, api, onSessionExpired } from "../../shared/api/client";
 import { listenForSessionChanges } from "./session-changes";
+import { withErrorReference } from "../../shared/api/error-reference";
 
 import type { User } from "../../shared/api/generated/contracts";
 type AuthState = {
@@ -52,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (controller.signal.aborted) return;
         setUser(null);
         if (err.status !== 401)
-          setError("Nie można połączyć się z serwerem Fleet-Flow.");
+          setError(withErrorReference("Nie można połączyć się z serwerem Fleet-Flow.", err));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);

@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { api } from "../../../shared/api/client";
 import type { DriverList } from "../../../shared/api/generated/contracts";
 import { annotationDraft, annotationError, annotationValidation, type Annotation, type Trip } from "../model/annotations";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 const modifiedTime = (value: string) => new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short",
@@ -97,7 +98,7 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
       {base.driver?.historical_warning && <small>{base.driver.historical_warning}</small>}
       <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>
       {base.updated_at && <small>Ostatnia zmiana: {base.updated_by?.display_name ?? "Użytkownik"} · {modifiedTime(base.updated_at)}</small>}
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
       {notice && <p className="auth-notice" role="status">{notice}</p>}
       {conflict && <section className="trip-conflict" aria-label="Konflikt edycji">
         <button className="button button-secondary" type="button" onClick={readLatest} disabled={busy}>Sprawdź bieżącą wersję</button>

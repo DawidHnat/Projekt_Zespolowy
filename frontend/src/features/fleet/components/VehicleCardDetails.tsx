@@ -5,6 +5,8 @@ import { displayCalendarDate } from "../../../shared/components/calendar-date";
 import { useAuth } from "../../auth/AuthProvider";
 import { useFleet } from "../model/FleetProvider";
 import { measurementLabel, updateTime, type Vehicle } from "../model/types";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 import { dateFields as validatedDates, vehicleCardFieldMessages, vehicleCardNumberBounds } from "../model/vehicle-card-validation";
 
@@ -316,8 +318,8 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
       setConflict(false);
       setError("");
       setNotice("Wczytano aktualne dane i zachowano pola ze szkicu. Sprawdź je przed zapisem.");
-    } catch {
-      setError("Nie udało się wczytać aktualnych danych. Twój szkic jest nadal dostępny.");
+    } catch (failure) {
+      setError(withErrorReference("Nie udało się wczytać aktualnych danych. Twój szkic jest nadal dostępny.", failure));
     } finally {
       setSaving(false);
     }
@@ -521,7 +523,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
           {hidesStoredLeasing(draftCategory, draft.base) && (
             <small>Dane leasingu pozostają zapisane i są ukryte, dopóki kategoria pojazdu nie jest „Leasing”.</small>
           )}
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
           <div className="vehicle-card-actions">
             {conflict && <button type="button" className="button button-secondary" disabled={saving}
               onClick={readLatest}>Wczytaj bieżącą wersję</button>}
@@ -581,7 +583,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
           {hidesStoredLeasing(visible.ownership_category ?? "", visible) && (
             <small>Dane leasingu pozostają zapisane i są ukryte, dopóki kategoria pojazdu nie jest „Leasing”.</small>
           )}
-          {error && !archiving && <p className="form-error" role="alert">{error}</p>}
+          {error && !archiving && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
           {editable && visible.card_version && !visible.archived && !archiving && (
             <div className="vehicle-card-actions">
               <button type="button" className="button button-secondary"
@@ -611,7 +613,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
               <small>
                 Bieżące przypisania kierowców zostaną zakończone z zachowaniem historii. Kolejna synchronizacja WEBFLEET nie przywróci pojazdu.
               </small>
-              {error && <p className="form-error" role="alert">{error}</p>}
+              {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
               <div className="vehicle-card-actions">
                 <button className="button button-primary" disabled={saving}>
                   Potwierdź archiwizację
