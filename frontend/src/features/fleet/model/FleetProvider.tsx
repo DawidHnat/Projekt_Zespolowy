@@ -147,12 +147,15 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
   const filter = new URLSearchParams({ q: debouncedQ, ...(status ? { status } : {}) });
   const listQuery = new URLSearchParams(filter);
   listQuery.set("sort", sort);
+  if (sort === "custom") listQuery.set("order_version", String(preferences.orderRevision));
   listQuery.set("page", String(page));
   listQuery.set("page_size", String(pageSize));
-  const listRead = useFleetRead<VehicleList>(`/fleet/vehicles?${listQuery}`, filter.toString(), enabled);
+  const listScope = new URLSearchParams(listQuery);
+  listScope.delete("order_version");
+  const listRead = useFleetRead<VehicleList>(`/fleet/vehicles?${listQuery}`, listScope.toString(), enabled);
   const mapRead = useFleetRead<FleetMap>(`/fleet/map?${filter}`, filter.toString(), enabled);
   const summaryRead = useFleetRead<Summary>("/fleet/summary", "summary", enabled);
-  const list = termPending ? null : listRead.value;
+  const list = termPending ? null : listRead.value ?? listRead.cached;
   const map = termPending ? null : mapRead.value;
   const total = termPending ? 0 : listRead.cached?.total ?? 0;
   const refresh = () => {

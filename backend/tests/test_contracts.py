@@ -162,6 +162,8 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
     assert metrics_payload["backup"]["status"] == "not_configured"
     assert check("GET", "/fleet/refresh")["enabled"] is False
     assert check("POST", "/fleet/refresh")["result"] == "disabled"
+    order = check("GET", "/fleet/vehicle-order")
+    assert order["editable"] and len(order["ids"]) == 2
     payload = check("GET", "/fleet/vehicles")
     assert payload["total"] == 2
     assert "contract-private-id" not in json.dumps(payload)

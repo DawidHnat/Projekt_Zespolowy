@@ -25,10 +25,11 @@ import {
   type VehicleLayoutConfig,
 } from "./vehicle-layout";
 
-type VehicleSort = "name-asc" | "name-desc" | "status" | "odometer-asc" | "odometer-desc";
+type VehicleSort = "name-asc" | "name-desc" | "status" | "odometer-asc" | "odometer-desc" | "custom";
 type VehicleModulePreferences = {
   layout: VehicleLayoutConfig;
   sort: VehicleSort;
+  order: string[];
   filters: { q: string; status: string };
   pageSize: number;
 };
@@ -39,13 +40,14 @@ type VehicleCloudState = {
   conflict: AccountPreference<VehicleModulePreferences> | null;
 };
 const pageSizes = [10, 25, 50, 100];
-const sorts: VehicleSort[] = ["name-asc", "name-desc", "status", "odometer-asc", "odometer-desc"];
+const sorts: VehicleSort[] = ["name-asc", "name-desc", "status", "odometer-asc", "odometer-desc", "custom"];
 const statuses = ["moving", "stopped", "offline", "unknown"];
 
 function defaults(): VehicleModulePreferences {
   return {
     layout: normalizeLayoutConfig(null),
     sort: "name-asc",
+    order: [],
     filters: { q: "", status: "" },
     pageSize: 25,
   };
@@ -61,6 +63,7 @@ function normalizeModulePreferences(value: unknown): VehicleModulePreferences {
     : {};
   return {
     layout: normalizeLayoutConfig(item.layout),
+    order: Array.isArray(item.order) ? [...new Set(item.order.filter(validVehicleId))].slice(0, 2000) : [],
     sort: sorts.includes(item.sort as VehicleSort)
       ? item.sort as VehicleSort
       : "name-asc",
@@ -123,6 +126,7 @@ function usePreferences(scope: string) {
     conflict: null,
   });
   const [saving, setSaving] = useState(false);
+  const [orderRevision, setOrderRevision] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [photosLoading, setPhotosLoading] = useState(true);
   const [photoError, setPhotoError] = useState("");
@@ -195,6 +199,7 @@ function usePreferences(scope: string) {
           getValue(),
         );
         revision.current = result.version;
+        setOrderRevision(value => value + 1);
         conflictRef.current = null;
         markMigrationCompleted(scope);
         setCloud({ loading: false, error: null, migrationAvailable: false, conflict: null });
@@ -265,6 +270,7 @@ function usePreferences(scope: string) {
       savedRef.current = latest;
       setSaved(latest);
       setDraft(null);
+      setOrderRevision(value => value + 1);
       conflictRef.current = null;
       setCloud({ loading: false, error: null, migrationAvailable: false, conflict: null });
       return;
@@ -375,6 +381,9 @@ function usePreferences(scope: string) {
     saving,
     retrySave: () => writeValue(() => savedRef.current),
     sort: saved.sort,
+    order: saved.order,
+    orderRevision,
+    updateOrder: (order: string[]) => updateSettings({ order: [...new Set(order.filter(validVehicleId))].slice(0, 2000), sort: "custom" }),
     filters: saved.filters,
     pageSize: saved.pageSize,
     updateFilters: (filters: VehicleModulePreferences["filters"]) => updateSettings({ filters }),

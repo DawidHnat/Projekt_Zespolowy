@@ -421,3 +421,84 @@ def test_sql_search_preserves_unicode_casefold_and_recomputes_on_edits(logged_in
     result = client.get("/api/v1/fleet/vehicles", params={"q": "STRASSE 100%_"}).json()
     assert result["total"] == 1 and result["items"][0]["name"] == "Renamed"
     assert "search_name" not in result["items"][0]
+
+
+def test_custom_vehicle_order_is_private_and_applied_before_pagination(logged_in):
+    from app.modules.preferences.models import AccountPreference
+
+    app, client = logged_in
+    identities = add_fleet(app)
+    order = [identities[2], identities[0], identities[1]]
+    value = {
+        "layout": {"version": 2, "defaultSize": {"width": 320, "height": 480}, "sizes": {}},
+        "sort": "custom",
+        "order": order,
+        "filters": {"q": "", "status": ""},
+        "pageSize": 10,
+    }
+    saved = client.put(
+        "/api/v1/preferences/vehicles", headers=ORIGIN, json={"version": 0, "value": value}
+    )
+    assert saved.status_code == 200
+    assert client.get("/api/v1/fleet/vehicle-order").json() == {"ids": order, "editable": True}
+    for page, identity in enumerate(order, 1):
+        result = client.get(f"/api/v1/fleet/vehicles?sort=custom&page_size=1&page={page}").json()
+        assert result["total"] == 3
+        assert result["items"][0]["id"] == identity
+    filtered = client.get("/api/v1/fleet/vehicles?sort=custom&q=Test%200").json()
+    assert [item["id"] for item in filtered["items"]] == [identities[0]]
+    # Other sort modes retain their own order, without destroying the custom order.
+    alphabetical = client.get("/api/v1/fleet/vehicles?sort=name-asc").json()
+    assert [item["id"] for item in alphabetical["items"]] == identities
+    with app.state.sessions() as session:
+        user = session.scalar(select(User).where(User.username == "test-user"))
+        record = session.get(AccountPreference, (user.id, "vehicles"))
+        assert record.value["order"] == order
+    from fastapi.testclient import TestClient
+
+    from app.modules.auth.service import password_hasher
+
+    with app.state.sessions() as session:
+        session.add(
+            User(
+                username="order-viewer",
+                display_name="Synthetic viewer",
+                role="viewer",
+                password_hash=password_hasher.hash("synthetic-test-password"),
+            )
+        )
+        session.commit()
+    with TestClient(app) as other:
+        other.post(
+            "/api/v1/auth/login",
+            headers=ORIGIN,
+            json={"username": "order-viewer", "password": "synthetic-test-password"},
+        )
+        assert other.get("/api/v1/fleet/vehicle-order").json()["ids"] == identities
+        assert other.get("/api/v1/preferences/vehicles").json()["value"] is None
+
+
+def test_vehicle_order_validation_and_version_conflict(logged_in):
+    _, client = logged_in
+    value = {
+        "layout": {"version": 2, "defaultSize": {"width": 320, "height": 480}, "sizes": {}},
+        "sort": "custom",
+        "filters": {"q": "", "status": ""},
+        "pageSize": 10,
+    }
+    identity = "aaaaaaaa-1111-4111-8111-111111111111"
+    for order in ([identity, identity.upper()], ["invalid"], [None], [identity] * 2001):
+        response = client.put(
+            "/api/v1/preferences/vehicles",
+            headers=ORIGIN,
+            json={"version": 0, "value": {**value, "order": order}},
+        )
+        assert response.status_code == 422
+    payload = {"version": 0, "value": {**value, "order": [identity]}}
+    assert (
+        client.put("/api/v1/preferences/vehicles", headers=ORIGIN, json=payload).status_code == 200
+    )
+    assert (
+        client.put("/api/v1/preferences/vehicles", headers=ORIGIN, json=payload).status_code == 409
+    )
+    assert client.get("/api/v1/preferences/vehicles").json()["value"]["order"] == [identity]
