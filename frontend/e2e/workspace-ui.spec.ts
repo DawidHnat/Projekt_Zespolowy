@@ -49,7 +49,7 @@ test("SCRUM-188: driver layout controls stay in the shared heading without jumpi
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
     expect(await page.locator(".driver-page-actions").evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
     await noOverflow(page);
-    await page.screenshot({ path: `/private/tmp/ff188-drivers-${test.info().project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`drivers-${theme}.png`), fullPage: true });
   }
 });
 
@@ -93,7 +93,7 @@ test("SCRUM-188: custom vehicle order survives filters, sorting, reload and a se
   await expect(dialog).toBeVisible();
   const bounds = await dialog.boundingBox();
   expect(bounds!.width).toBeGreaterThan(test.info().project.name === "desktop" ? 1000 : 350);
-  await page.screenshot({ path: `/private/tmp/ff188-vehicle-${test.info().project.name}.png` });
+  await page.screenshot({ path: test.info().outputPath("vehicle.png") });
   await noOverflow(page);
 });
 
@@ -108,7 +108,7 @@ test("SCRUM-188: analytics and mileage remain readable on wallpaper in both them
   await expect(page.getByRole("region", { name: "Tabela wykorzystania" })).toContainText("12,345 km");
   for (const theme of ["light", "dark"]) {
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
-    await page.screenshot({ path: `/private/tmp/ff188-analytics-${test.info().project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`analytics-${theme}.png`), fullPage: true });
     await noOverflow(page);
   }
   await page.goto("/#mileage");
@@ -120,7 +120,7 @@ test("SCRUM-188: analytics and mileage remain readable on wallpaper in both them
   expect(await page.locator(".mileage-selected-heading").evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   for (const theme of ["light", "dark"]) {
     await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
-    await page.screenshot({ path: `/private/tmp/ff188-mileage-${test.info().project.name}-${theme}.png`, fullPage: true });
+    await page.screenshot({ path: test.info().outputPath(`mileage-${theme}.png`), fullPage: true });
     await noOverflow(page);
   }
 });
