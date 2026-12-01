@@ -4,6 +4,8 @@ import type { UsagePeriod, VehicleUsage } from "../../../shared/api/generated/co
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
 import { previousDay, warsawDay } from "../../trips/model/trip-day";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 type Selection = { id: string; name: string };
 type Sort = "name" | "distance_km" | "trip_count" | "active_days";
@@ -31,7 +33,7 @@ export function AnalyticsPage() {
   const [vehicles, setVehicles] = useState<Selection[]>([]);
   const [data, setData] = useState<UsagePeriod | null>(null);
   const [sort, setSort] = useState<Sort>("distance_km");
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -40,10 +42,10 @@ export function AnalyticsPage() {
     const query = new URLSearchParams({ from_day: from, through });
     for (const vehicle of vehicles) query.append("vehicle_ids", vehicle.id);
     setData(null);
-    setError(false);
+    setError("");
     api<UsagePeriod>(`/analytics/usage?${query}`, { signal: controller.signal })
       .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(() => { if (!controller.signal.aborted) setError(true); });
+      .catch(err => { if (!controller.signal.aborted) setError(withErrorReference("Nie można pobrać porównania. Sprawdź zakres do 93 dni.", err)); });
     return () => controller.abort();
   }, [from, through, vehicles, retry]);
 
@@ -81,7 +83,7 @@ export function AnalyticsPage() {
 
     {!vehicles.length ? <p>Dodaj pojazd, aby zobaczyć wykorzystanie w okresie.</p> : error ? (
       <div role="alert">
-        <p>Nie można pobrać porównania. Sprawdź zakres do 93 dni.</p>
+        <p><ErrorText message={error} /></p>
         <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)}>
           Ponów odczyt
         </button>
