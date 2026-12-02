@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MailCheck } from "lucide-react";
 import { api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
 import { Brand } from "../../shared/components/Brand";
 import { validResetToken } from "./reset-model";
 import { ErrorText } from "../../shared/components/ErrorText";
@@ -39,7 +40,7 @@ export function EmailChangeConfirmation({
       if (mounted.current) onConfirmed();
     } catch (err) {
       if (mounted.current)
-        setError(err instanceof Error ? err.message : "Nie udało się potwierdzić adresu e-mail.");
+        setError(authErrorMessage(err));
     } finally {
       if (mounted.current) setBusy(false);
     }
