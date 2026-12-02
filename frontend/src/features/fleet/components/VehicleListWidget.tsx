@@ -1,3 +1,4 @@
+import { driverLabel, driverNames } from "../model/driver-label";
 import { Truck } from "lucide-react";
 import { WidgetFrame } from "../../../shared/components/WidgetFrame";
 import { EmptyState } from "../../../shared/components/EmptyState";
@@ -5,10 +6,10 @@ import { useFleet } from "../model/FleetProvider";
 import {
   measurementLabel,
   positionCoordinates,
-  positionTime,
   statusLabels,
 } from "../model/types";
 import { FleetNotice } from "./FleetNotice";
+import { VehiclePositionTime } from "./VehiclePositionTime";
 import { FleetFilters, FleetPagination } from "./FleetControls";
 export function VehicleListWidget({
   variant = "table",
@@ -17,7 +18,7 @@ export function VehicleListWidget({
 }) {
   const f = useFleet();
   const items = f.list?.items || [];
-  const isFiltered = Boolean(f.q.trim() || f.status);
+  const isFiltered = Boolean(f.q.trim() || f.status || f.archive !== "active");
   const emptyTitle = f.loading
     ? "Pobieranie pojazdów…"
     : f.error
@@ -25,9 +26,12 @@ export function VehicleListWidget({
       : isFiltered
         ? "Brak wyników"
         : "Flota jest pusta";
-  const emptyDescription = f.error || (isFiltered
-    ? "Nie znaleziono pojazdów dla wybranych filtrów."
-    : "Nie ma jeszcze pojazdów do wyświetlenia.");
+  const emptyDescription = f.loading
+    ? "Pobieramy dane dla wybranych filtrów."
+    : f.error ? "Twoje filtry zostały zachowane. Możesz ponowić pobieranie."
+      : (isFiltered
+      ? "Zmień wyszukiwanie, status lub wyczyść filtry."
+      : "Nie ma jeszcze pojazdów do wyświetlenia.");
   return (
     <WidgetFrame
       title="Pojazdy"
@@ -57,6 +61,8 @@ export function VehicleListWidget({
                   <strong>{v.name}</strong>
                   <small>
                     {v.license_plate || v.number || "Brak rejestracji"}
+                    {v.origin === "manual" ? " · Ręczny" : ""}
+                    {v.archived ? " · Archiwalny" : v.source_active === false ? " · Poza raportem WEBFLEET" : ""}
                   </small>
                 </div>
                 <span className={`vehicle-status status-${v.status}`}>
@@ -66,10 +72,17 @@ export function VehicleListWidget({
                   {positionCoordinates(v.latitude, v.longitude)}
                 </small>
                 <small className="vehicle-card-measurements">
-                  <span>Prędkość · {measurementLabel(v.speed_kmh, "km/h", 0)}</span>
+                  {!v.is_stale &&
+                    v.speed_kmh !== null &&
+                    Number.isFinite(v.speed_kmh) &&
+                    v.speed_kmh >= 0 && (
+                    <span>Prędkość · {measurementLabel(v.speed_kmh, "km/h", 0)}</span>
+                  )}
                   <span>Przebieg · {measurementLabel(v.odometer_km, "km")}</span>
                 </small>
-                <small className="vehicle-card-time">{positionTime(v.position_at)}</small>
+                <small className="vehicle-card-time">
+                  <VehiclePositionTime value={v.position_at} />
+                </small>
               </button>
             ))}
           </div>
@@ -84,7 +97,7 @@ export function VehicleListWidget({
                   <th>Kierowca</th>
                   <th>Prędkość</th>
                   <th>Przebieg</th>
-                  <th>Pomiar · czas polski</th>
+                  <th>Pozycja GPS</th>
                 </tr>
               </thead>
               <tbody>
@@ -102,6 +115,8 @@ export function VehicleListWidget({
                         <strong>{v.name}</strong>
                         <small>
                           {v.license_plate || v.number || "Brak rejestracji"}
+                          {v.origin === "manual" ? " · Ręczny" : ""}
+                          {v.archived ? " · Archiwalny" : v.source_active === false ? " · Poza raportem WEBFLEET" : ""}
                         </small>
                       </button>
                     </td>
@@ -111,10 +126,14 @@ export function VehicleListWidget({
                         {statusLabels[v.status]}
                       </span>
                     </td>
-                    <td>{v.driver?.display_name || "Nieprzypisany"}</td>
-                    <td>{measurementLabel(v.speed_kmh, "km/h", 0)}</td>
+                    <td title={driverNames(v)}>{driverLabel(v)}</td>
+                    <td>
+                      {measurementLabel(v.is_stale ? null : v.speed_kmh, "km/h", 0)}
+                    </td>
                     <td>{measurementLabel(v.odometer_km, "km")}</td>
-                    <td>{positionTime(v.position_at)}</td>
+                    <td>
+                      <VehiclePositionTime value={v.position_at} />
+                    </td>
                   </tr>
                 ))}
               </tbody>

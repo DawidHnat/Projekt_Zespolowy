@@ -1,22 +1,8 @@
 import { validTripDay } from "./trip-day.ts";
+import { withErrorReference } from "../../../shared/api/error-reference.ts";
 
-export type Annotation = {
-  purpose: string | null;
-  description: string | null;
-  version: number;
-  updated_at: string | null;
-  updated_by: { id: string; display_name: string } | null;
-};
-export type Trip = {
-  id: string;
-  vehicle_id: string;
-  start_at: string;
-  end_at: string | null;
-  distance_km: number | null;
-  duration_seconds: number | null;
-  annotation: Annotation;
-};
-export type TripList = { items: Trip[]; total: number; page: number; page_size: number };
+import type { Annotation } from "../../../shared/api/generated/contracts";
+export type { Annotation, Trip, TripList } from "../../../shared/api/generated/contracts";
 export type AnnotationDraft = { purpose: string; description: string };
 
 export const annotationDraft = (value: Annotation): AnnotationDraft => ({
@@ -55,14 +41,29 @@ export function tripDayRange(day: string): { from: string; to: string } {
   following.setUTCDate(following.getUTCDate() + 1);
   return { from: midnightUtc(day), to: midnightUtc(following.toISOString().slice(0, 10)) };
 }
-export function tripListPath(vehicleId: string, day: string, page: number, pageSize: number): string {
-  return `/trips?${new URLSearchParams({ vehicle_id: vehicleId, ...tripDayRange(day), page: String(page), page_size: String(pageSize) })}`;
+export function tripWindowQuery(day: string, through = day): URLSearchParams {
+  return new URLSearchParams({ from: tripDayRange(day).from, to: tripDayRange(through).to });
 }
+
+export function tripListPath(
+  vehicleId: string | null, day: string, page: number, pageSize: number, through = day,
+): string {
+  const query = tripWindowQuery(day, through);
+  if (vehicleId) query.set("vehicle_id", vehicleId);
+  query.set("page", String(page));
+  query.set("page_size", String(pageSize));
+  return `/trips?${query}`;
+}
+
+const tripTimeFormat = new Intl.DateTimeFormat("pl-PL", {
+  timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
+});
+export const tripTime = (value: string) => tripTimeFormat.format(new Date(value));
 export function annotationError(error: unknown): string {
   const code = error && typeof error === "object" && "code" in error ? error.code : null;
   if (code === "VERSION_CONFLICT") return "Ktoś zmienił tę notatkę. Twój tekst pozostał w formularzu. Sprawdź bieżącą wersję przed ponownym zapisem.";
   if (code === "FORBIDDEN") return "Nie masz uprawnień do zapisu. Twój tekst pozostał w formularzu.";
   if (code === "VALIDATION_ERROR") return "Sprawdź cel i opis. Twój tekst pozostał w formularzu.";
   if (code === "NOT_FOUND") return "Ten przejazd nie jest już dostępny. Twój tekst pozostał w formularzu.";
-  return "Nie udało się potwierdzić zapisu. Twój tekst pozostał w formularzu. Spróbuj ponownie.";
+  return withErrorReference("Nie udało się potwierdzić zapisu. Twój tekst pozostał w formularzu. Spróbuj ponownie.", error);
 }

@@ -3,10 +3,12 @@ import { CarFront, Users, Wrench, Route, X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
 import { statusLabels, type Vehicle } from "../model/types";
+import { VehicleCardDetails } from "./VehicleCardDetails";
 import { VehiclePhoto } from "./VehiclePhoto";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { VehicleTrips } from "../../trips/components/VehicleTrips";
 import { useTripDay } from "../../trips/model/useTripDay";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 const tabs = [
   {
@@ -44,7 +46,7 @@ function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave }: {
 }) {
   const [active, setActive] = useState(0);
   const id = useId();
-  const day = useTripDay();
+  const day = useTripDay(unsaved);
   const current = tabs[active];
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number;
@@ -101,6 +103,8 @@ function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave }: {
                   onDay={day.select}
                   onUnsaved={onUnsaved}
                 />
+              ) : current.id === "vehicle" ? (
+                <VehicleCardDetails vehicle={vehicle} onUnsaved={onUnsaved} />
               ) : <>
               <EmptyState
                 icon={current.icon}
@@ -123,7 +127,7 @@ export function VehicleDetailsDialog() {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [unsaved, setUnsaved] = useState(false);
-  const mayLeave = () => !unsaved || window.confirm("Masz niezapisany cel lub opis przejazdu. Odrzucić zmiany?");
+  const mayLeave = () => !unsaved || window.confirm("Masz niezapisane zmiany. Odrzucić zmiany?");
   const vehicle = fleet.selected?.id === fleet.selectedId ? fleet.selected : null;
   useEffect(() => {
     const dialog = ref.current;
@@ -136,8 +140,23 @@ export function VehicleDetailsDialog() {
       ref={ref}
       className="widget-settings-dialog vehicle-details-dialog"
       aria-labelledby={titleId}
-      onClose={fleet.closeDetails}
-      onCancel={event => { if (!mayLeave()) event.preventDefault(); }}
+      onClose={event => { if (!event.currentTarget.open) fleet.closeDetails(); }}
+      onKeyDown={event => {
+        if (event.key !== "Tab") return;
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        )).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
+        const target = event.shiftKey ? controls.at(-1) : controls[0];
+        const boundary = event.shiftKey ? controls[0] : controls.at(-1);
+        if (target && (document.activeElement === boundary || document.activeElement === event.currentTarget)) {
+          event.preventDefault();
+          target.focus();
+        }
+      }}
+      onCancel={event => {
+        event.preventDefault();
+        if (mayLeave()) fleet.closeDetails();
+      }}
     >
       {fleet.detailsOpen && (
         <>
@@ -159,6 +178,21 @@ export function VehicleDetailsDialog() {
                   <span className={`vehicle-status status-${vehicle.status}`}>
                     {statusLabels[vehicle.status]}
                   </span>
+                  {vehicle.origin === "manual" && (
+                    <span className="vehicle-status status-unknown">
+                      Ręczny
+                    </span>
+                  )}
+                  {vehicle.archived && (
+                    <span className="vehicle-status status-offline">
+                      Archiwalny
+                    </span>
+                  )}
+                  {!vehicle.archived && vehicle.source_active === false && (
+                    <span className="vehicle-status status-offline">
+                      Poza raportem WEBFLEET
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -172,13 +206,19 @@ export function VehicleDetailsDialog() {
               <X size={20} aria-hidden="true" />
             </button>
           </header>
-          {vehicle ? (
-            <VehicleDetailsContent key={vehicle.id} vehicle={vehicle} unsaved={unsaved} onUnsaved={setUnsaved} mayLeave={mayLeave} />
-          ) : (
-            <div className="vehicle-details-loading" role="status">
-              {fleet.error ? <><p>{fleet.error}</p><button className="button button-secondary" onClick={fleet.refresh}>Spróbuj ponownie</button></> : "Pobieranie danych pojazdu…"}
+          {fleet.detailsError && (
+            <div className="fleet-notice vehicle-details-error" role="alert">
+              <span><ErrorText message={fleet.detailsError} /></span>
+              <button type="button" onClick={fleet.retryDetails}>Spróbuj ponownie</button>
             </div>
           )}
+          {vehicle ? (
+            <VehicleDetailsContent key={vehicle.id} vehicle={vehicle} unsaved={unsaved} onUnsaved={setUnsaved} mayLeave={mayLeave} />
+          ) : fleet.detailsLoading ? (
+            <div className="vehicle-details-loading" role="status">
+              Pobieranie danych pojazdu…
+            </div>
+          ) : null}
         </>
       )}
     </dialog>

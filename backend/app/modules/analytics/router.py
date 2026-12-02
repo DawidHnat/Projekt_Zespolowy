@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.errors import ApiError
+from app.core.models import Vehicle
 from app.modules.analytics.models import Alert, AlertReceipt, Rule
 from app.modules.analytics.schemas import ReceiptBody, RuleCreate, RuleUpdate
 from app.modules.analytics.service import (
@@ -15,6 +17,7 @@ from app.modules.analytics.service import (
     require_vehicle,
     rule_payload,
 )
+from app.modules.analytics.usage import period_usage
 from app.modules.auth.models import User
 from app.modules.auth.service import aware, check_origin, current_user, editor, now_utc
 from app.modules.fleet.sync import account_key
@@ -23,7 +26,7 @@ router = APIRouter(prefix="/api/v1/analytics", tags=["analytics"])
 SessionDep = Annotated[Session, Depends(get_session)]
 UserDep = Annotated[User, Depends(current_user)]
 EditorDep = Annotated[User, Depends(editor)]
-Page = Annotated[int, Query(ge=1)]
+Page = Annotated[int, Query(ge=1, le=100_000)]
 PageSize = Annotated[int, Query(ge=1, le=100)]
 
 
@@ -41,15 +44,37 @@ def find_rule(session, source, rule_id, *, lock=False):
     return rule
 
 
+@router.get("/usage")
+def vehicle_usage(
+    request: Request,
+    session: SessionDep,
+    _: UserDep,
+    from_day: date,
+    through: date,
+    vehicle_ids: Annotated[list[UUID], Query(min_length=1, max_length=10)],
+):
+    return period_usage(session, source_key(request), vehicle_ids, from_day, through)
+
+
 @router.get("/rules")
 def rules(
     request: Request, session: SessionDep, _: UserDep, page: Page = 1, page_size: PageSize = 25
 ):
-    query = select(Rule).where(Rule.source_account == source_key(request))
+    query = (
+        select(Rule, Vehicle.name, Vehicle.license_plate)
+        .outerjoin(
+            Vehicle,
+            and_(Vehicle.id == Rule.vehicle_id, Vehicle.source_account == Rule.source_account),
+        )
+        .where(Rule.source_account == source_key(request))
+    )
     total = session.scalar(select(func.count()).select_from(query.subquery()))
-    rows = session.scalars(query.order_by(Rule.id).offset((page - 1) * page_size).limit(page_size))
+    rows = session.execute(query.order_by(Rule.id).offset((page - 1) * page_size).limit(page_size))
     return {
-        "items": [rule_payload(r) for r in rows],
+        "items": [
+            {**rule_payload(rule), "vehicle_name": name, "license_plate": plate}
+            for rule, name, plate in rows
+        ],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -99,8 +124,12 @@ def alerts(
     page_size: PageSize = 25,
 ):
     query = (
-        select(Alert, AlertReceipt.read_at)
+        select(Alert, AlertReceipt.read_at, Vehicle.name, Vehicle.license_plate)
         .join(Rule, Rule.id == Alert.rule_id)
+        .join(
+            Vehicle,
+            and_(Vehicle.id == Alert.vehicle_id, Vehicle.source_account == Rule.source_account),
+        )
         .outerjoin(
             AlertReceipt, and_(AlertReceipt.alert_id == Alert.id, AlertReceipt.user_id == user.id)
         )
@@ -121,6 +150,8 @@ def alerts(
             {
                 "id": str(alert.id),
                 "vehicle_id": str(alert.vehicle_id),
+                "vehicle_name": vehicle_name,
+                "license_plate": license_plate,
                 "rule_id": str(alert.rule_id),
                 "event_day": alert.event_day.isoformat(),
                 "occurred_at": aware(alert.occurred_at).isoformat(),
@@ -129,7 +160,7 @@ def alerts(
                 "coverage": "partial",
                 "read_at": aware(read_at).isoformat() if read_at else None,
             }
-            for alert, read_at in rows
+            for alert, read_at, vehicle_name, license_plate in rows
         ],
         "total": total,
         "page": page,

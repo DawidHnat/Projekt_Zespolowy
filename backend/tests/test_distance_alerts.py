@@ -105,9 +105,10 @@ def test_invalid_threshold_cannot_be_saved(logged_in, threshold):
 def test_invalid_patch_does_not_change_rule(logged_in, patch):
     _, client = logged_in
     rule = create_rule(client).json()
+    before = client.get(RULES).json()
     response = client.patch(f"{RULES}/{rule['id']}", headers=ORIGIN, json=patch)
     assert response.status_code == 422
-    assert client.get(RULES).json()["items"] == [rule]
+    assert client.get(RULES).json() == before
 
 
 def test_authorization_origin_and_account_boundaries(application):
@@ -275,7 +276,7 @@ def test_distance_is_a_daily_delta_not_the_absolute_odometer(application):
         vehicle, previous = vehicle_with_reading(
             session,
             "source",
-            now - timedelta(minutes=1),
+            now - timedelta(minutes=2),
             value=Decimal(100000),
             with_distance=False,
         )
@@ -414,6 +415,8 @@ def test_rules_and_alerts_have_stable_pagination(logged_in):
         assert len(first["items"]) == 25 and len(second["items"]) == 1
         assert {x["id"] for x in first["items"]}.isdisjoint({x["id"] for x in second["items"]})
         assert client.get(path, params={"page": 0}).status_code == 422
+        assert client.get(path, params={"page": 10**100}).status_code == 422
+        assert client.get(path, params={"page": 100_001}).status_code == 422
         assert client.get(path, params={"page_size": 101}).status_code == 422
 
 
@@ -461,7 +464,7 @@ def test_postgres_parallel_evaluation_and_sync_share_deduplication():
         settings = WebfleetSettings("synthetic-sync-" + uuid4().hex, "test", "test", "test")
         sync_source = account_key(settings.account)
         with Session(engine) as session:
-            sync_rule = Rule(source_account=sync_source, threshold_km=Decimal(100))
+            sync_rule = Rule(source_account=sync_source, threshold_km=Decimal(5))
             session.add(sync_rule)
             session.commit()
             sync_rule_id = sync_rule.id
@@ -483,11 +486,12 @@ def test_postgres_parallel_evaluation_and_sync_share_deduplication():
 
             async def fetch_objects(self):
                 FakeClient.reading_number += 1
-                reading_index = min(FakeClient.reading_number - 1, 1)
+                reading_index = min(FakeClient.reading_number - 1, 2)
                 return [
                     {
                         "objectuid": "synthetic-alert-vehicle",
-                        "odometer": str(20001 + reading_index * 1001),
+                        "odometer": ["1000", "50000", "50051"][reading_index],
+                        "standstill": "1" if reading_index == 1 else "0",
                         "pos_time": (now + timedelta(seconds=reading_index * 60)).isoformat(),
                     }
                 ]
@@ -504,6 +508,16 @@ def test_postgres_parallel_evaluation_and_sync_share_deduplication():
             sync_once(engine, settings, client_factory=FakeClient, now=now + timedelta(seconds=60))
             == "ok"
         )
+        with Session(engine) as session:
+            assert session.scalar(select(Alert).where(Alert.rule_id == sync_rule_id)) is None
+            assert (
+                session.scalar(
+                    select(DailyDistance)
+                    .join(Vehicle, Vehicle.id == DailyDistance.vehicle_id)
+                    .where(Vehicle.source_account == sync_source)
+                )
+                is None
+            )
         assert (
             sync_once(engine, settings, client_factory=FakeClient, now=now + timedelta(seconds=120))
             == "ok"
@@ -519,6 +533,25 @@ def test_postgres_parallel_evaluation_and_sync_share_deduplication():
                 select(DailyDistance.distance_km)
                 .join(Vehicle, Vehicle.id == DailyDistance.vehicle_id)
                 .where(Vehicle.source_account == sync_source)
-            ) == Decimal("100.1")
+            ) == Decimal("5.1")
     finally:
         engine.dispose()
+
+
+def test_alert_and_rule_list_include_vehicle_identity_without_hiding_old_alerts(logged_in):
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        vehicle, _ = vehicle_with_reading(session, source, datetime.now(UTC))
+        vehicle.license_plate = "SYNTHETIC 32"
+        identity = vehicle.id
+        session.commit()
+    create_rule(client, vehicle_id=str(identity))
+    for path in (ALERTS, RULES):
+        item = client.get(path).json()["items"][0]
+        assert item["vehicle_name"] == "Syntetyczny pojazd"
+        assert item["license_plate"] == "SYNTHETIC 32"
+    with app.state.sessions() as session:
+        session.get(Vehicle, identity).active = False
+        session.commit()
+    assert client.get(ALERTS).json()["total"] == 1

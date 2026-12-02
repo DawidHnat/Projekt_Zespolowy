@@ -1,15 +1,15 @@
-import secrets
 from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.errors import ApiError
-from app.modules.auth.models import LoginAttempt, LoginSession, User
+from app.modules.auth.models import LoginAttempt, LoginSession, User, normalize_identifier
+from app.modules.auth.policies import can_authenticate
 from app.modules.auth.service import (
     COOKIE_NAME,
     aware,
@@ -17,18 +17,40 @@ from app.modules.auth.service import (
     current_user,
     digest,
     dummy_hash,
-    find_user,
+    find_login_user,
+    issue_session,
+    lock_user,
     now_utc,
-    password_hasher,
     user_payload,
+    verify_password,
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 class LoginBody(BaseModel):
-    username: str = Field(min_length=1, max_length=100)
+    username: str = Field(min_length=1, max_length=254)
     password: SecretStr = Field(min_length=1, max_length=1024)
+
+    @field_validator("username")
+    @classmethod
+    def valid_username(cls, value: str) -> str:
+        if "\x00" in value:
+            raise ValueError("Invalid characters in username")
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("Invalid characters in username") from exc
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def valid_password_text(cls, value: SecretStr) -> SecretStr:
+        try:
+            value.get_secret_value().encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("Invalid password text") from exc
+        return value
 
 
 def count_attempt(session: Session, key: str, *, limit=10, window_seconds=60):
@@ -69,14 +91,18 @@ def login(
     response: Response,
     session: Annotated[Session, Depends(get_session)],
 ):
-    username = body.username.strip().lower()
+    identifier = normalize_identifier(body.username)
     count_attempt(session, digest("ip:" + (request.client.host if request.client else "unknown")))
-    count_attempt(session, digest("account:" + username))
-    user = find_user(session, username)
-    valid = password_hasher.verify(
+    candidate = find_login_user(session, identifier)
+    count_attempt(session, digest("account:" + (candidate.username if candidate else identifier)))
+    # Serialize login with changes to credentials, roles and account status.
+    user = lock_user(session, candidate.id) if candidate else None
+    if user and identifier not in (user.username, normalize_identifier(user.email or "")):
+        user = None
+    valid = verify_password(
         body.password.get_secret_value(), user.password_hash if user else dummy_hash
     )
-    if not valid or not user or not user.active or user.role not in ("admin", "editor", "viewer"):
+    if not valid or not user or not user.active or not can_authenticate(user.role):
         raise ApiError(401, "INVALID_CREDENTIALS", "Niepoprawny login lub hasło")
     now = now_utc()
     session.execute(delete(LoginAttempt).where(LoginAttempt.window_start < now - timedelta(days=1)))
@@ -86,23 +112,8 @@ def login(
         row = session.get(LoginSession, digest(previous))
         if row:
             session.delete(row)
-    token = secrets.token_urlsafe(32)
-    seconds = request.app.state.settings.session_hours * 3600
-    session.add(
-        LoginSession(
-            token_hash=digest(token), user_id=user.id, expires_at=now + timedelta(seconds=seconds)
-        )
-    )
+    issue_session(request, response, session, user)
     session.commit()
-    response.set_cookie(
-        COOKIE_NAME,
-        token,
-        max_age=seconds,
-        httponly=True,
-        secure=request.app.state.settings.cookie_secure,
-        samesite="strict",
-        path="/",
-    )
     return user_payload(user)
 
 

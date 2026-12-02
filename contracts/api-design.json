@@ -5,6 +5,65 @@
   "examples": "synthetic-only",
   "operations": [
     {
+      "method": "GET",
+      "path": "/fleet/refresh",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "enabled": true,
+        "running": false,
+        "server_time": "2026-11-18T12:00:00+00:00",
+        "next_allowed_at": "2026-11-18T12:00:24+00:00",
+        "retry_after_seconds": 24
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/SourceRefreshState"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fleet/refresh",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "enabled": true,
+        "running": false,
+        "server_time": "2026-11-18T12:00:00+00:00",
+        "next_allowed_at": "2026-11-18T12:01:00+00:00",
+        "retry_after_seconds": 60,
+        "result": "updated"
+      },
+      "error_example": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "FORBIDDEN",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/SourceRefreshResult"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
       "method": "POST",
       "path": "/auth/login",
       "delivery": "first",
@@ -28,6 +87,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/UserResponse"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -51,6 +117,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/UserResponse"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -69,6 +142,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/OkResponse"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -91,6 +171,10 @@
             "number": "TEST-1",
             "license_plate": "TEST 001",
             "vehicle_type": "van",
+            "make": "Renault",
+            "model": "Master",
+            "year": 2022,
+            "vin": "VF1MA000000000000",
             "status": "stopped",
             "driver": null,
             "latitude": 52.0,
@@ -98,6 +182,7 @@
             "position_at": "2026-01-10T12:00:00Z",
             "received_at": "2026-01-10T12:01:00Z",
             "is_stale": false,
+            "position_address": "Gdańsk, ul. Morska 1",
             "odometer_km": 1234.5,
             "speed_kmh": null,
             "ignition_on": false,
@@ -121,6 +206,223 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleList"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fleet/vehicles",
+      "delivery": "SCRUM-85",
+      "request_example": {
+        "body": {
+          "name": "Auto zastępcze",
+          "license_plate": "GD 500MN",
+          "make": "Skoda",
+          "model": "Octavia",
+          "year": 2023,
+          "fuel_type": "benzyna",
+          "inspection_due_on": "2027-05-20",
+          "insurance_due_on": "2027-04-15",
+          "manual_odometer_km": 41250.5,
+          "manual_odometer_date": "2026-11-25"
+        }
+      },
+      "response_example": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "origin": "manual",
+        "name": "Auto zastępcze",
+        "number": null,
+        "license_plate": "GD 500MN",
+        "vehicle_type": null,
+        "make": "Skoda",
+        "model": "Octavia",
+        "year": 2023,
+        "vin": null,
+        "fuel_type": "benzyna",
+        "leasing_company": null,
+        "leasing_contract_no": null,
+        "leasing_end_on": null,
+        "inspection_due_on": "2027-05-20",
+        "insurance_due_on": "2027-04-15",
+        "manual_odometer_km": 41250.5,
+        "manual_odometer_date": "2026-11-25",
+        "archived": false,
+        "archive": null,
+        "status": "unknown",
+        "driver": null,
+        "driver_count": 0,
+        "driver_preview": [],
+        "latitude": null,
+        "longitude": null,
+        "position_at": null,
+        "received_at": null,
+        "is_stale": true,
+        "position_address": null,
+        "odometer_km": 41250.5,
+        "speed_kmh": null,
+        "ignition_on": null,
+        "standing_still": null,
+        "card_version": 1,
+        "link_candidates": []
+      },
+      "error_example": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "DUPLICATE_VEHICLE_IDENTITY",
+            "message": "Powtórzony numer rejestracyjny lub VIN wymaga rozstrzygnięcia"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/fleet/vehicles/{id}/odometer",
+      "delivery": "SCRUM-85",
+      "request_example": {
+        "path": {
+          "id": "44444444-4444-4444-8444-444444444444"
+        },
+        "body": {
+          "card_version": 1,
+          "odometer_km": 42000.0,
+          "recorded_on": "2026-11-25"
+        }
+      },
+      "response_example": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "origin": "manual",
+        "name": "Auto zastępcze",
+        "number": null,
+        "license_plate": "GD 500MN",
+        "vehicle_type": null,
+        "make": "Skoda",
+        "model": "Octavia",
+        "year": 2023,
+        "vin": null,
+        "fuel_type": "benzyna",
+        "leasing_company": null,
+        "leasing_contract_no": null,
+        "leasing_end_on": null,
+        "inspection_due_on": "2027-05-20",
+        "insurance_due_on": "2027-04-15",
+        "manual_odometer_km": 42000.0,
+        "manual_odometer_date": "2026-11-25",
+        "archived": false,
+        "archive": null,
+        "status": "unknown",
+        "driver": null,
+        "driver_count": 0,
+        "driver_preview": [],
+        "latitude": null,
+        "longitude": null,
+        "position_at": null,
+        "received_at": null,
+        "is_stale": true,
+        "position_address": null,
+        "odometer_km": 42000.0,
+        "speed_kmh": null,
+        "ignition_on": null,
+        "standing_still": null,
+        "card_version": 2,
+        "link_candidates": []
+      },
+      "error_example": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "VERSION_CONFLICT",
+            "message": "Kartoteka pojazdu zmieniła się podczas edycji"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fleet/vehicles/{id}/link-source",
+      "delivery": "SCRUM-85",
+      "request_example": {
+        "path": {
+          "id": "44444444-4444-4444-8444-444444444444"
+        },
+        "body": {
+          "card_version": 2,
+          "source_vehicle_id": "11111111-1111-4111-8111-111111111111"
+        }
+      },
+      "response_example": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "origin": "webfleet",
+        "name": "Auto zastępcze",
+        "number": "TEST-1",
+        "license_plate": "GD 500MN",
+        "vehicle_type": "van",
+        "make": "Skoda",
+        "model": "Octavia",
+        "year": 2023,
+        "vin": null,
+        "fuel_type": "benzyna",
+        "leasing_company": null,
+        "leasing_contract_no": null,
+        "leasing_end_on": null,
+        "inspection_due_on": "2027-05-20",
+        "insurance_due_on": "2027-04-15",
+        "manual_odometer_km": 42000.0,
+        "manual_odometer_date": "2026-11-25",
+        "archived": false,
+        "archive": null,
+        "status": "stopped",
+        "driver": null,
+        "driver_count": 0,
+        "driver_preview": [],
+        "latitude": 52.0,
+        "longitude": 21.0,
+        "position_at": "2026-01-10T12:00:00Z",
+        "received_at": "2026-01-10T12:01:00Z",
+        "is_stale": false,
+        "position_address": "Gdańsk, ul. Morska 1",
+        "odometer_km": 1234.5,
+        "speed_kmh": null,
+        "ignition_on": false,
+        "standing_still": true,
+        "card_version": 3,
+        "link_candidates": []
+      },
+      "error_example": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "ALREADY_LINKED",
+            "message": "Pojazd jest już powiązany ze źródłem WEBFLEET"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -170,6 +472,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/FleetMap"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -197,6 +506,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Summary"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -214,6 +530,10 @@
         "number": "TEST-1",
         "license_plate": "TEST 001",
         "vehicle_type": "van",
+        "make": "Renault",
+        "model": "Master",
+        "year": 2022,
+        "vin": "VF1MA000000000000",
         "status": "stopped",
         "driver": null,
         "latitude": 52.0,
@@ -221,10 +541,12 @@
         "position_at": "2026-01-10T12:00:00Z",
         "received_at": "2026-01-10T12:01:00Z",
         "is_stale": false,
+        "position_address": "Gdańsk, ul. Morska 1",
         "odometer_km": 1234.5,
         "speed_kmh": null,
         "ignition_on": false,
-        "standing_still": true
+        "standing_still": true,
+        "card_version": 1
       },
       "error_example": {
         "status": 404,
@@ -234,6 +556,192 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/fleet/vehicles/{id}",
+      "delivery": "first",
+      "request_example": {
+        "path": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "body": {
+          "card_version": 1,
+          "make": "Renault",
+          "model": "Master",
+          "year": 2022,
+          "vin": "VF1MA000000000000"
+        }
+      },
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Pojazd testowy",
+        "number": "TEST-1",
+        "license_plate": "TEST 001",
+        "vehicle_type": "van",
+        "make": "Renault",
+        "model": "Master",
+        "year": 2022,
+        "vin": "VF1MA000000000000",
+        "status": "stopped",
+        "driver": null,
+        "latitude": 52.0,
+        "longitude": 21.0,
+        "position_at": "2026-01-10T12:00:00Z",
+        "received_at": "2026-01-10T12:01:00Z",
+        "is_stale": false,
+        "position_address": "Gdańsk, ul. Morska 1",
+        "odometer_km": 1234.5,
+        "speed_kmh": null,
+        "ignition_on": false,
+        "standing_still": true,
+        "card_version": 2
+      },
+      "error_example": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "VERSION_CONFLICT",
+            "message": "Kartoteka pojazdu zmieniła się podczas edycji"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fleet/vehicles/{id}/archive",
+      "delivery": "SCRUM-88",
+      "request_example": {
+        "path": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "body": {
+          "card_version": 2,
+          "reason": "Pojazd wycofany z eksploatacji"
+        }
+      },
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Pojazd testowy",
+        "number": "TEST-1",
+        "license_plate": "TEST 001",
+        "vehicle_type": "van",
+        "make": "Renault",
+        "model": "Master",
+        "year": 2022,
+        "vin": "VF1MA000000000000",
+        "archived": true,
+        "archive": {
+          "archived_at": "2026-01-10T12:10:00Z",
+          "archived_by": {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "display_name": "Użytkownik testowy"
+          },
+          "reason": "Pojazd wycofany z eksploatacji"
+        },
+        "status": "stopped",
+        "driver": null,
+        "driver_count": 0,
+        "driver_preview": [],
+        "latitude": 52.0,
+        "longitude": 21.0,
+        "position_at": "2026-01-10T12:00:00Z",
+        "received_at": "2026-01-10T12:01:00Z",
+        "is_stale": false,
+        "position_address": "Gdańsk, ul. Morska 1",
+        "odometer_km": 1234.5,
+        "speed_kmh": null,
+        "ignition_on": false,
+        "standing_still": true,
+        "card_version": 3
+      },
+      "error_example": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "ALREADY_ARCHIVED",
+            "message": "Pojazd znajduje się już w archiwum"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fleet/vehicles/{id}/restore",
+      "delivery": "SCRUM-88",
+      "request_example": {
+        "path": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "body": {
+          "card_version": 3
+        }
+      },
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Pojazd testowy",
+        "number": "TEST-1",
+        "license_plate": "TEST 001",
+        "vehicle_type": "van",
+        "make": "Renault",
+        "model": "Master",
+        "year": 2022,
+        "vin": "VF1MA000000000000",
+        "archived": false,
+        "archive": null,
+        "status": "stopped",
+        "driver": null,
+        "driver_count": 0,
+        "driver_preview": [],
+        "latitude": 52.0,
+        "longitude": 21.0,
+        "position_at": "2026-01-10T12:00:00Z",
+        "received_at": "2026-01-10T12:01:00Z",
+        "is_stale": false,
+        "position_address": "Gdańsk, ul. Morska 1",
+        "odometer_km": 1234.5,
+        "speed_kmh": null,
+        "ignition_on": false,
+        "standing_still": true,
+        "card_version": 4
+      },
+      "error_example": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "NOT_ARCHIVED",
+            "message": "Pojazd nie znajduje się w archiwum"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Vehicle"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -242,13 +750,10 @@
       "delivery": "later",
       "request_example": {},
       "response_example": {
-        "items": [
-          {
-            "id": "11111111-1111-4111-8111-111111111111",
-            "display_name": "Kierowca testowy",
-            "active": true
-          }
-        ]
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
       },
       "error_example": {
         "status": 401,
@@ -258,6 +763,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverList"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -266,13 +778,31 @@
       "delivery": "later",
       "request_example": {
         "body": {
-          "display_name": "Kierowca testowy"
+          "first_name": "Jan",
+          "last_name": "Syntetyczny",
+          "identifier": "SYN-52",
+          "categories": []
         }
       },
       "response_example": {
         "id": "11111111-1111-4111-8111-111111111111",
-        "display_name": "Kierowca testowy",
-        "active": true
+        "display_name": "Jan Syntetyczny",
+        "first_name": "Jan",
+        "last_name": "Syntetyczny",
+        "identifier": "SYN-52",
+        "phone": null,
+        "email": null,
+        "active": true,
+        "version": 1,
+        "needs_completion": false,
+        "categories": [],
+        "categories_version": "pl-driving-categories-v1",
+        "vehicles_total": 0,
+        "first_vehicle": null,
+        "compatibility": {
+          "status": "not_evaluated",
+          "reason": "SCRUM-70"
+        }
       },
       "error_example": {
         "status": 403,
@@ -282,6 +812,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverProfile"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -302,6 +839,10 @@
         "number": "TEST-1",
         "license_plate": "TEST 001",
         "vehicle_type": "van",
+        "make": "Renault",
+        "model": "Master",
+        "year": 2022,
+        "vin": "VF1MA000000000000",
         "status": "stopped",
         "driver": null,
         "latitude": 52.0,
@@ -309,6 +850,7 @@
         "position_at": "2026-01-10T12:00:00Z",
         "received_at": "2026-01-10T12:01:00Z",
         "is_stale": false,
+        "position_address": "Gdańsk, ul. Morska 1",
         "odometer_km": 1234.5,
         "speed_kmh": null,
         "ignition_on": false,
@@ -322,7 +864,8 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
-      }
+      },
+      "implementation_status": "proposed-for-review"
     },
     {
       "method": "GET",
@@ -331,8 +874,8 @@
       "request_example": {
         "query": {
           "vehicle_id": "11111111-1111-4111-8111-111111111111",
-          "from": "2026-01-10T00:00:00Z",
-          "to": "2026-01-11T00:00:00Z",
+          "from": "2026-01-09T23:00:00Z",
+          "to": "2026-01-10T23:00:00Z",
           "page": 1,
           "page_size": 25
         }
@@ -358,7 +901,17 @@
         ],
         "total": 1,
         "page": 1,
-        "page_size": 25
+        "page_size": 25,
+        "coverage": {
+          "basis": "report_end_day",
+          "state": "complete",
+          "requested_days": 1,
+          "covered_days": [
+            "2026-01-10"
+          ],
+          "failed_days": [],
+          "last_success_at": "2026-01-11T00:00:00Z"
+        }
       },
       "error_example": {
         "status": 422,
@@ -369,7 +922,140 @@
           }
         }
       },
-      "implementation_note": "SCRUM-26: stored trips and local annotations; WEBFLEET history import remains SCRUM-24; geometry is null."
+      "implementation_note": "SCRUM-24/26: cached trips and manual annotations, polled reports by end date; optional vehicle_id. Geometry is null.",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/TripList"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/trips/mileage",
+      "delivery": "first",
+      "request_example": {
+        "query": {
+          "vehicle_id": "11111111-1111-4111-8111-111111111111",
+          "page": 1,
+          "page_size": 25,
+          "from_day": "2026-01-10",
+          "through": "2026-01-10"
+        }
+      },
+      "response_example": {
+        "items": [
+          {
+            "id": "22222222-2222-4222-8222-222222222222",
+            "vehicle_id": "11111111-1111-4111-8111-111111111111",
+            "start_at": "2026-01-10T11:00:00Z",
+            "end_at": "2026-01-10T12:00:00Z",
+            "distance_km": 25.5,
+            "duration_seconds": 3600,
+            "annotation": {
+              "purpose": null,
+              "description": null,
+              "version": 1,
+              "updated_at": null,
+              "updated_by": null
+            },
+            "geometry": null
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 25,
+        "coverage": {
+          "basis": "report_end_day",
+          "state": "complete",
+          "requested_days": 1,
+          "covered_days": [
+            "2026-01-10"
+          ],
+          "failed_days": [],
+          "last_success_at": "2026-01-11T00:00:00Z"
+        },
+        "summary": {
+          "known_km": 25.5,
+          "missing_purpose": 1,
+          "missing_distance": 0
+        }
+      },
+      "error_example": {
+        "status": 422,
+        "body": {
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_note": "SCRUM-27: sum for one vehicle across all pages by the Polish calendar start date.",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/MileagePeriod"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/trips/stops",
+      "delivery": "first",
+      "request_example": {
+        "query": {
+          "vehicle_id": "11111111-1111-4111-8111-111111111111",
+          "from": "2026-01-09T23:00:00Z",
+          "to": "2026-01-10T23:00:00Z",
+          "page": 1,
+          "page_size": 25
+        }
+      },
+      "response_example": {
+        "items": [
+          {
+            "start_at": "2026-01-10T12:00:00Z",
+            "end_at": "2026-01-10T12:10:00Z",
+            "duration_seconds": 600,
+            "address": null,
+            "latitude": null,
+            "longitude": null,
+            "withdrawn_at": null
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 25,
+        "coverage": {
+          "basis": "report_end_day",
+          "state": "complete",
+          "requested_days": 1,
+          "covered_days": [
+            "2026-01-10"
+          ],
+          "failed_days": [],
+          "last_success_at": "2026-01-11T00:00:00Z"
+        }
+      },
+      "error_example": {
+        "status": 422,
+        "body": {
+          "error": {
+            "code": "VALIDATION_ERROR",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_note": "SCRUM-24: cached stops, default threshold 300 seconds; min_duration_seconds=0 also lists short stops.",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/TripStopList"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
     },
     {
       "method": "GET",
@@ -405,7 +1091,14 @@
           }
         }
       },
-      "implementation_note": "SCRUM-26: stored trips and local annotations; WEBFLEET history import remains SCRUM-24; geometry is null."
+      "implementation_note": "SCRUM-24/26: cached trip facts and manual annotations. Geometry is null.",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Trip"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
     },
     {
       "method": "PATCH",
@@ -440,7 +1133,14 @@
           }
         }
       },
-      "implementation_note": "SCRUM-26: stored trips and local annotations; WEBFLEET history import remains SCRUM-24; geometry is null."
+      "implementation_note": "SCRUM-26: stored trips and local annotations; WEBFLEET history import remains SCRUM-24; geometry is null.",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Annotation"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
     },
     {
       "method": "GET",
@@ -468,7 +1168,8 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
-      }
+      },
+      "implementation_status": "proposed-for-review"
     },
     {
       "method": "GET",
@@ -502,6 +1203,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/RuleList"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -531,6 +1239,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Rule"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -560,6 +1275,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Rule"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -599,6 +1321,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/AlertList"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -624,6 +1353,13 @@
             "message": "Syntetyczny przykład błędu"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/Receipt"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -646,6 +1382,13 @@
             "message": "Niedozwolone źródło żądania"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/OkResponse"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     },
     {
@@ -669,7 +1412,3827 @@
             "message": "Link jest niepoprawny lub wygasł"
           }
         }
+      },
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/OkResponse"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/drivers/categories",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverCategoryCatalog"
+      },
+      "response_example": {
+        "version": "pl-driving-categories-v1",
+        "items": [
+          {
+            "id": "AM",
+            "label": "AM"
+          },
+          {
+            "id": "A1",
+            "label": "A1"
+          },
+          {
+            "id": "A2",
+            "label": "A2"
+          },
+          {
+            "id": "A",
+            "label": "A"
+          },
+          {
+            "id": "B1",
+            "label": "B1"
+          },
+          {
+            "id": "B",
+            "label": "B"
+          },
+          {
+            "id": "B+E",
+            "label": "B+E"
+          },
+          {
+            "id": "C1",
+            "label": "C1"
+          },
+          {
+            "id": "C1+E",
+            "label": "C1+E"
+          },
+          {
+            "id": "C",
+            "label": "C"
+          },
+          {
+            "id": "C+E",
+            "label": "C+E"
+          },
+          {
+            "id": "D1",
+            "label": "D1"
+          },
+          {
+            "id": "D1+E",
+            "label": "D1+E"
+          },
+          {
+            "id": "D",
+            "label": "D"
+          },
+          {
+            "id": "D+E",
+            "label": "D+E"
+          },
+          {
+            "id": "T",
+            "label": "T"
+          }
+        ],
+        "compatibility": "not_evaluated"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/drivers/summary",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverSummary"
+      },
+      "response_example": {
+        "total": 0,
+        "active": 0,
+        "active_unassigned": 0,
+        "active_missing_categories": 0,
+        "assignments_to_check": {
+          "status": "not_evaluated",
+          "total": null,
+          "reason": "SCRUM-70"
+        },
+        "scope": "current_source_and_filters"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/drivers/search",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverList"
+      },
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25,
+        "summary": {
+          "total": 0,
+          "active": 0,
+          "active_unassigned": 0,
+          "active_missing_categories": 0,
+          "assignments_to_check": {
+            "status": "not_evaluated",
+            "total": null,
+            "reason": "SCRUM-70"
+          },
+          "scope": "current_source_and_filters"
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "request_example": {
+        "body": {
+          "q": "synthetic@example.com",
+          "active": null,
+          "assigned": null,
+          "category": null,
+          "missing_categories": null,
+          "vehicle_id": null,
+          "sort": "custom",
+          "custom_order": [
+            "11111111-1111-4111-8111-111111111111"
+          ],
+          "page": 1,
+          "page_size": 25
+        }
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/drivers/{id}",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverProfile"
+      },
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "display_name": "Jan Syntetyczny",
+        "first_name": "Jan",
+        "last_name": "Syntetyczny",
+        "identifier": "SYN-52",
+        "phone": null,
+        "email": null,
+        "active": true,
+        "version": 1,
+        "needs_completion": false,
+        "categories": [],
+        "categories_version": "pl-driving-categories-v1",
+        "vehicles_total": 0,
+        "first_vehicle": null,
+        "compatibility": {
+          "status": "not_evaluated",
+          "reason": "SCRUM-70"
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/drivers/{id}",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverProfile"
+      },
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "display_name": "Jan Syntetyczny",
+        "first_name": "Jan",
+        "last_name": "Syntetyczny",
+        "identifier": "SYN-52",
+        "phone": null,
+        "email": null,
+        "active": true,
+        "version": 2,
+        "needs_completion": false,
+        "categories": [],
+        "categories_version": "pl-driving-categories-v1",
+        "vehicles_total": 0,
+        "first_vehicle": null,
+        "compatibility": {
+          "status": "not_evaluated",
+          "reason": "SCRUM-70"
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/drivers/{id}/assignments",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverAssignmentList"
+      },
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/drivers/{id}/assignments",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverAssignmentResult"
+      },
+      "response_example": {
+        "assignment": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "driver_id": "11111111-1111-4111-8111-111111111111",
+          "vehicle": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Pojazd syntetyczny",
+            "license_plate": null,
+            "active": true
+          },
+          "active": true,
+          "started_at": "2026-10-28T12:00:00+00:00",
+          "ended_at": null,
+          "recorded_at": "2026-10-28T12:00:00+00:00",
+          "start_known": true
+        },
+        "driver_version": 2
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/drivers/{id}/assignments/{assignment_id}/close",
+      "delivery": "later",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverAssignmentResult"
+      },
+      "response_example": {
+        "assignment": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "driver_id": "11111111-1111-4111-8111-111111111111",
+          "vehicle": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Pojazd syntetyczny",
+            "license_plate": null,
+            "active": true
+          },
+          "active": false,
+          "started_at": "2026-10-28T12:00:00+00:00",
+          "ended_at": "2026-10-28T12:00:00+00:00",
+          "recorded_at": "2026-10-28T12:00:00+00:00",
+          "start_known": true
+        },
+        "driver_version": 3
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/analytics/usage",
+      "delivery": "later",
+      "request_example": {
+        "query": {
+          "vehicle_ids": [
+            "11111111-1111-4111-8111-111111111111"
+          ],
+          "from_day": "2026-01-10",
+          "through": "2026-01-10"
+        }
+      },
+      "response_example": {
+        "source": "webfleet_trip_history",
+        "timezone": "Europe/Warsaw",
+        "day_basis": "trip_start_day",
+        "items": [
+          {
+            "vehicle_id": "11111111-1111-4111-8111-111111111111",
+            "name": "Pojazd testowy",
+            "coverage": {
+              "basis": "report_end_day",
+              "state": "complete",
+              "requested_days": 1,
+              "covered_days": [
+                "2026-01-10"
+              ],
+              "failed_days": [],
+              "last_success_at": "2026-01-11T00:00:00Z"
+            },
+            "distance_km": 25.5,
+            "trip_count": 1,
+            "active_days": 1,
+            "missing_distance": 0
+          }
+        ],
+        "summary": {
+          "distance_km": 25.5,
+          "trip_count": 1,
+          "active_days": 1,
+          "missing_distance": 0,
+          "coverage_complete": true
+        }
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-29: selected vehicles, counts by local start day and report coverage.",
+      "response_schema": {
+        "$ref": "#/$defs/UsagePeriod"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/observability/metrics",
+      "delivery": "SCRUM-114",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/ObservabilityMetrics"
+      },
+      "response_example": {
+        "api_up": 1,
+        "collected_at": "2026-10-28T12:00:00Z",
+        "http": {
+          "requests_total": 12,
+          "errors_5xx_total": 0,
+          "duration_p95_ms": 14.5,
+          "buckets_ms": {
+            "10": 8,
+            "25": 12,
+            "50": 12,
+            "100": 12,
+            "250": 12,
+            "500": 12,
+            "1000": 12,
+            "2500": 12,
+            "5000": 12,
+            "10000": 12
+          },
+          "by_route": [
+            {
+              "method": "GET",
+              "route": "/api/v1/fleet/summary",
+              "status_class": "2xx",
+              "requests_total": 12,
+              "duration_p95_ms": 14.5
+            }
+          ]
+        },
+        "db_pool": {
+          "db_up": true,
+          "pool_type": "QueuePool",
+          "size": 5,
+          "checked_in": 5,
+          "checked_out": 0,
+          "overflow": 0
+        },
+        "sync": {
+          "status": "not_configured",
+          "last_success_age_seconds": null,
+          "latest_measurement_age_seconds": null,
+          "last_error_code": null,
+          "max_age_seconds": 180,
+          "events_total": {
+            "ok": 0,
+            "busy": 0,
+            "rate_limited": 0,
+            "timeout": 0,
+            "connection_failed": 0,
+            "provider_rate_limit": 0,
+            "local_rate_limit": 0,
+            "INVALID_RECORDS": 0,
+            "INCOMPLETE_REPORT": 0,
+            "SOURCE_DEGRADED": 0,
+            "SYNC_INTERNAL_ERROR": 0,
+            "SYNC_CONTROL_FAILED": 0,
+            "OTHER": 0
+          }
+        },
+        "disk": {
+          "status": "ok",
+          "total_bytes": 100000000000,
+          "used_bytes": 25000000000,
+          "free_bytes": 75000000000,
+          "free_ratio": 0.75
+        },
+        "backup": {
+          "status": "not_configured",
+          "deferred_to": "SCRUM-84",
+          "last_success_age_seconds": null,
+          "max_age_seconds": 25200
+        },
+        "restore": {
+          "status": "not_configured",
+          "deferred_to": "SCRUM-84",
+          "last_success_age_seconds": null,
+          "max_age_seconds": 2764800
+        },
+        "tls": {
+          "status": "not_configured",
+          "days_remaining": null,
+          "warning_days": 21,
+          "critical_days": 7
+        },
+        "auth": {
+          "events_total": {
+            "login_failed": 0,
+            "rate_limited": 0,
+            "forbidden": 0,
+            "unauthenticated": 0,
+            "invalid_reset": 0,
+            "invalid_current_password": 0
+          }
+        },
+        "mail": {
+          "events_total": {
+            "delivered": 0,
+            "setup_failed": 0,
+            "smtp_failed": 0,
+            "state_failed": 0,
+            "notification_failed": 0
+          },
+          "queue": {
+            "status": "not_configured",
+            "deferred_to": "SCRUM-73",
+            "pending": null,
+            "oldest_age_seconds": null
+          }
+        }
+      },
+      "error_example": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "FORBIDDEN",
+            "message": "Ta operacja wymaga uprawnień administratora",
+            "correlation_id": "0123456789abcdef0123456789abcdef"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicles/{id}/documents",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleDocumentsState"
+      },
+      "response_example": {
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "card_version": 1,
+        "inspection_due_on": "2027-06-15",
+        "insurance_due_on": "2027-06-01",
+        "limits": {
+          "max_file_bytes": 10485760,
+          "max_files_per_kind": 3,
+          "photo_max_edge_px": 1024
+        },
+        "photo": {
+          "available": false,
+          "version": 0,
+          "status": "none",
+          "code": null,
+          "mime_type": null,
+          "size_bytes": null,
+          "width_px": null,
+          "height_px": null,
+          "updated_at": null
+        },
+        "items": []
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/fleet/vehicles/{id}/documents/dates",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleDocumentsState"
+      },
+      "response_example": {
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "card_version": 2,
+        "inspection_due_on": "2027-07-01",
+        "insurance_due_on": "2027-06-01",
+        "limits": {
+          "max_file_bytes": 10485760,
+          "max_files_per_kind": 3,
+          "photo_max_edge_px": 1024
+        },
+        "photo": {
+          "available": false,
+          "version": 0,
+          "status": "none",
+          "code": null,
+          "mime_type": null,
+          "size_bytes": null,
+          "width_px": null,
+          "height_px": null,
+          "updated_at": null
+        },
+        "items": []
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fleet/vehicles/{id}/documents",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleDocumentItem"
+      },
+      "response_example": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "kind": "inspection",
+        "name": "badanie.pdf",
+        "mime_type": "application/pdf",
+        "size_bytes": 512,
+        "status": "clean",
+        "available": true,
+        "code": null,
+        "version": 1,
+        "created_at": "2026-10-28T12:00:00Z",
+        "updated_at": "2026-10-28T12:00:00Z"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicles/{id}/documents/{document_id}/content",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented-binary",
+      "implementation_note": "Streams private PDF/JPG/PNG bytes only when scan_status=='clean'; fail-closed 409 otherwise."
+    },
+    {
+      "method": "PUT",
+      "path": "/fleet/vehicles/{id}/documents/{document_id}",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleDocumentItem"
+      },
+      "response_example": {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "kind": "inspection",
+        "name": "badanie_nowe.pdf",
+        "mime_type": "application/pdf",
+        "size_bytes": 640,
+        "status": "clean",
+        "available": true,
+        "code": null,
+        "version": 2,
+        "created_at": "2026-10-28T12:00:00Z",
+        "updated_at": "2026-10-28T12:05:00Z"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/fleet/vehicles/{id}/documents/{document_id}",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/OkResponse"
+      },
+      "response_example": {
+        "ok": true
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/fleet/vehicles/{id}/photo",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehiclePhotoState"
+      },
+      "response_example": {
+        "available": true,
+        "version": 1,
+        "status": "clean",
+        "code": null,
+        "mime_type": "image/png",
+        "size_bytes": 128,
+        "width_px": 16,
+        "height_px": 16,
+        "updated_at": "2026-10-28T12:00:00Z"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicles/{id}/photo/content",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented-binary",
+      "implementation_note": "Streams stripped JPG/PNG/WebP bytes only when scan_status=='clean'; fail-closed 409 otherwise."
+    },
+    {
+      "method": "DELETE",
+      "path": "/fleet/vehicles/{id}/photo",
+      "delivery": "SCRUM-58",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/VehiclePhotoDeleteResult"
+      },
+      "response_example": {
+        "ok": true,
+        "photo_version": 2
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     }
-  ]
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_status": "draft-for-SCRUM-36-review",
+  "$defs": {
+    "Role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "editor",
+        "viewer"
+      ]
+    },
+    "User": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "username": {
+          "type": "string"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        }
+      },
+      "required": [
+        "id",
+        "username",
+        "display_name",
+        "role"
+      ],
+      "additionalProperties": true
+    },
+    "UserResponse": {
+      "type": "object",
+      "properties": {
+        "user": {
+          "$ref": "#/$defs/User"
+        }
+      },
+      "required": [
+        "user"
+      ],
+      "additionalProperties": true
+    },
+    "OkResponse": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        }
+      },
+      "required": [
+        "ok"
+      ],
+      "additionalProperties": true
+    },
+    "Author": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_name"
+      ],
+      "additionalProperties": true
+    },
+    "Driver": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "display_name"
+      ],
+      "additionalProperties": true
+    },
+    "VehicleStatus": {
+      "type": "string",
+      "enum": [
+        "moving",
+        "stopped",
+        "offline",
+        "unknown"
+      ]
+    },
+    "Source": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "ok",
+            "degraded"
+          ]
+        },
+        "last_success_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "last_success_at",
+        "error_code"
+      ],
+      "additionalProperties": true
+    },
+    "VehicleArchiveInfo": {
+      "type": "object",
+      "properties": {
+        "archived_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "archived_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Author"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 500
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "archived_at",
+        "archived_by",
+        "reason"
+      ],
+      "additionalProperties": true
+    },
+    "VehicleLinkCandidate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "matched_by": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "license_plate",
+              "vin"
+            ]
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "number",
+        "license_plate",
+        "vin",
+        "matched_by"
+      ],
+      "additionalProperties": true
+    },
+    "Vehicle": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "webfleet",
+            "manual"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "number": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/VehicleStatus"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Driver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "position_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "received_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_stale": {
+          "type": "boolean"
+        },
+        "odometer_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-unit": "km"
+        },
+        "speed_kmh": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-unit": "km/h; source units pending SCRUM-14"
+        },
+        "ignition_on": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "standing_still": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "make": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fuel_type": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leasing_company": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leasing_contract_no": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leasing_end_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inspection_due_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "insurance_due_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manual_odometer_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manual_odometer_date": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "link_candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VehicleLinkCandidate"
+          }
+        },
+        "position_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 2100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "driver_preview": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "maxItems": 3
+        },
+        "card_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_active": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VehicleArchiveInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "number",
+        "license_plate",
+        "vehicle_type",
+        "status",
+        "driver",
+        "latitude",
+        "longitude",
+        "position_at",
+        "received_at",
+        "is_stale",
+        "odometer_km",
+        "speed_kmh",
+        "ignition_on",
+        "standing_still"
+      ],
+      "additionalProperties": true
+    },
+    "FleetFeature": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "Feature"
+        },
+        "geometry": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "Point"
+            },
+            "coordinates": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "number",
+                  "minimum": -180,
+                  "maximum": 180
+                },
+                {
+                  "type": "number",
+                  "minimum": -90,
+                  "maximum": 90
+                }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "type",
+            "coordinates"
+          ],
+          "additionalProperties": true
+        },
+        "properties": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "status": {
+              "$ref": "#/$defs/VehicleStatus"
+            },
+            "is_stale": {
+              "type": "boolean"
+            },
+            "position_at": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "(Z|\\+00:00)$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "status",
+            "is_stale",
+            "position_at"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "type",
+        "geometry",
+        "properties"
+      ],
+      "additionalProperties": true
+    },
+    "FleetMap": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "FeatureCollection"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FleetFeature"
+          }
+        },
+        "located": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "required": [
+        "type",
+        "features",
+        "located",
+        "total",
+        "source"
+      ],
+      "additionalProperties": true
+    },
+    "Summary": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "moving": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stopped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offline": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "required": [
+        "total",
+        "moving",
+        "stopped",
+        "offline",
+        "unknown",
+        "source"
+      ],
+      "additionalProperties": true
+    },
+    "Annotation": {
+      "type": "object",
+      "properties": {
+        "purpose": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_by": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Author"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "purpose",
+        "description",
+        "version",
+        "updated_at",
+        "updated_by"
+      ],
+      "additionalProperties": true
+    },
+    "Trip": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "start_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "end_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "distance_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-unit": "km"
+        },
+        "duration_seconds": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-unit": "s"
+        },
+        "annotation": {
+          "$ref": "#/$defs/Annotation"
+        },
+        "geometry": {
+          "type": "null"
+        },
+        "start_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withdrawn_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when a later complete report no longer lists this record. The record is kept and the value is cleared when it returns."
+        },
+        "vehicle_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "vehicle_id",
+        "start_at",
+        "end_at",
+        "distance_km",
+        "duration_seconds",
+        "annotation",
+        "geometry"
+      ],
+      "additionalProperties": true
+    },
+    "Rule": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "daily_distance_threshold"
+          ]
+        },
+        "threshold_km": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "x-unit": "km"
+        },
+        "vehicle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "vehicle_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "threshold_km",
+        "vehicle_id",
+        "active"
+      ],
+      "additionalProperties": true
+    },
+    "Alert": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "rule_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "read_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "threshold_km": {
+          "type": "number",
+          "minimum": 0
+        },
+        "distance_km": {
+          "type": "number",
+          "minimum": 0
+        },
+        "coverage": {
+          "type": "string",
+          "enum": [
+            "partial"
+          ]
+        },
+        "vehicle_name": {
+          "type": "string"
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "vehicle_id",
+        "rule_id",
+        "occurred_at",
+        "read_at",
+        "event_day",
+        "threshold_km",
+        "distance_km",
+        "coverage"
+      ],
+      "additionalProperties": true
+    },
+    "Receipt": {
+      "type": "object",
+      "properties": {
+        "read_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "read_at"
+      ],
+      "additionalProperties": true
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]*$"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1
+            },
+            "correlation_id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._-]{8,64}$"
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "error"
+      ],
+      "additionalProperties": true
+    },
+    "VehicleList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Vehicle"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "source"
+      ],
+      "additionalProperties": true
+    },
+    "TripList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Trip"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripCoverage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "coverage"
+      ],
+      "additionalProperties": true
+    },
+    "RuleList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "additionalProperties": true
+    },
+    "AlertList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Alert"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "additionalProperties": true
+    },
+    "SourceRefreshState": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "server_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "next_allowed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retry_after_seconds": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "enabled",
+        "running",
+        "server_time",
+        "next_allowed_at",
+        "retry_after_seconds"
+      ],
+      "additionalProperties": false
+    },
+    "SourceRefreshResult": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "server_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "next_allowed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "retry_after_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "result": {
+          "type": "string",
+          "enum": [
+            "updated",
+            "cooldown",
+            "busy",
+            "failed",
+            "disabled"
+          ]
+        }
+      },
+      "required": [
+        "enabled",
+        "running",
+        "server_time",
+        "next_allowed_at",
+        "retry_after_seconds",
+        "result"
+      ],
+      "additionalProperties": false
+    },
+    "DriverCompatibility": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "const": "not_evaluated"
+        },
+        "reason": {
+          "const": "SCRUM-70"
+        }
+      },
+      "required": [
+        "status",
+        "reason"
+      ],
+      "additionalProperties": true
+    },
+    "DriverVehiclePreview": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "active"
+      ],
+      "additionalProperties": true
+    },
+    "DriverProfile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "first_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "needs_completion": {
+          "type": "boolean"
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "AM",
+              "A1",
+              "A2",
+              "A",
+              "B1",
+              "B",
+              "B+E",
+              "C1",
+              "C1+E",
+              "C",
+              "C+E",
+              "D1",
+              "D1+E",
+              "D",
+              "D+E",
+              "T"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "categories_version": {
+          "const": "pl-driving-categories-v1"
+        },
+        "vehicles_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_vehicle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DriverVehiclePreview"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compatibility": {
+          "$ref": "#/$defs/DriverCompatibility"
+        }
+      },
+      "required": [
+        "id",
+        "display_name",
+        "first_name",
+        "last_name",
+        "identifier",
+        "phone",
+        "email",
+        "active",
+        "version",
+        "needs_completion",
+        "categories",
+        "categories_version",
+        "vehicles_total",
+        "first_vehicle",
+        "compatibility"
+      ],
+      "additionalProperties": true
+    },
+    "DriverSummary": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_unassigned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "active_missing_categories": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "assignments_to_check": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "not_evaluated"
+            },
+            "total": {
+              "type": "null"
+            },
+            "reason": {
+              "const": "SCRUM-70"
+            }
+          },
+          "required": [
+            "status",
+            "total",
+            "reason"
+          ],
+          "additionalProperties": true
+        },
+        "scope": {
+          "const": "current_source_and_filters"
+        }
+      },
+      "required": [
+        "total",
+        "active",
+        "active_unassigned",
+        "active_missing_categories",
+        "assignments_to_check",
+        "scope"
+      ],
+      "additionalProperties": true
+    },
+    "DriverList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DriverProfile"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "summary": {
+          "$ref": "#/$defs/DriverSummary"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "additionalProperties": true
+    },
+    "DriverAssignment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "driver_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "license_plate": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "archived": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "license_plate",
+            "active"
+          ],
+          "additionalProperties": true
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "start_known": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "driver_id",
+        "vehicle",
+        "active",
+        "started_at",
+        "ended_at",
+        "recorded_at",
+        "start_known"
+      ],
+      "additionalProperties": true
+    },
+    "DriverAssignmentList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DriverAssignment"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "additionalProperties": true
+    },
+    "DriverAssignmentResult": {
+      "type": "object",
+      "properties": {
+        "assignment": {
+          "$ref": "#/$defs/DriverAssignment"
+        },
+        "driver_version": {
+          "type": "integer",
+          "minimum": 2
+        }
+      },
+      "required": [
+        "assignment",
+        "driver_version"
+      ],
+      "additionalProperties": true
+    },
+    "DriverCategoryCatalog": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "pl-driving-categories-v1"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "enum": [
+                  "AM",
+                  "A1",
+                  "A2",
+                  "A",
+                  "B1",
+                  "B",
+                  "B+E",
+                  "C1",
+                  "C1+E",
+                  "C",
+                  "C+E",
+                  "D1",
+                  "D1+E",
+                  "D",
+                  "D+E",
+                  "T"
+                ]
+              },
+              "label": {
+                "enum": [
+                  "AM",
+                  "A1",
+                  "A2",
+                  "A",
+                  "B1",
+                  "B",
+                  "B+E",
+                  "C1",
+                  "C1+E",
+                  "C",
+                  "C+E",
+                  "D1",
+                  "D1+E",
+                  "D",
+                  "D+E",
+                  "T"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": true
+          }
+        },
+        "compatibility": {
+          "const": "not_evaluated"
+        }
+      },
+      "required": [
+        "version",
+        "items",
+        "compatibility"
+      ],
+      "additionalProperties": true
+    },
+    "TripCoverage": {
+      "type": "object",
+      "properties": {
+        "basis": {
+          "enum": [
+            "report_end_day"
+          ]
+        },
+        "state": {
+          "enum": [
+            "unavailable",
+            "partial",
+            "complete"
+          ]
+        },
+        "requested_days": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "covered_days": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "failed_days": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          }
+        },
+        "last_success_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "basis",
+        "state",
+        "requested_days",
+        "covered_days",
+        "failed_days",
+        "last_success_at"
+      ]
+    },
+    "TripStop": {
+      "type": "object",
+      "properties": {
+        "start_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "duration_seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "longitude": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "withdrawn_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when a later complete report no longer lists this record. The record is kept and the value is cleared when it returns."
+        }
+      },
+      "required": [
+        "start_at",
+        "end_at",
+        "duration_seconds",
+        "address",
+        "latitude",
+        "longitude",
+        "withdrawn_at"
+      ]
+    },
+    "TripStopList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripStop"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripCoverage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "coverage"
+      ],
+      "additionalProperties": true
+    },
+    "MileageSummary": {
+      "type": "object",
+      "description": "PO 27.11 (SCRUM-62): sum of known, non-negative distances and trips without purpose or distance across the whole period, excluding trips withdrawn by the source report. Documented km belong to the separate extension.",
+      "properties": {
+        "known_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing_purpose": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "missing_distance": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "known_km",
+        "missing_purpose",
+        "missing_distance"
+      ],
+      "additionalProperties": false
+    },
+    "MileagePeriod": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Trip"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "coverage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TripCoverage"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "summary": {
+          "$ref": "#/$defs/MileageSummary"
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "coverage",
+        "summary"
+      ],
+      "additionalProperties": true
+    },
+    "VehicleUsage": {
+      "type": "object",
+      "properties": {
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "coverage": {
+          "$ref": "#/$defs/TripCoverage"
+        },
+        "distance_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trip_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_days": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing_distance": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "vehicle_id",
+        "name",
+        "coverage",
+        "distance_km",
+        "trip_count",
+        "active_days",
+        "missing_distance"
+      ]
+    },
+    "UsageSummary": {
+      "type": "object",
+      "properties": {
+        "distance_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trip_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "active_days": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing_distance": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coverage_complete": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "distance_km",
+        "trip_count",
+        "active_days",
+        "missing_distance",
+        "coverage_complete"
+      ]
+    },
+    "UsagePeriod": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "enum": [
+            "webfleet_trip_history"
+          ]
+        },
+        "timezone": {
+          "enum": [
+            "Europe/Warsaw"
+          ]
+        },
+        "day_basis": {
+          "enum": [
+            "trip_start_day"
+          ]
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VehicleUsage"
+          }
+        },
+        "summary": {
+          "$ref": "#/$defs/UsageSummary"
+        }
+      },
+      "required": [
+        "source",
+        "timezone",
+        "day_basis",
+        "items",
+        "summary"
+      ]
+    },
+    "ObservabilityMetrics": {
+      "type": "object",
+      "properties": {
+        "api_up": {
+          "type": "integer",
+          "enum": [
+            0,
+            1
+          ]
+        },
+        "collected_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "http": {
+          "type": "object",
+          "properties": {
+            "requests_total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "errors_5xx_total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "duration_p95_ms": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "buckets_ms": {
+              "type": "object",
+              "properties": {
+                "10": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "25": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "50": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "100": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "250": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "500": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "1000": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "2500": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "5000": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "10000": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "10",
+                "25",
+                "50",
+                "100",
+                "250",
+                "500",
+                "1000",
+                "2500",
+                "5000",
+                "10000"
+              ]
+            },
+            "by_route": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "route": {
+                    "type": "string"
+                  },
+                  "status_class": {
+                    "type": "string",
+                    "enum": [
+                      "2xx",
+                      "3xx",
+                      "4xx",
+                      "5xx"
+                    ]
+                  },
+                  "requests_total": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "duration_p95_ms": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "method",
+                  "route",
+                  "status_class",
+                  "requests_total",
+                  "duration_p95_ms"
+                ]
+              }
+            }
+          },
+          "required": [
+            "requests_total",
+            "errors_5xx_total",
+            "duration_p95_ms",
+            "buckets_ms",
+            "by_route"
+          ]
+        },
+        "db_pool": {
+          "type": "object",
+          "properties": {
+            "db_up": {
+              "type": "boolean"
+            },
+            "pool_type": {
+              "type": "string"
+            },
+            "size": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "checked_in": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "checked_out": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "overflow": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "db_up",
+            "pool_type",
+            "size",
+            "checked_in",
+            "checked_out",
+            "overflow"
+          ]
+        },
+        "sync": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "not_configured",
+                "unavailable",
+                "ok",
+                "stale",
+                "degraded"
+              ]
+            },
+            "last_success_age_seconds": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "latest_measurement_age_seconds": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_error_code": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_age_seconds": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "events_total": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "busy": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rate_limited": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "timeout": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "connection_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "provider_rate_limit": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "local_rate_limit": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "INVALID_RECORDS": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "INCOMPLETE_REPORT": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "SOURCE_DEGRADED": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "SYNC_INTERNAL_ERROR": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "SYNC_CONTROL_FAILED": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "OTHER": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "ok",
+                "busy",
+                "rate_limited",
+                "timeout",
+                "connection_failed",
+                "provider_rate_limit",
+                "local_rate_limit",
+                "INVALID_RECORDS",
+                "INCOMPLETE_REPORT",
+                "SOURCE_DEGRADED",
+                "SYNC_INTERNAL_ERROR",
+                "SYNC_CONTROL_FAILED",
+                "OTHER"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "last_success_age_seconds",
+            "latest_measurement_age_seconds",
+            "last_error_code",
+            "max_age_seconds",
+            "events_total"
+          ]
+        },
+        "disk": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "ok",
+                "warning",
+                "critical",
+                "error"
+              ]
+            },
+            "total_bytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "used_bytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "free_bytes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "free_ratio": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "total_bytes",
+            "used_bytes",
+            "free_bytes",
+            "free_ratio"
+          ]
+        },
+        "backup": {
+          "$ref": "#/$defs/BackupMarkerMetrics"
+        },
+        "restore": {
+          "$ref": "#/$defs/BackupMarkerMetrics"
+        },
+        "tls": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "not_configured",
+                "ok",
+                "warning",
+                "critical",
+                "error"
+              ]
+            },
+            "days_remaining": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "warning_days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "critical_days": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "status",
+            "days_remaining",
+            "warning_days",
+            "critical_days"
+          ]
+        },
+        "auth": {
+          "type": "object",
+          "properties": {
+            "events_total": {
+              "type": "object",
+              "properties": {
+                "login_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "rate_limited": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "forbidden": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unauthenticated": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalid_reset": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "invalid_current_password": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "login_failed",
+                "rate_limited",
+                "forbidden",
+                "unauthenticated",
+                "invalid_reset",
+                "invalid_current_password"
+              ]
+            }
+          },
+          "required": [
+            "events_total"
+          ]
+        },
+        "mail": {
+          "type": "object",
+          "properties": {
+            "events_total": {
+              "type": "object",
+              "properties": {
+                "delivered": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "setup_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "smtp_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "state_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "notification_failed": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "delivered",
+                "setup_failed",
+                "smtp_failed",
+                "state_failed",
+                "notification_failed"
+              ]
+            },
+            "queue": {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "not_configured",
+                    "ok",
+                    "degraded"
+                  ]
+                },
+                "deferred_to": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pending": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "oldest_age_seconds": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "status",
+                "deferred_to",
+                "pending",
+                "oldest_age_seconds"
+              ]
+            }
+          },
+          "required": [
+            "events_total",
+            "queue"
+          ]
+        }
+      },
+      "required": [
+        "api_up",
+        "collected_at",
+        "http",
+        "db_pool",
+        "sync",
+        "disk",
+        "backup",
+        "restore",
+        "tls",
+        "auth",
+        "mail"
+      ],
+      "additionalProperties": true
+    },
+    "BackupMarkerMetrics": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_configured",
+            "missing",
+            "invalid",
+            "stale",
+            "ok"
+          ]
+        },
+        "deferred_to": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_success_age_seconds": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_age_seconds": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "status",
+        "deferred_to",
+        "last_success_age_seconds",
+        "max_age_seconds"
+      ]
+    },
+    "VehicleDocumentLimits": {
+      "type": "object",
+      "properties": {
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "max_files_per_kind": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "photo_max_edge_px": {
+          "type": "integer",
+          "minimum": 128
+        }
+      },
+      "required": [
+        "max_file_bytes",
+        "max_files_per_kind",
+        "photo_max_edge_px"
+      ]
+    },
+    "VehiclePhotoState": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "none",
+            "quarantined",
+            "clean",
+            "rejected",
+            "scanner_unavailable"
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mime_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width_px": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height_px": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "available",
+        "version",
+        "status",
+        "code",
+        "mime_type",
+        "size_bytes",
+        "width_px",
+        "height_px",
+        "updated_at"
+      ]
+    },
+    "VehicleDocumentItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "inspection",
+            "insurance"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string",
+          "enum": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "quarantined",
+            "clean",
+            "rejected",
+            "scanner_unavailable"
+          ]
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        }
+      },
+      "required": [
+        "id",
+        "vehicle_id",
+        "kind",
+        "name",
+        "mime_type",
+        "size_bytes",
+        "status",
+        "available",
+        "code",
+        "version",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "VehicleDocumentsState": {
+      "type": "object",
+      "properties": {
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "card_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "inspection_due_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "insurance_due_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limits": {
+          "$ref": "#/$defs/VehicleDocumentLimits"
+        },
+        "photo": {
+          "$ref": "#/$defs/VehiclePhotoState"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VehicleDocumentItem"
+          }
+        }
+      },
+      "required": [
+        "vehicle_id",
+        "card_version",
+        "inspection_due_on",
+        "insurance_due_on",
+        "limits",
+        "photo",
+        "items"
+      ]
+    },
+    "VehiclePhotoDeleteResult": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "ok",
+        "photo_version"
+      ]
+    }
+  }
 }

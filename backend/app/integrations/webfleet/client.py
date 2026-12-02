@@ -4,6 +4,9 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from math import isfinite
 from time import monotonic
 from typing import Any
 
@@ -24,18 +27,31 @@ OBJECT_COLUMNS = (
     "standstill",
     "pos_time",
     "msgtime",
+    "postext",
 )
 VEHICLE_COLUMNS = ("objectuid", "objectno", "objectname", "licenseplatenumber", "vehicletype")
 HISTORY_COLUMNS = {
     "showTripReportExtern": (
         "tripid",
         "objectno",
+        "objectuid",
+        "tripmode",
         "start_time",
         "end_time",
         "distance",
         "duration",
+        "start_postext",
+        "end_postext",
     ),
-    "showStandStills": ("start_time", "end_time", "duration", "latitude", "longitude"),
+    "showStandStills": (
+        "objectuid",
+        "start_time",
+        "end_time",
+        "duration",
+        "latitude",
+        "longitude",
+        "postext",
+    ),
     "showTracks": ("pos_time", "latitude", "longitude", "speed", "odometer"),
 }
 REQUEST_INTERVALS = {
@@ -48,9 +64,18 @@ REQUEST_INTERVALS = {
 
 
 class WebfleetError(Exception):
-    def __init__(self, code: str, *, provider_code: int | None = None):
+    def __init__(
+        self,
+        code: str,
+        *,
+        provider_code: int | None = None,
+        retry_after_seconds: float | None = None,
+        retryable: bool = False,
+    ):
         self.code = code
         self.provider_code = provider_code
+        self.retry_after_seconds = retry_after_seconds
+        self.retryable = retryable
         # Never include a request URL, response body, account or credentials.
         super().__init__(
             f"WEBFLEET: {code}"
@@ -100,6 +125,23 @@ def _provider_code(response: httpx.Response) -> int | None:
     raise WebfleetError("invalid_response")
 
 
+def _retry_after_seconds(response: httpx.Response) -> float | None:
+    value = response.headers.get("Retry-After")
+    if not value:
+        return None
+    try:
+        delay = float(value)
+    except ValueError:
+        try:
+            retry_at = parsedate_to_datetime(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if retry_at.tzinfo is None:
+            retry_at = retry_at.replace(tzinfo=UTC)
+        delay = (retry_at - datetime.now(UTC)).total_seconds()
+    return delay if isfinite(delay) and delay > 0 else None
+
+
 class WebfleetClient:
     def __init__(
         self,
@@ -131,6 +173,19 @@ class WebfleetClient:
 
     async def fetch_vehicles(self) -> list[dict[str, Any]]:
         return await self._read("showVehicleReportExtern", VEHICLE_COLUMNS)
+
+    async def fetch_trip_history(self, object_uid: str, start: datetime, end: datetime):
+        params = {
+            "objectuid": object_uid,
+            "range_pattern": "ud",
+            "rangefrom_string": start.isoformat(timespec="seconds"),
+            "rangeto_string": end.isoformat(timespec="seconds"),
+        }
+        trips = await self._read(
+            "showTripReportExtern", HISTORY_COLUMNS["showTripReportExtern"], **params
+        )
+        stops = await self._read("showStandStills", HISTORY_COLUMNS["showStandStills"], **params)
+        return trips, stops
 
     async def probe_history(self, object_uid: str) -> dict[str, dict[str, Any]]:
         """One selected vehicle, today only; no personal driver fields or writes."""
@@ -186,9 +241,16 @@ class WebfleetClient:
         if response.status_code in (401, 403):
             raise WebfleetError("access_denied")
         if response.status_code == 429:
-            raise WebfleetError("provider_rate_limit")
+            raise WebfleetError(
+                "provider_rate_limit",
+                retry_after_seconds=_retry_after_seconds(response),
+            )
         if response.status_code != 200:
-            raise WebfleetError("http_error")
+            raise WebfleetError(
+                "http_error",
+                retry_after_seconds=_retry_after_seconds(response),
+                retryable=response.status_code in (408, 425) or response.status_code >= 500,
+            )
         code = _provider_code(response)
         if code is not None:
             raise WebfleetError("provider_error", provider_code=code)

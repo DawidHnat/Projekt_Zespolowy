@@ -1,0 +1,162 @@
+import { useEffect, useState } from "react";
+import { Route, Car, Gauge, FilePenLine, CircleHelp, ChevronRight, RefreshCw } from "lucide-react";
+import { EmptyState } from "../../../shared/components/EmptyState";
+import { api, ApiError } from "../../../shared/api/client";
+import type { MileagePeriod } from "../../../shared/api/generated/contracts";
+import { DatePicker } from "../../../shared/components/DatePicker";
+import { ListPagination } from "../../../shared/components/ListPagination";
+import { useAuth } from "../../auth/AuthProvider";
+import { VehiclePicker } from "../../fleet/components/VehiclePicker";
+import { initialPeriod, periodError } from "../model/mileage-period";
+import { previousDay, warsawDay } from "../model/trip-day";
+import { TripAnnotationEditor } from "./TripAnnotationEditor";
+import { TripCoverageNote } from "./TripCoverageNote";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
+
+const kmFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
+const kilometres = (value: number | null) => value === null ? "Brak danych" : `${kmFormat.format(value)} km`;
+
+export function MileagePage() {
+  const [initial] = useState(() => initialPeriod());
+  // Recomputed on render: the page may stay open past Warsaw midnight.
+  const today = warsawDay();
+  const { user } = useAuth();
+  const [from, setFrom] = useState(initial.from);
+  const [through, setThrough] = useState(initial.through);
+  const rangeError = periodError(from, through);
+  const [vehicle, setVehicle] = useState<{ id: string; name: string } | null>(null);
+  const vehicleId = vehicle?.id;
+  const [data, setData] = useState<MileagePeriod | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [recheck, setRecheck] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    // An invalid range or no vehicle means no active request: clear any pending status.
+    if (!vehicleId || rangeError) {
+      setLoading(false);
+      return;
+    }
+    const request = new AbortController();
+    const query = new URLSearchParams({
+      vehicle_id: vehicleId, from_day: from, through, page: String(page), page_size: String(pageSize),
+    });
+    setLoading(true);
+    setError("");
+    api<MileagePeriod>(`/trips/mileage?${query}`, { signal: request.signal })
+      .then(value => { if (!request.signal.aborted) setData(value); })
+      .catch((failure: unknown) => {
+        if (request.signal.aborted) return;
+        setError(failure instanceof ApiError && failure.status === 422
+          ? "Wybierz prawidłowy okres do 93 dni."
+          : withErrorReference("Nie można pobrać ewidencji.", failure));
+      })
+      .finally(() => { if (!request.signal.aborted) setLoading(false); });
+    return () => request.abort();
+  }, [vehicleId, from, through, page, pageSize, recheck, rangeError]);
+
+  const resetView = () => {
+    setData(null);
+    setError("");
+    setSelected(null);
+    setPage(1);
+  };
+  const edited = data?.items.find(trip => trip.id === selected);
+
+  const canEdit = user?.role === "editor" || user?.role === "admin";
+  const unknown = data?.total === 0 && data.coverage?.state !== "complete";
+  const stats = data ? [
+    { label: "Przejazdy w okresie", value: unknown ? "—" : data.total, hint: "Aktywne wpisy w wybranym zakresie", icon: Route },
+    { label: "Suma znanych kilometrów", value: kilometres(data.summary.known_km), hint: "Znane dystanse, bez wycofanych wpisów", icon: Gauge },
+    { label: "Brak celu", value: unknown ? "—" : data.summary.missing_purpose, hint: "Przejazdy do uzupełnienia", icon: FilePenLine },
+    { label: "Brak dystansu", value: unknown ? "—" : data.summary.missing_distance, hint: "Braki w danych źródłowych", icon: CircleHelp },
+  ] : [];
+
+  return <div className="mileage-page">
+    <section className="widget mileage-filters" aria-label="Filtry ewidencji">
+      <header className="mileage-section-heading">
+        <div><h2><Route size={19} aria-hidden="true" /> Ewidencja pojazdu</h2>
+          <p>Wybierz pojazd i okres, aby przejrzeć przejazdy i uzupełnić ich cele.</p></div>
+        <span className="mileage-tag">Raport pomocniczy</span>
+      </header>
+      <div className="mileage-filter-row">
+        <VehiclePicker selected={vehicle} disabled={dirty} compact
+          onSelect={next => { resetView(); setVehicle(next); }} />
+        <div className="mileage-dates">
+          <div><span>Od dnia</span><DatePicker label="Od dnia" value={from} required maxDate={through} disabled={dirty}
+            onChange={day => { if (day && day !== from) { resetView(); setFrom(day); } }} /></div>
+          <div><span>Do dnia</span><DatePicker label="Do dnia" value={through} required minDate={from} maxDate={today}
+            disabled={dirty} onChange={day => { if (day && day !== through) { resetView(); setThrough(day); } }} /></div>
+          <button className="button button-secondary" type="button" disabled={dirty} onClick={() => {
+            const yesterday = previousDay(today);
+            if (from === yesterday && through === yesterday) return;
+            resetView(); setFrom(yesterday); setThrough(yesterday);
+          }}>Wczoraj</button>
+        </div>
+      </div>
+      {dirty && <p className="mileage-help">Zapisz albo anuluj edycję przejazdu przed zmianą pojazdu lub okresu.</p>}
+      {rangeError && <p className="form-error" role="alert">{rangeError}</p>}
+    </section>
+
+    {!vehicle && <section className="widget mileage-intro">
+      <EmptyState icon={Car} title="Zacznij od wyboru pojazdu"
+        description="Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy." />
+      <p>Przejazdy pozostają zapisane w historii. Tutaj uzupełniasz ich cel i opis.</p>
+    </section>}
+    {loading && !rangeError && <p className="mileage-feedback" role="status">Pobieranie ewidencji…</p>}
+    {error && <div className="widget mileage-feedback" role="alert"><p><ErrorText message={error} /></p>
+      <button className="button button-secondary" type="button" onClick={() => setRecheck(value => value + 1)}>
+        <RefreshCw size={15} aria-hidden="true" /> Ponów odczyt
+      </button>
+    </div>}
+    {data && <section aria-label="Podsumowanie ewidencji" className="mileage-results" aria-busy={loading}>
+      <div className="mileage-section-heading">
+        <div><span className="eyebrow">WYBRANY POJAZD</span><h2>{vehicle?.name}</h2></div>
+        <span className="mileage-tag">{canEdit ? "Cele i opisy do edycji" : "Tylko odczyt"}</span>
+      </div>
+      <dl className="mileage-stats">{stats.map(({ label, value, hint, icon: Icon }) => <div className="widget" key={label}>
+        <dt><Icon size={17} aria-hidden="true" /><span>{label}<small>{hint}</small></span></dt><dd>{value}</dd>
+      </div>)}</dl>
+      <div className="mileage-coverage"><CircleHelp size={18} aria-hidden="true" /><div>
+        <TripCoverageNote coverage={data.coverage} />
+        <p>Okres do 93 dni. Przejazd jest liczony według dnia rozpoczęcia; braków źródła nie zastępujemy zerami.</p>
+      </div></div>
+      <div className={`mileage-content${edited ? " mileage-has-editor" : ""}`}>
+        <section className="widget mileage-log" aria-label="Zapisane przejazdy">
+          <header className="mileage-log-header"><div><h3>Przejazdy w okresie</h3>
+            <p>{canEdit ? "Wybierz wpis, aby uzupełnić cel i opis." : "Wybierz wpis, aby zobaczyć cel i opis."}</p></div>
+            {data.total > 0 && <span className="mileage-tag">{data.total} {({ one: "wpis", few: "wpisy", many: "wpisów", other: "wpisu" } as Record<string, string>)[new Intl.PluralRules("pl").select(data.total)]}</span>}
+          </header>
+          {!data.total && <EmptyState icon={Route}
+            title={data.coverage?.state === "complete" ? "Brak przejazdów w tym okresie." : "Historia nie jest jeszcze kompletna"}
+            description={data.coverage?.state === "complete" ? "Zmień okres lub wybierz inny pojazd." : "Brak przejazdów w dotychczas pobranych raportach. Część dni nie została jeszcze zsynchronizowana, więc wynik może być niepełny."} />}
+          {data.items.length > 0 && <ul className="mileage-trip-list" aria-label="Przejazdy w ewidencji">
+            {data.items.map(trip => <li key={trip.id}>
+              <button className="mileage-trip-row" type="button" aria-pressed={selected === trip.id}
+                disabled={dirty && selected !== trip.id} onClick={() => setSelected(trip.id)}>
+                <span className="mileage-trip-date"><strong>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "short" }).format(new Date(trip.start_at))}</strong>
+                  <small>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" }).format(new Date(trip.start_at))}</small></span>
+                <span className="mileage-trip-route"><strong>{trip.start_address || "Brak miejsca rozpoczęcia"}</strong>
+                  <span>→ {trip.end_address || "Brak miejsca zakończenia"}</span>
+                  <small className={trip.annotation.purpose ? "" : "mileage-missing"}>{trip.annotation.purpose || "Brak celu"}{!trip.driver_id && " · Brak kierowcy"}</small></span>
+                <strong className="mileage-trip-distance">{kilometres(trip.distance_km)}</strong>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+            </li>)}
+          </ul>}
+          {data.total > 0 && <ListPagination page={page} pageSize={pageSize} total={data.total}
+            loading={loading || dirty} label="Przejazdy w ewidencji"
+            onPage={next => { setData(null); setSelected(null); setPage(next); }}
+            onPageSize={size => { resetView(); setPageSize(size); }} />}
+        </section>
+        {edited && <aside className="widget mileage-editor"><TripAnnotationEditor key={edited.id} trip={edited}
+          canEdit={canEdit} onDirty={setDirty} onSaved={() => setRecheck(value => value + 1)} /></aside>}
+      </div>
+    </section>}
+  </div>;
+}

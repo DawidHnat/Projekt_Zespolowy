@@ -3,15 +3,41 @@
 * {
   box-sizing: border-box;
 }
+/* SCRUM-149: the canvas owns the colour and the root does not rubber-band.
+   The stable gutter keeps the shell still when a modal locks the page. */
+html {
+  background: var(--background);
+  overscroll-behavior-y: none;
+  scrollbar-gutter: stable;
+}
+html:has(dialog:modal) {
+  overflow: hidden;
+}
 body {
   margin: 0;
   min-width: 0;
-  background: var(--background);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+.app-error-fallback {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+.app-error-fallback h1 {
+  font-size: clamp(20px, 4vw, 28px);
+}
+.app-error-fallback p {
+  max-width: 34rem;
+  color: var(--muted);
 }
 button,
 input {
@@ -84,6 +110,7 @@ svg {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  overscroll-behavior: auto;
   z-index: 20;
 }
 .sidebar-brand {
@@ -141,6 +168,17 @@ svg {
 .nav-item:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
+.nav-item > svg {
+  flex-shrink: 0;
+}
+.nav-item-label {
+  display: grid;
+  min-width: 0;
+}
+.nav-item-label small {
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 .nav-item.active {
   background: var(--accent);
@@ -566,6 +604,7 @@ svg {
 }
 .table-scroll {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
 .vehicle-table {
   width: 100%;
@@ -732,6 +771,7 @@ svg {
 }
 .panel-content {
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   flex: 1;
 }
@@ -1016,7 +1056,6 @@ svg {
   .sidebar {
     transform: translateX(-100%);
     visibility: hidden;
-    overflow-y: auto;
     width: 235px;
     transition:
       transform 180ms ease,
