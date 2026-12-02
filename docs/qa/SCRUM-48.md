@@ -64,6 +64,14 @@ ponowienia na koncie oczekującym.
 
 ## Odbiór
 
+Poniższe przypadki należą do zbiorczej regresji sprintu w SCRUM-152.
+Decyzja PO z 30.11.2026: nie wymagamy osobnego ręcznego podpisu QA kont
+przed Gotowe kompletnej implementacji. Przed merge drugi developer ocenia
+pełny zakres, testy i aktualne wymagane CI. PO osobno rozlicza zakres Story.
+
+[Końcowa mapa kryteriów, dowodów i przejścia Story do Gotowe](SCRUM-48-final-review.md)
+skupia ocenę całego SCRUM-48 po dostarczeniu implementacji z #161.
+
 | Scenariusz | Oczekiwany dowód |
 | --- | --- |
 | Administrator tworzy konto i wprowadza pierwsze zmiany | Prawidłowe dane, konflikt z istniejącym loginem/e-mailem `409`, stara wersja `409`, brak hasła i tokenu w odpowiedzi panelu |

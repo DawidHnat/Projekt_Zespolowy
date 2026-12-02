@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../shared/api/client";
+import { withErrorReference } from "../../../shared/api/error-reference";
 import type { Alert, AlertList, Receipt } from "../../../shared/api/generated/contracts";
 import { browserPollingEnvironment, startPolling } from "../../../shared/api/polling";
 
@@ -45,8 +46,9 @@ export function useAlerts(read: ReadFilter, page: number, pageSize: number) {
         method: "PATCH", signal: controller.signal, body: JSON.stringify({ read: !alert.read_at }),
       });
       if (!controller.signal.aborted) setSaved(alert.read_at ? "Oznaczono jako nieprzeczytany." : "Oznaczono jako przeczytany.");
-    } catch {
-      if (!controller.signal.aborted) setWriteError("Nie udało się potwierdzić zapisu odczytu. Sprawdź bieżący stan i spróbuj ponownie.");
+    } catch (err) {
+      if (!controller.signal.aborted)
+        setWriteError(withErrorReference("Nie udało się potwierdzić zapisu odczytu. Sprawdź bieżący stan i spróbuj ponownie.", err));
     } finally {
       write.current = null;
       if (!controller.signal.aborted) { setSaving(null); setRevision(v => v + 1); }

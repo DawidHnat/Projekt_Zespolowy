@@ -4,6 +4,8 @@ import { api } from "../../shared/api/client";
 import { useAuth } from "./AuthProvider";
 import { ProfileEmailForm } from "./ProfileEmailForm";
 import { passwordChangeValidation, profileError, profileRole, type Profile } from "./profile-model";
+import { ErrorText } from "../../shared/components/ErrorText";
+import { withErrorReference } from "../../shared/api/error-reference";
 
 export function ProfilePage() {
   const auth = useAuth();
@@ -11,7 +13,7 @@ export function ProfilePage() {
   const mounted = useRef(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [revision, setRevision] = useState(0);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -27,10 +29,10 @@ export function ProfilePage() {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true); setLoadError(false);
+    setLoading(true); setLoadError("");
     api<Profile>("/auth/profile", { signal: controller.signal })
       .then(value => { if (!controller.signal.aborted) setProfile(value); })
-      .catch(() => { if (!controller.signal.aborted) setLoadError(true); })
+      .catch(err => { if (!controller.signal.aborted) setLoadError(withErrorReference("Nie można pobrać profilu.", err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [revision]);
@@ -60,7 +62,7 @@ export function ProfilePage() {
   };
   if (loading) return <section className="widget profile-card" role="status">Pobieranie profilu…</section>;
   if (loadError || !profile) return <section className="widget profile-card" role="alert">
-    <p>Nie można pobrać profilu.</p>
+    <p><ErrorText message={loadError || "Nie można pobrać profilu."} /></p>
     <button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button>
   </section>;
   return <div className="profile-page">
@@ -90,7 +92,7 @@ export function ProfilePage() {
         <label htmlFor={`${id}-confirm`}>Powtórz nowe hasło</label>
         <input id={`${id}-confirm`} type="password" autoComplete="new-password" required minLength={12} maxLength={1024}
           disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} />
-        {error && <p className="profile-error" role="alert">{error}</p>}
+        {error && <p className="profile-error" role="alert"><ErrorText message={error} /></p>}
         {notice && <p className="profile-success" role="status">{notice}</p>}
         <button className="button button-primary" disabled={busy}>{busy ? "Proszę czekać…" : "Zmień hasło"}</button>
       </form>
@@ -98,7 +100,7 @@ export function ProfilePage() {
     <section className="widget profile-card" aria-labelledby={`${id}-sessions`}>
       <h2 id={`${id}-sessions`}><LogOut size={20} aria-hidden="true" /> Aktywne sesje</h2>
       <p>Wyloguj wszystkie urządzenia, także to, z którego teraz korzystasz. Do kolejnego logowania będzie potrzebne hasło.</p>
-      {logoutError && <p className="profile-error" role="alert">{logoutError}</p>}
+      {logoutError && <p className="profile-error" role="alert"><ErrorText message={logoutError} /></p>}
       {confirmLogout ? <div className="profile-confirm" aria-label="Potwierdzenie wylogowania wszystkich sesji">
         <p>Czy wylogować wszystkie sesje tego konta?</p>
         <div className="profile-actions">
