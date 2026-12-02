@@ -108,7 +108,7 @@
 .usage-results p { margin: 0; }
 .usage-metrics { display: flex; flex-wrap: wrap; gap: 16px 24px; margin: 0; }
 .usage-metrics dd { margin: 4px 0 0; font-weight: 650; }
-.usage-table-wrap { overflow-x: auto; }
+.usage-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
 .usage-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
 .usage-table-wrap :is(th, td) { border-bottom: 1px solid var(--border); padding: 8px; }
 
