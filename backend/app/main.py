@@ -34,6 +34,7 @@ from app.modules.fleet.documents import (
     UnconfiguredMalwareScanner,
 )
 from app.modules.fleet.router import router as fleet_router
+from app.modules.fuel_cards.router import router as fuel_cards_router
 from app.modules.maintenance.router import router as maintenance_router
 from app.modules.preferences.router import router as preferences_router
 from app.modules.privacy.retention import router as privacy_retention_router
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(fleet_router)
     app.include_router(analytics_router)
     app.include_router(maintenance_router)
+    app.include_router(fuel_cards_router)
     app.include_router(trips_router)
     app.include_router(preferences_router)
     app.include_router(privacy_retention_router)
