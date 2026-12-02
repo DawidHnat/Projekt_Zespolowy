@@ -207,5 +207,6 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
   await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
   await page.goto("/#drivers");
   await expect(page.getByRole("heading", { name: "Kartoteka kierowców", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Dodaj kierowcę", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Dodaj kierowcę", exact: true })).toBeDisabled();
+  await expect(page.getByText("Masz dostęp tylko do odczytu.")).toBeVisible();
 });

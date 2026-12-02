@@ -900,7 +900,9 @@
               "description": null,
               "version": 1,
               "updated_at": null,
-              "updated_by": null
+              "updated_by": null,
+              "driver_id": null,
+              "driver": null
             },
             "geometry": null
           }
@@ -964,7 +966,9 @@
               "description": null,
               "version": 1,
               "updated_at": null,
-              "updated_by": null
+              "updated_by": null,
+              "driver_id": null,
+              "driver": null
             },
             "geometry": null
           }
@@ -1084,7 +1088,9 @@
           "description": null,
           "version": 1,
           "updated_at": null,
-          "updated_by": null
+          "updated_by": null,
+          "driver_id": null,
+          "driver": null
         },
         "geometry": null
       },
@@ -1128,7 +1134,9 @@
         "updated_by": {
           "id": "33333333-3333-4333-8333-333333333333",
           "display_name": "Użytkownik testowy"
-        }
+        },
+        "driver_id": null,
+        "driver": null
       },
       "error_example": {
         "status": 409,
