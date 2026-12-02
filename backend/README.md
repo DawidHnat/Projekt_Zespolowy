@@ -561,3 +561,28 @@ plus na początku i 7–20 cyfr, ze spacjami/nawiasami/kropkami/myślnikami.
   zanonimizowane kody zdarzeń auth i SMTP.
 - Szczegóły granic prywatności, uprawnień i retencji:
   [SCRUM-114 observability](../docs/security/SCRUM-114-observability.md).
+
+### Zgodność kategorii prawa jazdy z pojazdem (SCRUM-70)
+
+Migracja `0015_license_compatibility` dodaje do `vehicles` pola `gross_weight_kg` (DMC),
+`passenger_seats`, `vehicle_length_m`, `tows_heavy_trailer` oraz `required_category_override`,
+a do `trip_annotations` opcjonalne `driver_id`. Reguły macierzy
+`pl-2026-12-02-v2-proposal` ([macierz SCRUM-70](../docs/SCRUM-70-license-matrix.md),
+oczekująca na końcowe zatwierdzenie PO) rozróżniają stany `compatible`, `incompatible`
+oraz `unverified` (brak kategorii, DMC lub długości dla D1 nigdy nie daje `compatible`, a sama
+etykieta `"ciężarowy"` bez DMC pozostaje `unverified`). Potwierdzona niezgodność
+blokuje nowe przypisanie (`POST /api/v1/drivers/{id}/assignments`), przypisanie przy
+tworzeniu pojazdu oraz zmianę kierowcy w ewidencji (`PATCH /api/v1/trips/{id}/annotation`)
+błędem `409 LICENSE_INCOMPATIBLE`, nie usuwając historycznych przypisań i przejazdów.
+
+## Wspólny dziennik zmian (SCRUM-87)
+
+Chronione endpointy tylko do odczytu `GET /api/v1/audit/events` oraz `GET /api/v1/audit/actors`
+udostępniają paginowany ślad zmian kartoteki pojazdu (w tym 9 pól SCRUM-68), przebiegu ręcznego,
+dokumentów i zdjęć, kierowców, przypisań kierowca–pojazd, adnotacji podróży oraz operacji
+bezpieczeństwa kont i sesji. Wpisy powstają w jednej transakcji ze zmianą biznesową; tabela
+`audit_events` (migracja `0016_audit_events`, scalona w `0019_merge_audit_and_full_card`)
+ma bazodanowy wyzwalacz `append-only` blokujący `UPDATE` i `DELETE`.
+Import WEBFLEET jest oznaczony `actor_type = "import"`. Hasła, tokeny, klucze API, PIN, pełne
+numery kart i surowe współrzędne GPS są wykluczone białą listą pól.
+[Polityka bezpieczeństwa i retencji](../docs/security/SCRUM-87-audit-log.md).
