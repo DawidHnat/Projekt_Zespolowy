@@ -29,3 +29,17 @@ aktualnym 112433 (1433 km od wymiany), starszy wpis, brak/stary odometr,
 niezmienny pomiar źródła, retry/konflikt, role/obce źródło, globalną kolejność
 przed stronami. Wymagane TEST_DATABASE_URL wskazuje izolowany localhost
 fleet_flow_test*. Testy nie używają żywych integracji.
+
+## Dostarczenie do main — 2.12.2026
+
+PR #228 scalono do `fix/SCRUM-191-python313-image` jako `60429bd` już po
+scaleniu #230 do `main`. Dlatego status Merged #228 nie oznaczał dostarczenia
+API do main. Przyrost obejmuje oryginalne commity `38485ff` i `ac213ad`;
+ich historia i autorstwo pozostają zachowane.
+
+Gałąź `feat/SCRUM-189-oil-api-main` integruje ten sam zakres API z aktualnym
+`main`. UI Serwisu (SCRUM-190) oraz karty paliwowe mają osobne przyrosty;
+ten PR nie zamyka całego SCRUM-41. Po niezależnym review, zielonym CI i merge
+API do main można przestawić bazę zależnych przyrostów na main. Odczyt
+publicznej wersji, wdrożenie i smoke są dowodami dostarczenia po merge,
+nie wynikiem samego przygotowania tej gałęzi.

@@ -7,6 +7,7 @@ import { PasswordResetForm } from "./PasswordResetForm";
 import { EmailChangeConfirmation } from "./EmailChangeConfirmation";
 import { activationTokenFromHash, emailTokenFromHash, resetTokenFromHash } from "./reset-model";
 import { api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
 import { ErrorText } from "../../shared/components/ErrorText";
 
 export function AuthGate({ children }: { children: ReactNode }) {
@@ -89,6 +90,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         onCancel={leaveReset}
         onDone={() => {
           leaveReset();
+          setForgot(false);
+          setError(null);
           setNotice("Hasło zostało zmienione. Zaloguj się nowym hasłem.");
         }}
       />
@@ -135,9 +138,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         );
       } else await auth.login(username, password);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Logowanie nie powiodło się.",
-      );
+      setError(authErrorMessage(err, {
+        VALIDATION_ERROR: forgot ? "Sprawdź wpisany login." : "Sprawdź login i hasło.",
+      }));
     } finally {
       setPassword("");
       setBusy(false);
