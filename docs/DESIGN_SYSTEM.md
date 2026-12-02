@@ -59,16 +59,20 @@ Nowy wariant komponentu dopisuj wspólnie, zamiast kopiować style do modułu.
 ## Ekran logowania
 
 `AuthGate` korzysta ze wspólnego `Brand` i tokenów kolorów. Kompozycja łączy
-kartę formularza z nieprzezroczystym tłem i statyczną ilustrację trasy w SVG;
-gradienty używają tokenów marki/motywu, bez tapet konta ani zdalnych obrazów.
+kartę formularza z nieprzezroczystym tłem i publiczną ilustrację mapy tras
+przekazaną przez PO (SCRUM-195), lokalnie w `public/images/login-route-map.png`.
+Dekoracyjne tło jest przygaszone w ciemnym motywie i nie używa tapety konta
+ani zdalnych obrazów. Przycisk `login-submit` ma jednolitą powierzchnię
+z tokenów `--text` / `--surface`, także w materiale szkła; subtelny hover
+i fokus pozostają widoczne bez połysku.
 Na małych ekranach treść układa się pionowo w kolejności: znak marki, karta
-logowania, opis, ilustracja. Pierwsze pole jest widoczne bez przewijania
+logowania, opis. Pierwsze pole jest widoczne bez przewijania
 (sprawdzone od 320×400 i 568×320), a na niskich ekranach karta ukrywa ozdobną
 ikonę i powtórzony opis. Kolejność w DOM się nie zmienia, więc Tab prowadzi
 od znaku marki prosto do pól. Treść pozostaje przewijalna przy otwartej
 klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
-z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast zastępuje gradient jednolitym
-tłem i ukrywa ilustrację; grafika nie ma animacji.
+z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
+tło i ukrywa ilustrację; grafika nie ma animacji.
 
 ## Komponenty i rejestr
 
