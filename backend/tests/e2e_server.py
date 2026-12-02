@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import uvicorn
 from alembic import command
 from alembic.config import Config
+from cryptography.fernet import Fernet
 from sqlalchemy import create_engine, delete, select, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -26,6 +27,8 @@ from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, U
 from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.fleet.sync import account_key
+from app.modules.fuel_cards.models import CardAssignment, CardAudit, CardMutation, FuelCard
+from app.modules.maintenance.models import OilChange, OilMutation, OilPlan
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
 from app.modules.trips.models import (
@@ -265,6 +268,10 @@ def main():
         return
     if sys.argv[1:] == ["reset-case"]:
         with Session(engine) as session:
+            for model in (CardMutation, CardAudit, CardAssignment, FuelCard):
+                session.execute(delete(model))
+            for model in (OilMutation, OilChange, OilPlan):
+                session.execute(delete(model))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
@@ -284,6 +291,7 @@ def main():
             measurement = session.get(Measurement, VEHICLE)
             measurement.position_at = measurement.received_at = datetime.now(UTC)
             measurement.standing_still = True
+            measurement.odometer_km = Decimal("1234.5")
             session.commit()
         source_state(engine, "ok")
         engine.dispose()
@@ -343,6 +351,14 @@ def main():
                         driver_id=person.id, vehicle_id=VEHICLE, started_at=datetime.now(UTC)
                     )
                 )
+            session.commit()
+        engine.dispose()
+        return
+    if sys.argv[1:] == ["oil-case"]:
+        with Session(engine) as session:
+            measurement = session.get(Measurement, VEHICLE)
+            measurement.odometer_km = Decimal("112433")
+            measurement.position_at = measurement.received_at = datetime.now(UTC)
             session.commit()
         engine.dispose()
         return
@@ -407,7 +423,12 @@ def main():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     command.upgrade(config, "head")
     seed(engine)
-    settings = Settings(database_url, origins=("http://127.0.0.1:54173",), webfleet_account=ACCOUNT)
+    settings = Settings(
+        database_url,
+        origins=("http://127.0.0.1:54173",),
+        webfleet_account=ACCOUNT,
+        fuel_pin_keys=(Fernet.generate_key().decode(),),
+    )
     app = create_app(settings, engine=engine)
     install_account_mail_fixture(app)
     uvicorn.run(app, host="127.0.0.1", port=58000, access_log=False)
