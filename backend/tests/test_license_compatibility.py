@@ -390,6 +390,56 @@ def test_api_blocks_incompatible_assignments_trip_annotations_and_manual_vehicle
         == HISTORICAL_ASSIGNMENT_WARNING
     )
 
+    # Deactivate c_driver: editing purpose/description of the historical trip while keeping
+    # the same driver_id MUST succeed (200), whereas switching to another inactive driver MUST 404.
+    deactivated = client.patch(
+        f"/api/v1/drivers/{c_driver['id']}",
+        headers=ORIGIN,
+        json={"version": downgraded_driver.json()["version"], "active": False},
+    )
+    assert deactivated.status_code == 200
+    other_inactive = client.post(
+        "/api/v1/drivers",
+        headers=ORIGIN,
+        json={
+            "first_name": "Marek",
+            "last_name": "Nieaktywny",
+            "identifier": "SYN-DRV-INACT",
+            "categories": ["C"],
+        },
+    ).json()
+    assert (
+        client.patch(
+            f"/api/v1/drivers/{other_inactive['id']}",
+            headers=ORIGIN,
+            json={"version": other_inactive["version"], "active": False},
+        ).status_code
+        == 200
+    )
+    keep_driver_patch = client.patch(
+        f"/api/v1/trips/{trip_id}/annotation",
+        headers=ORIGIN,
+        json={
+            "version": persisted_trip["annotation"]["version"],
+            "purpose": "Korekta celu historycznego",
+            "driver_id": c_driver["id"],
+        },
+    )
+    assert keep_driver_patch.status_code == 200
+    assert keep_driver_patch.json()["purpose"] == "Korekta celu historycznego"
+    assert keep_driver_patch.json()["driver_id"] == c_driver["id"]
+
+    switch_to_inactive = client.patch(
+        f"/api/v1/trips/{trip_id}/annotation",
+        headers=ORIGIN,
+        json={
+            "version": keep_driver_patch.json()["version"],
+            "purpose": "Próba zmiany na nieaktywnego",
+            "driver_id": other_inactive["id"],
+        },
+    )
+    assert switch_to_inactive.status_code == 404
+
 
 def test_migration_0015_blocks_lossy_downgrade_on_postgres():
     db_url = os.environ.get("TEST_DATABASE_URL")

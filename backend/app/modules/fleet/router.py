@@ -962,11 +962,18 @@ def link_manual_vehicle_to_source(
         saved_uid = source_vehicle.external_uid
         saved_number = source_vehicle.number
         for optional_field in (
+            "license_plate",
             "vehicle_type",
             "make",
             "model",
             "year",
             "vin",
+            "fuel_type",
+            "leasing_company",
+            "leasing_contract_no",
+            "leasing_end_on",
+            "inspection_due_on",
+            "insurance_due_on",
             "gross_weight_kg",
             "passenger_seats",
             "vehicle_length_m",
@@ -983,6 +990,14 @@ def link_manual_vehicle_to_source(
         ):
             if getattr(vehicle, optional_field) is None:
                 setattr(vehicle, optional_field, getattr(source_vehicle, optional_field))
+        if (
+            vehicle.manual_odometer_km is None
+            and vehicle.manual_odometer_date is None
+            and source_vehicle.manual_odometer_km is not None
+            and source_vehicle.manual_odometer_date is not None
+        ):
+            vehicle.manual_odometer_km = source_vehicle.manual_odometer_km
+            vehicle.manual_odometer_date = source_vehicle.manual_odometer_date
         if not vehicle.tows_heavy_trailer and source_vehicle.tows_heavy_trailer:
             vehicle.tows_heavy_trailer = True
 

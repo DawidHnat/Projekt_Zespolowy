@@ -267,8 +267,10 @@ def patch_annotation(
 ):
     trip = scoped_trip(session, request, trip_id, lock=False)
     source = account_key(request.app.state.settings.webfleet_account)
+    vehicle = None
     selected_driver = None
-    if "driver_id" in body.model_fields_set and body.driver_id is not None:
+    driver_provided = "driver_id" in body.model_fields_set and body.driver_id is not None
+    if driver_provided:
         # Canonical lock order shared with fleet/drivers:
         # Vehicle -> Driver -> Trip -> TripAnnotation.
         vehicle = session.scalar(
@@ -284,23 +286,10 @@ def patch_annotation(
             .where(
                 Driver.id == body.driver_id,
                 Driver.source_account == source,
-                Driver.active.is_(True),
             )
             .with_for_update()
             .execution_options(populate_existing=True)
         )
-        if selected_driver is None:
-            raise ApiError(404, "NOT_FOUND", "Wybrany kierowca jest niedostępny")
-        driver_cats = list(
-            session.scalars(
-                select(DriverCategory.category).where(
-                    DriverCategory.driver_id == selected_driver.id
-                )
-            ).all()
-        )
-        comp = evaluate_driver_vehicle(driver_cats, vehicle)
-        if comp["status"] == "incompatible":
-            raise ApiError(409, "LICENSE_INCOMPATIBLE", comp["message"])
     trip = scoped_trip(session, request, trip_id, lock=True)
     annotation = session.scalar(
         select(TripAnnotation)
@@ -313,6 +302,20 @@ def patch_annotation(
         raise ApiError(
             409, "VERSION_CONFLICT", "Notatka została zmieniona. Odczytaj bieżącą wersję"
         )
+    current_driver_id = annotation.driver_id if annotation else None
+    if driver_provided and body.driver_id != current_driver_id:
+        if selected_driver is None or not selected_driver.active:
+            raise ApiError(404, "NOT_FOUND", "Wybrany kierowca jest niedostępny")
+        driver_cats = list(
+            session.scalars(
+                select(DriverCategory.category).where(
+                    DriverCategory.driver_id == selected_driver.id
+                )
+            ).all()
+        )
+        comp = evaluate_driver_vehicle(driver_cats, vehicle)
+        if comp["status"] == "incompatible":
+            raise ApiError(409, "LICENSE_INCOMPATIBLE", comp["message"])
     if annotation is None:
         annotation = TripAnnotation(trip_id=trip.id)
         session.add(annotation)
