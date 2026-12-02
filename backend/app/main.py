@@ -28,6 +28,11 @@ from app.modules.auth.reset import router as reset_router
 from app.modules.auth.router import router as auth_router
 from app.modules.drivers.access_logs import protect_driver_access_logs
 from app.modules.drivers.router import router as drivers_router
+from app.modules.fleet.documents import (
+    PrivateAttachmentStore,
+    UnconfiguredAttachmentStore,
+    UnconfiguredMalwareScanner,
+)
 from app.modules.fleet.router import router as fleet_router
 from app.modules.fleet.search import router as search_router
 from app.modules.fleet.sync import sync_worker
@@ -78,13 +83,19 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.state.sessions = make_sessions(engine)
     app.state.webfleet_settings = None
     app.state.metrics = metrics
+    app.state.attachment_store = (
+        PrivateAttachmentStore(settings.upload_storage_dir)
+        if settings.upload_storage_configured and settings.upload_storage_dir
+        else UnconfiguredAttachmentStore()
+    )
+    app.state.malware_scanner = UnconfiguredMalwareScanner()
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.origins),
         allow_credentials=True,
         allow_methods=["DELETE", "GET", "POST", "PATCH", "PUT"],
-        allow_headers=["Content-Type", CORRELATION_HEADER],
-        expose_headers=[CORRELATION_HEADER],
+        allow_headers=["Content-Type", CORRELATION_HEADER, "X-Upload-Filename"],
+        expose_headers=[CORRELATION_HEADER, "Content-Disposition", "ETag"],
     )
     register_handlers(app)
     app.include_router(auth_router)
