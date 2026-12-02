@@ -49,6 +49,15 @@ export type OilChange = { "id": string; "performed_day": string; "odometer_km": 
 export type OilMutationResult = { "version": number; };
 export type OilServiceList = { "items": Array<OilService>; "total": number; "page": number; "page_size": number; };
 export type OilHistory = { "items": Array<OilChange>; "total": number; "page": number; "page_size": number; };
+export type FuelCard = { "id": string; "identifier": string; "name": string; "operator": string; "status": "active" | "inactive" | "blocked"; "kind": "vehicle" | "canister" | "other"; "last_four": string | null; "vehicle_name": string | null; "license_plate": string | null; "vehicle_id": string | null; "expires_on": string | null; "expired": boolean; "archived": boolean; "has_pin": boolean; "version": number; "created_at": string; "updated_at": string; };
+export type FuelCardMutation = { "id": string; "version": number; };
+export type FuelOperators = { "items": Array<string>; "pin_enabled": boolean; };
+export type FuelAssignment = { "id": string; "vehicle_id": string; "vehicle_name": string; "license_plate": string | null; "started_at": string; "ended_at": string | null; "author": string; };
+export type FuelAudit = { "action": string; "author": string; "occurred_at": string; };
+export type FuelPinReveal = { "pin": string; };
+export type FuelCardList = { "items": Array<FuelCard>; "total": number; "page": number; "page_size": number; };
+export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": number; "page": number; "page_size": number; };
+export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -90,4 +99,14 @@ export type Responses = {
   "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
   "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
   "GET /maintenance/oil/{vehicle_id}": OilService;
+  "GET /fuel-cards": FuelCardList;
+  "GET /fuel-cards/operators": FuelOperators;
+  "GET /fuel-cards/{card_id}": FuelCard;
+  "POST /fuel-cards": FuelCardMutation;
+  "PUT /fuel-cards/{card_id}": FuelCardMutation;
+  "GET /fuel-cards/{card_id}/assignments": FuelAssignmentList;
+  "GET /fuel-cards/{card_id}/access-log": FuelAuditList;
+  "PUT /fuel-cards/{card_id}/pin": FuelCardMutation;
+  "DELETE /fuel-cards/{card_id}/pin": FuelCardMutation;
+  "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
 };

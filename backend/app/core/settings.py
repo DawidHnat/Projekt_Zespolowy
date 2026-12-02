@@ -38,6 +38,7 @@ class Settings:
     tls_warning_days: int = 21
     tls_critical_days: int = 7
     disk_path: str = "."
+    fuel_pin_keys: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def local_api_docs(self) -> bool:
@@ -96,5 +97,26 @@ class Settings:
             tls_cert_path=values.get("TLS_CERT_PATH", "").strip(),
             tls_warning_days=_seconds(values, "TLS_WARNING_DAYS", 21, 1, 365),
             tls_critical_days=_seconds(values, "TLS_CRITICAL_DAYS", 7, 1, 365),
+            fuel_pin_keys=_fuel_pin_keys(values),
             disk_path=values.get("FLEET_FLOW_DISK_PATH", ".").strip() or ".",
         )
+
+
+def _fuel_pin_keys(values):
+    from cryptography.fernet import Fernet
+
+    try:
+        keys = json.loads(values.get("FUEL_CARD_PIN_KEYS", "[]") or "[]")
+        if (
+            not isinstance(keys, list)
+            or len(keys) > 4
+            or any(not isinstance(key, str) for key in keys)
+        ):
+            raise ValueError
+        for key in keys:
+            Fernet(key)
+        return tuple(keys)
+    except (ValueError, TypeError):
+        raise ConfigurationError(
+            "FUEL_CARD_PIN_KEYS: wymagana lista poprawnych kluczy szyfrujących"
+        ) from None

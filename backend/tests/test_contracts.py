@@ -295,6 +295,59 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
             "scope": "oil",
         },
     )
+    import secrets
+    from dataclasses import replace
+
+    from cryptography.fernet import Fernet
+
+    app.state.settings = replace(
+        app.state.settings, fuel_pin_keys=(Fernet.generate_key().decode(),)
+    )
+    check("GET", "/fuel-cards/operators")
+    created = check(
+        "POST",
+        "/fuel-cards",
+        expected=201,
+        json={
+            "request_id": str(uuid4()),
+            "identifier": "synthetic-contract-card",
+            "operator": "MOL",
+            "last_four": "0012",
+            "vehicle_id": vehicle,
+        },
+    )
+    identity = created["id"]
+    check("GET", "/fuel-cards")
+    check("GET", "/fuel-cards/{card_id}", f"/fuel-cards/{identity}")
+    check(
+        "PUT",
+        "/fuel-cards/{card_id}",
+        f"/fuel-cards/{identity}",
+        json={
+            "version": 1,
+            "request_id": str(uuid4()),
+            "identifier": "synthetic-contract-card",
+            "operator": "MOL",
+            "last_four": "0012",
+            "vehicle_id": vehicle,
+        },
+    )
+    check("GET", "/fuel-cards/{card_id}/assignments", f"/fuel-cards/{identity}/assignments")
+    pin_value = "".join(str(secrets.randbelow(10)) for _ in range(4))
+    check(
+        "PUT",
+        "/fuel-cards/{card_id}/pin",
+        f"/fuel-cards/{identity}/pin",
+        json={"version": 2, "request_id": str(uuid4()), "pin": pin_value},
+    )
+    check("POST", "/fuel-cards/{card_id}/pin/reveal", f"/fuel-cards/{identity}/pin/reveal")
+    check(
+        "DELETE",
+        "/fuel-cards/{card_id}/pin",
+        f"/fuel-cards/{identity}/pin",
+        json={"version": 3, "request_id": str(uuid4())},
+    )
+    check("GET", "/fuel-cards/{card_id}/access-log", f"/fuel-cards/{identity}/access-log")
     check("POST", "/auth/logout")
     check(
         "POST", "/auth/password/request", json={"username": "nonexistent-synthetic-contract-user"}
