@@ -8,7 +8,7 @@ import anyio
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -1223,10 +1223,11 @@ def restore_vehicle(
 
 
 def _find_vehicle_for_documents(session: Session, source: str, vehicle_id: UUID, *, lock: bool):
+    # Do not filter out active=False when archived=False: a vehicle restored after
+    # archive -> deactivating sync -> restore keeps its saved document/photo history.
     stmt = select(Vehicle).where(
         Vehicle.id == vehicle_id,
         Vehicle.source_account == source,
-        or_(Vehicle.active.is_(True), Vehicle.archived.is_(True)),
     )
     if lock:
         stmt = stmt.with_for_update()
