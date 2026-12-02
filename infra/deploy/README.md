@@ -30,10 +30,29 @@ Nie ma domyślnych kont aplikacji. WEBFLEET pozostaje wyłączony.
 
 `CI` działa dla **każdego PR**, także zmieniającego wyłącznie dokumentację,
 oraz każdego pushu do `main`. Nie ma filtrów `paths`. Kontrola `Required CI`
-przechodzi tylko po udanej budowie frontendu, obrazu backendu i testach obu
-wersji Pythona.
+przechodzi tylko po udanej budowie frontendu, obrazu backendu i przejściu
+testów backendu na Pythonie 3.12, 3.13 i 3.15.
 Wymagaj jej w ochronie `main`; nazwy tej kontroli nie zmieniaj bez aktualizacji
 reguły. CI nie korzysta z kont WEBFLEET, SMTP ani danych klientów.
+
+### Runtime Python 3.15 i powrót do 3.13 (PR #127)
+
+Obraz używa przypiętego digestem `python:3.15-alpine` i zachowuje
+`apk upgrade --no-cache`. `Backend image` sprawdza rzeczywisty interpreter
+3.15, użytkownika non-root, import aplikacji/psycopg oraz hashowanie Argon2
+wewnątrz zbudowanego obrazu Alpine. Następnie wykonuje testy PostgreSQL/Caddy
+i skan HIGH/CRITICAL. Pełny pytest obejmuje 3.12, 3.13 i 3.15; `Required CI`
+agreguje wynik całej macierzy. Nie zmieniono wymaganej nazwy `Backend (3.13)`.
+
+Przed wdrożeniem zachowaj obraz i manifesty bieżącego wydania 3.13.
+Poprzednia baza to
+`python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e`
+z aktualizacjami APK. Sam digest bazy nie zastępuje pełnego obrazu aplikacji.
+W razie błędu startu/readiness istniejący `deploy.sh` przywraca poprzednie
+wydanie wraz z jego zachowanym obrazem i środowiskiem. Celowy późniejszy
+rollback wymaga procedury `--allow-rollback` opisanej poniżej i sprawdzenia
+zgodności schematu oraz zapisów. Ten PR nie dodaje migracji. Nie przebudowuj
+starej wersji z ruchomego tagu ani nie zastępuj obrazu na serwerze ręcznie.
 
 Po pushu do `main` i zielonym CI job wdrożenia pobiera frontend i przeskanowany
 obraz backendu dla tego samego commita. Dołącza plik środowiska dopiero w jobie
@@ -109,6 +128,17 @@ Przed rozpakowaniem artefaktu i jakąkolwiek zmianą stanu serwera (`releases/`,
   docelowym SHA oraz kopia bazy), a następnie jawnego wywołania na serwerze z
   flagą `--allow-rollback` (lub `FLEET_FLOW_ALLOW_ROLLBACK=1`). Standardowy klucz
   SSH CI nie przekazuje tej flagi automatycznie.
+- **Pojazdy ręczne (`SCRUM-85`, migracja `0013_manual_vehicles`):** przed `SCRUM-85`
+  żaden commit w `main` nie zawierał filtra `Vehicle.is_manual.is_(False)` w
+  `backend/app/modules/fleet/sync.py`. Cofnięcie obrazu aplikacji poniżej wydania
+  `SCRUM-85` przy aktywnych pojazdach ręcznych (`is_manual = true`, `external_uid IS NULL`)
+  spowodowałoby potraktowanie ich przez starszy synchronizator jako brakujących w
+  raporcie WEBFLEET (`INCOMPLETE_REPORT`). Gdy w bazie istnieją aktywne pojazdy
+  ręczne, nie cofamy aplikacji poniżej wydania zawierającego `SCRUM-85` ani nie
+  cofamy schematu poniżej `0013_manual_vehicles`; obowiązującą procedurą naprawczą
+  jest wdrożenie poprawki w przód (**forward fix**) na schemacie `0013+` (w razie
+  awarii integracji zewnętrznej synchronizację można tymczasowo wstrzymać przez
+  `DEV_WEBFLEET_SYNC_ENABLED=false` bez utraty ręcznych kartotek).
 
 ## Jednorazowe przygotowanie przez administratora
 
