@@ -558,3 +558,13 @@ Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koni
 cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
 dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
 To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
+
+## Rejestr kart paliwowych — SCRUM-193
+
+Osobna sekcja nawigacji używa `WidgetFrame`, `ListPagination`, `DatePicker`
+i wspólnego `VehiclePicker`. `FuelCardPreview` otrzymuje wyłącznie jawne pola
+podglądu; panel PIN jest osobny i nie przekazuje sekretu do kart ani układu.
+Rejestr ma własne preferencje konta (`fuel-cards`), niezależne od Pulpitu
+oraz Pojazdów, z profilami desktop/compact. Kafelki mają trzy rozmiary;
+lista zachowuje gęstość tekstową. Przesuwanie działa przyciskami klawiatury,
+a nie wyłącznie przeciąganiem. Nie dodaje nowego kafelka do Pulpitu.
