@@ -1,6 +1,7 @@
 import {
   Bell,
   CarFront,
+  ChartColumn,
   BookOpen,
   CreditCard,
   LayoutDashboard,
@@ -8,6 +9,8 @@ import {
   Users,
   Wrench,
   Settings,
+  UserCog,
+  UserRound,
 } from "lucide-react";
 
 // Page IDs are independent of the persisted dashboard layout groups.
@@ -45,23 +48,13 @@ export const sections = [
     id: "mileage",
     title: "Ewidencja przebiegu",
     icon: BookOpen,
-    description: "Kilometrówka i dokumentowanie przebiegu pojazdów.",
-    placeholder: {
-      title: "Każdy kilometr na swoim miejscu",
-      description:
-        "Tu przygotujesz ewidencję przebiegu: daty, trasy, cele przejazdów i kilometry przypisane do pojazdu.",
-    },
+    description: "Zapisane przejazdy, cele i suma kilometrów pojazdu za okres.",
   },
   {
     id: "drivers",
     title: "Kierowcy",
     icon: Users,
-    description: "Osoby prowadzące pojazdy i ich przypisania.",
-    placeholder: {
-      title: "Zespół za kierownicą",
-      description:
-        "Tu znajdzie się lista kierowców, ich dane i przypisania do pojazdów, gotowa do rozbudowy wraz z zespołem.",
-    },
+    description: "Ręczna kartoteka kierowców, kontakt i historia przypisań.",
   },
   {
     id: "fuel-cards",
@@ -75,15 +68,28 @@ export const sections = [
     },
   },
   {
+    id: "analytics",
+    title: "Analityka",
+    icon: ChartColumn,
+    description: "Porównaj dystans, przejazdy i dni aktywne pojazdów.",
+  },
+  {
     id: "alerts",
     title: "Alerty",
     icon: Bell,
-    description: "Zdarzenia i powiadomienia wymagające uwagi.",
-    placeholder: {
-      title: "Ważne zdarzenia pod ręką",
-      description:
-        "Tu pojawią się alerty floty, ich statusy i reguły powiadomień, aby łatwo odnaleźć sprawy wymagające reakcji.",
-    },
+    description: "Przekroczenia dziennego dystansu, reguły i Twój stan odczytu.",
+  },
+  {
+    id: "profile",
+    title: "Profil",
+    icon: UserRound,
+    description: "Twoje konto, hasło i bezpieczeństwo sesji.",
+  },
+  {
+    id: "users",
+    title: "Użytkownicy",
+    icon: UserCog,
+    description: "Dodawaj konta, wysyłaj zaproszenia i zarządzaj dostępem.",
   },
   {
     id: "settings",
@@ -99,7 +105,6 @@ export type AppSectionId = AppSection["id"];
 const legacySections: Record<string, AppSectionId> = {
   fleet: "map",
   trips: "mileage",
-  analytics: "dashboard",
 };
 
 export function sectionFromHash(hash: string): AppSectionId {

@@ -3,10 +3,12 @@ import { CarFront, Users, Wrench, Route, X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
 import { statusLabels, type Vehicle } from "../model/types";
+import { VehicleCardDetails } from "./VehicleCardDetails";
 import { VehiclePhoto } from "./VehiclePhoto";
 import { EmptyState } from "../../../shared/components/EmptyState";
-import { TripDayPicker } from "../../trips/components/TripDayPicker";
+import { VehicleTrips } from "../../trips/components/VehicleTrips";
 import { useTripDay } from "../../trips/model/useTripDay";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 const tabs = [
   {
@@ -39,10 +41,12 @@ const tabs = [
   },
 ] as const;
 
-function VehicleDetailsContent({ vehicle }: { vehicle: Vehicle }) {
+function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave }: {
+  vehicle: Vehicle; unsaved: boolean; onUnsaved: (value: boolean) => void; mayLeave: () => boolean;
+}) {
   const [active, setActive] = useState(0);
   const id = useId();
-  const day = useTripDay();
+  const day = useTripDay(unsaved);
   const current = tabs[active];
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next: number;
@@ -52,6 +56,7 @@ function VehicleDetailsContent({ vehicle }: { vehicle: Vehicle }) {
     else if (event.key === "End") next = tabs.length - 1;
     else return;
     event.preventDefault();
+    if (unsaved && !mayLeave()) return;
     setActive(next);
     document.getElementById(`${id}-tab-${tabs[next].id}`)?.focus();
   };
@@ -70,7 +75,7 @@ function VehicleDetailsContent({ vehicle }: { vehicle: Vehicle }) {
             aria-selected={index === active}
             aria-controls={`${id}-panel-${tabId}`}
             tabIndex={index === active ? 0 : -1}
-            onClick={() => setActive(index)}
+            onClick={() => { if (index === active || !unsaved || mayLeave()) setActive(index); }}
             onKeyDown={(event) => onKeyDown(event, index)}
           >
             <Icon size={16} aria-hidden="true" />
@@ -90,20 +95,24 @@ function VehicleDetailsContent({ vehicle }: { vehicle: Vehicle }) {
         >
           {index === active && (
             <>
-              {current.id === "trips" && (
-                <TripDayPicker
-                  value={day.value}
+              {current.id === "trips" ? (
+                <VehicleTrips
+                  vehicleId={vehicle.id}
+                  day={day.value}
                   today={day.today}
-                  onChange={day.select}
-                  label="Dzień podróży pojazdu"
+                  onDay={day.select}
+                  onUnsaved={onUnsaved}
                 />
-              )}
+              ) : current.id === "vehicle" ? (
+                <VehicleCardDetails vehicle={vehicle} onUnsaved={onUnsaved} />
+              ) : <>
               <EmptyState
                 icon={current.icon}
                 title={current.heading}
                 description={current.description}
               />
               <span className="vehicle-details-pending">W przygotowaniu</span>
+              </>}
             </>
           )}
         </section>
@@ -117,6 +126,8 @@ export function VehicleDetailsDialog() {
   const preferences = useVehiclePreferences();
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const [unsaved, setUnsaved] = useState(false);
+  const mayLeave = () => !unsaved || window.confirm("Masz niezapisane zmiany. Odrzucić zmiany?");
   const vehicle = fleet.selected?.id === fleet.selectedId ? fleet.selected : null;
   useEffect(() => {
     const dialog = ref.current;
@@ -129,7 +140,23 @@ export function VehicleDetailsDialog() {
       ref={ref}
       className="widget-settings-dialog vehicle-details-dialog"
       aria-labelledby={titleId}
-      onClose={fleet.closeDetails}
+      onClose={event => { if (!event.currentTarget.open) fleet.closeDetails(); }}
+      onKeyDown={event => {
+        if (event.key !== "Tab") return;
+        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        )).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
+        const target = event.shiftKey ? controls.at(-1) : controls[0];
+        const boundary = event.shiftKey ? controls[0] : controls.at(-1);
+        if (target && (document.activeElement === boundary || document.activeElement === event.currentTarget)) {
+          event.preventDefault();
+          target.focus();
+        }
+      }}
+      onCancel={event => {
+        event.preventDefault();
+        if (mayLeave()) fleet.closeDetails();
+      }}
     >
       {fleet.detailsOpen && (
         <>
@@ -151,6 +178,21 @@ export function VehicleDetailsDialog() {
                   <span className={`vehicle-status status-${vehicle.status}`}>
                     {statusLabels[vehicle.status]}
                   </span>
+                  {vehicle.origin === "manual" && (
+                    <span className="vehicle-status status-unknown">
+                      Ręczny
+                    </span>
+                  )}
+                  {vehicle.archived && (
+                    <span className="vehicle-status status-offline">
+                      Archiwalny
+                    </span>
+                  )}
+                  {!vehicle.archived && vehicle.source_active === false && (
+                    <span className="vehicle-status status-offline">
+                      Poza raportem WEBFLEET
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -158,19 +200,25 @@ export function VehicleDetailsDialog() {
               className="icon-button"
               aria-label="Zamknij szczegóły pojazdu"
               title="Zamknij"
-              onClick={fleet.closeDetails}
+              onClick={() => { if (mayLeave()) fleet.closeDetails(); }}
               autoFocus
             >
               <X size={20} aria-hidden="true" />
             </button>
           </header>
+          {fleet.detailsError && (
+            <div className="fleet-notice vehicle-details-error" role="alert">
+              <span><ErrorText message={fleet.detailsError} /></span>
+              <button type="button" onClick={fleet.retryDetails}>Spróbuj ponownie</button>
+            </div>
+          )}
           {vehicle ? (
-            <VehicleDetailsContent key={vehicle.id} vehicle={vehicle} />
-          ) : (
+            <VehicleDetailsContent key={vehicle.id} vehicle={vehicle} unsaved={unsaved} onUnsaved={setUnsaved} mayLeave={mayLeave} />
+          ) : fleet.detailsLoading ? (
             <div className="vehicle-details-loading" role="status">
               Pobieranie danych pojazdu…
             </div>
-          )}
+          ) : null}
         </>
       )}
     </dialog>

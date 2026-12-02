@@ -1,20 +1,26 @@
+import { driverLabel, driverNames } from "../model/driver-label";
 import { useState, memo, type KeyboardEvent } from "react";
 import {
   Camera,
   CarFront,
+  Info,
   MapPin,
   MoveDiagonal2,
+  Plus,
   Settings2,
 } from "lucide-react";
+import { useAuth } from "../../auth/AuthProvider";
 import { useFleet } from "../model/FleetProvider";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
-import { positionTime, statusLabels, type Vehicle } from "../model/types";
+import { statusLabels, type Vehicle } from "../model/types";
+import { VehiclePositionTime } from "./VehiclePositionTime";
 import { useCardResize } from "./useCardResize";
 import { VehiclePhoto } from "./VehiclePhoto";
 import { FleetFilters, FleetPagination } from "./FleetControls";
 import { FleetNotice } from "./FleetNotice";
 import { VehicleSizeDialog } from "./VehicleSizeDialog";
 import { VehiclePhotoDialog } from "./VehiclePhotoDialog";
+import { VehicleCreateDialog } from "./VehicleCreateDialog";
 import { EmptyState } from "../../../shared/components/EmptyState";
 
 const VehicleCard = memo(function VehicleCard({
@@ -62,7 +68,11 @@ const VehicleCard = memo(function VehicleCard({
         <header>
           <div>
             <h2 title={v.name}>{v.name}</h2>
-            <span>{v.license_plate || v.number || "Brak rejestracji"}</span>
+            <span>
+              {v.license_plate || v.number || "Brak rejestracji"}
+              {v.origin === "manual" ? " · Ręczny" : ""}
+              {v.archived ? " · Archiwalny" : v.source_active === false ? " · Poza raportem WEBFLEET" : ""}
+            </span>
           </div>
           <span className={`vehicle-status status-${v.status}`}>
             {statusLabels[v.status]}
@@ -79,13 +89,13 @@ const VehicleCard = memo(function VehicleCard({
           </div>
           <div>
             <dt>Kierowca</dt>
-            <dd title={v.driver?.display_name}>
-              {v.driver?.display_name || "Nieprzypisany"}
+            <dd title={driverNames(v)}>
+              {driverLabel(v)}
             </dd>
           </div>
         </dl>
         <small className="vehicle-tile-time">
-          {positionTime(v.position_at)}
+          <VehiclePositionTime value={v.position_at} />
           {v.latitude === null && " · Brak GPS"}
         </small>
         <footer>
@@ -97,6 +107,14 @@ const VehicleCard = memo(function VehicleCard({
             <MapPin size={14} />
             Na mapie
           </a>
+          <button
+            className="icon-button"
+            aria-label={`Szczegóły: ${v.name}`}
+            title="Szczegóły i podróże pojazdu"
+            onClick={() => f.inspect(v.id)}
+          >
+            <Info size={17} />
+          </button>
           <button
             className="icon-button"
             aria-label={`Zdjęcie: ${v.name}`}
@@ -149,10 +167,14 @@ const VehicleCard = memo(function VehicleCard({
   );
 });
 export function VehicleCardsPage() {
+  const { user } = useAuth();
   const f = useFleet();
   const p = useVehiclePreferences();
+  const canEdit = user?.role === "admin" || user?.role === "editor";
   const [sizing, setSizing] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [photo, setPhoto] = useState<Vehicle | null>(null);
+  const vehicles = f.list?.items ?? [];
   return (
     <section
       className="vehicle-gallery"
@@ -161,6 +183,34 @@ export function VehicleCardsPage() {
     >
       <div className="vehicle-gallery-toolbar widget">
         <FleetFilters />
+        {canEdit && !p.editing && (
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={() => setCreating(true)}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Dodaj pojazd ręcznie
+          </button>
+        )}
+        <label className="vehicle-sort">
+          Sortowanie
+          <select
+            aria-label="Sortowanie pojazdów"
+            value={p.sort}
+            disabled={p.cloud.loading}
+            onChange={(event) => {
+              p.updateSort(event.target.value as typeof p.sort);
+              f.setPage(1);
+            }}
+          >
+            <option value="name-asc">Nazwa rosnąco</option>
+            <option value="name-desc">Nazwa malejąco</option>
+            <option value="status">Status</option>
+            <option value="odometer-asc">Przebieg rosnąco</option>
+            <option value="odometer-desc">Przebieg malejąco</option>
+          </select>
+        </label>
         <FleetNotice />
         <div className="vehicle-gallery-hint">
           <span>
@@ -169,24 +219,26 @@ export function VehicleCardsPage() {
               ? "Zaznacz kafelki i dopasuj je razem. Narożnik zmienia rozmiar wybranej grupy."
               : "Twój widok floty. Każdy kafelek ma własny rozmiar."}
           </span>
-          {!p.persistent && (
-            <span role="status">
-              Układ działa w tej sesji — zapis przeglądarki jest niedostępny.
-            </span>
-          )}
+          <span>
+            Zdjęcia: tylko na tym urządzeniu i w tej przeglądarce. Układ zapisujesz na swoim koncie.
+          </span>
         </div>
       </div>
       {!f.list?.items.length ? (
         <EmptyState
           icon={CarFront}
           title={
-            f.loading ? "Pobieranie pojazdów…" : "Brak pasujących pojazdów"
+            f.loading ? "Pobieranie pojazdów…"
+              : f.error ? "Lista chwilowo niedostępna"
+                : "Brak pasujących pojazdów"
           }
-          description={f.error || "Zmień filtry lub poczekaj na dane floty."}
+          description={f.loading ? "Pobieramy dane dla wybranych filtrów."
+            : f.error ? "Twoje filtry zostały zachowane. Możesz ponowić pobieranie."
+              : "Zmień filtry lub poczekaj na dane floty."}
         />
       ) : (
         <div className="vehicle-gallery-grid">
-          {f.list.items.map((v) => (
+          {vehicles.map((v) => (
             <VehicleCard
               key={v.id}
               vehicle={v}
@@ -205,6 +257,15 @@ export function VehicleCardsPage() {
         onClose={() => setSizing(false)}
       />
       <VehiclePhotoDialog vehicle={photo} onClose={() => setPhoto(null)} />
+      <VehicleCreateDialog
+        open={creating}
+        onClose={() => setCreating(false)}
+        onCreated={(created) => {
+          setCreating(false);
+          f.refresh();
+          f.inspect(created.id);
+        }}
+      />
     </section>
   );
 }

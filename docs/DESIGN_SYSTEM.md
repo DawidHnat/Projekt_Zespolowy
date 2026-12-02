@@ -4,6 +4,30 @@ Pierwsza implementacja (SCRUM-38) ustala wygląd dashboardu inspirowany
 referencją zespołu. Przyjęto Inter, jasne tło, niebieski akcent i turkusowy
 kolor statusu sukcesu. Motyw i akcent są niezależne od zawartości kafelków.
 
+## Bieżące dane floty — SCRUM-150
+
+`FleetRefreshButton` jest wspólny dla prawej strony paska mapy i kompaktowej
+kontrolki podglądu auta. Korzysta z `button-secondary` i tokenów, bez nowego
+widgetu. Oba przyciski używają jednego stanu `useSourceRefresh` w `FleetProvider`.
+Próba ręcznego odczytu zachowuje wybór, filtry i formularze; po odpowiedzi
+ponawiany jest odczyt cache listy, mapy, podsumowania i wybranego auta.
+
+Odliczanie opiera się na metadanych backendu i monotonicznym zegarze przeglądarki.
+Limit dotyczy także automatycznego workera i innych użytkowników. Kontrolki
+pozostają fokusowalne (`aria-disabled`), żeby po kliknięciu lub Enter wyjaśnić
+oczekiwanie, brak sieci lub wyłączenie źródła; guard nie wysyła wtedy POST.
+Sekundy są widoczne na przycisku/badge, lecz nie są regionem live. Pojedynczy
+region statusu przy mapie przekazuje krótki wynik polecenia, bez modala.
+Animacja ikon respektuje ograniczenie ruchu.
+
+`UtilizationWidget` pozostaje istniejącym modułem z rejestru. Pokazuje bieżące
+podsumowanie całej floty, niezależnie od filtrów/paginacji listy: ruch, postój
+oraz pozostałe (stare/nieznane statusy). Wykres korzysta z tokenów sukcesu,
+ostrzeżenia i tekstu pomocniczego. Brak danych daje kreski, rzeczywiście pusta
+flota liczby 0 bez procentu, a wszystkie statusy niepotwierdzone nie udają
+zerowego wykorzystania. Błąd API zachowuje znany wynik z jawnym opisem cache;
+awaria źródła ma osobne objaśnienie. Nie jest to analityka czasu jazdy za okres.
+
 ## Wspólne tokeny
 
 Źródło: `frontend/src/app/tokens.css`. Używaj zmiennych CSS zamiast
@@ -15,10 +39,10 @@ wpisywania kolorów w komponentach. Motyw zmienia `data-theme` elementu
 | `--background` | `#f3f7fb` | `#0b121e` | tło aplikacji |
 | `--surface` | `#ffffff` | `#131e2e` | karty i panel |
 | `--text` | `#192a42` | `#e7eef8` | główna treść |
-| `--muted` | `#63758a` | `#a1b1c6` | opisy |
+| `--muted` | `#596b80` | `#a1b1c6` | opisy |
 | `--border` | `#e3ebf3` | `#253247` | podziały i obramowania |
 | `--accent` | `#1479e8` domyślnie | kolor użytkownika | aktywne elementy |
-| `--success` | `#138c76` | jaśniejszy turkus | stan poprawny |
+| `--success` | `#10725f` | jaśniejszy turkus | stan poprawny |
 
 `--accent-on` wybiera czarny lub biały tekst zgodnie z luminancją akcentu.
 Nie używaj akcentu jako jedynego znaczenia błędu lub sukcesu. Status ma też
@@ -31,6 +55,24 @@ w siatce 12 kolumn, poniżej 720 px szerokości kontenera w jednej.
 Przyciski zachowują ten sam rozmiar i promień w obu materiałach: nawigacja
 14 px, zwykłe przyciski 12 px. Materiał zmienia ich powierzchnię.
 Nowy wariant komponentu dopisuj wspólnie, zamiast kopiować style do modułu.
+
+## Ekran logowania
+
+`AuthGate` korzysta ze wspólnego `Brand` i tokenów kolorów. Kompozycja łączy
+kartę formularza z nieprzezroczystym tłem i publiczną ilustrację mapy tras
+przekazaną przez PO (SCRUM-195), lokalnie w `public/images/login-route-map.png`.
+Dekoracyjne tło jest przygaszone w ciemnym motywie i nie używa tapety konta
+ani zdalnych obrazów. Przycisk `login-submit` ma jednolitą powierzchnię
+z tokenów `--text` / `--surface`, także w materiale szkła; subtelny hover
+i fokus pozostają widoczne bez połysku.
+Na małych ekranach treść układa się pionowo w kolejności: znak marki, karta
+logowania, opis. Pierwsze pole jest widoczne bez przewijania
+(sprawdzone od 320×400 i 568×320), a na niskich ekranach karta ukrywa ozdobną
+ikonę i powtórzony opis. Kolejność w DOM się nie zmienia, więc Tab prowadzi
+od znaku marki prosto do pól. Treść pozostaje przewijalna przy otwartej
+klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
+z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
+tło i ukrywa ilustrację; grafika nie ma animacji.
 
 ## Komponenty i rejestr
 
@@ -66,11 +108,63 @@ i arkusza stylów z osobą pracującą w tych samych plikach.
 
 ## Preferencje i dostępność
 
+### Wspólny wybór dat — SCRUM-66
+
+Pojedyncze daty wybieramy przez `shared/components/DatePicker.tsx`, oparty
+na jednej zależności `flatpickr` z polską lokalizacją. Nie importuj kolejnych
+motywów ani nie inicjalizuj osobnych instancji w modułach. `TripDayPicker`
+komponuje ten komponent z przyciskami Dzisiaj/Wczoraj na Pulpicie i w oknie
+pojazdu; przyszłe formularze terminów korzystają z tego samego komponentu.
+
+Kontrakt: `value` i `onChange` przekazują datę kalendarzową `YYYY-MM-DD`
+(pusty string oznacza brak), natomiast pole pokazuje `DD.MM.RRRR`.
+`label` jest wymagany; opcjonalne są `id`, `minDate`, `maxDate`, `disabled`,
+`required` i `allowClear`. Granice są włączające, w formacie `YYYY-MM-DD`.
+Wymaganej daty nie można wyczyścić przyciskiem. Datę zmienia się wyłącznie
+przez wybór z kalendarza lub istniejące skróty Dzisiaj/Wczoraj. Widoczne pole
+jest przyciskiem z datą: nie przyjmuje wpisywania, wklejania ani zaznaczania
+tekstu. Techniczne pole Flatpickr jest ukryte i tylko do odczytu; również
+rok w nagłówku kalendarza nie przyjmuje ręcznego wpisu.
+Formularz zapisuje kontrolowaną wartość stanu i sprawdza jej wymagalność,
+nie parsuje tekstu widocznego przycisku. Nie konwertujemy tych dat
+przez `toISOString()` ani UTC. Zakres dat, sam miesiąc i godzina wymagają
+osobnego rozszerzenia kontraktu.
+
+`date-picker.css` nadpisuje bazową geometrię Flatpickr tokenami `--surface`,
+`--text`, `--muted`, `--border`, `--accent` i `--accent-soft`. Motyw i kolor
+zmieniają się przez istniejące zmienne CSS, również bez ponownej inicjalizacji
+kalendarza. Szkło korzysta z tych samych tokenów co reszta aplikacji;
+preferencje ograniczenia przezroczystości wyłączają rozmycie.
+Na komputerze kalendarz ma 280 px szerokości, a na urządzeniach z głównym
+wskaźnikiem dotykowym 320 px, zawsze w granicach ekranu. Nagłówek ma parę
+strzałek po prawej. Wybrany dzień ma delikatne tło i obramowanie akcentu;
+fokus pola pokazuje wspólna otoczka, bez drugiej ramki na tekście.
+Pozycja kalendarza jest liczona od całego pola, razem z ikoną i obramowaniem.
+
+Tydzień zaczyna się od poniedziałku. Kliknięcie, Enter lub Spacja otwierają
+kalendarz; tekst daty pozostaje nieedytowalny. Strzałka w dół przenosi fokus
+na dni kalendarza; Escape zamyka kalendarz
+i wraca do pola, bez zamykania nadrzędnego dialogu. Na telefonie używamy tego
+samego widoku. Kalendarz jest potomkiem komponentu i korzysta z Popover API,
+aby pojawiać się nad zawartością bez obcięcia w natywnym dialogu. W starszych
+przeglądarkach bez tego API otwiera się w przepływie pod polem.
+
+Instancja, zdarzenia i element kalendarza są usuwane przy odmontowaniu.
+Zmiany wartości React, limitów i przycisków skrótów synchronizują się z tą
+samą instancją; stan daty nie jest zapisywany w preferencjach wyglądu.
+
 `app/preference-model.ts` waliduje `theme`, `accent`, `material`, `background`,
-`visibleWidgets` i `layouts`. Hook `app/preferences.ts` zapisuje je w
-`fleet-flow.dashboard.v2` w localStorage; odczyt starszego klucza v1 zachowuje
-motyw, akcent i widoczność. Są to preferencje przeglądarki bez synchronizacji
-pomiędzy urządzeniami. Zablokowany zapis działa w pamięci sesji.
+`visibleWidgets` i `layouts`. Zalogowane konto jest źródłem preferencji:
+moduł `dashboard` zapisuje wygląd, tło, widoczność modułów oraz układ Pulpitu
+i Mapy, a moduł `vehicles` zapisuje rozmiary, sortowanie, filtry i limit listy.
+Brak zapisu API oznacza ustawienia domyślne; zwykłe logowanie nie odczytuje
+preferencji z globalnego klucza localStorage.
+
+Stare zapisy są dostępne do jednorazowego, świadomego importu w Ustawieniach.
+Kandydat migracji jest przypisany do pierwszego konta, a import używa wersji 0
+i nie może nadpisać istniejących ustawień konta. Nie pokazuj wyboru migracji
+podczas logowania. Zapis API ma kontrolę wersji, konflikt z wyborem ponownego
+wczytania lub jawnego nadpisania oraz komunikaty o błędzie i ponowieniu.
 Nieznane ID, duplikaty i niepoprawne rozmiary są odrzucane lub ograniczane.
 Ukrycie wszystkich modułów jest dozwolone; można je ponownie włączyć.
 
@@ -80,6 +174,13 @@ Ukrycie wszystkich modułów jest dozwolone; można je ponownie włączyć.
 Ewidencja przebiegu, Kierowcy, Karty paliwowe, Alerty i Ustawienia. Nowa strona ma trwałe
 ID, polski tytuł, ikonę i opis. `WorkspacePage` zapewnia wspólny pusty widok
 sekcji planowanych. Logikę tych funkcji dodajemy w osobnych zadaniach.
+Nawigacja pobiera oznaczenie „Planowane” z obecności `placeholder` w rejestrze;
+to samo oznaczenie jest na stronie sekcji. Po implementacji usuń `placeholder`
+i podłącz rzeczywisty widok. Nie zmieniaj przy tym trwałego ID sekcji.
+Układ pojazdów i zdjęcia pojazdów mają różne zakresy: układ jest na koncie,
+a zdjęcia pojazdów pozostają lokalne dla urządzenia i konta. Wygląd, tło,
+układ Mapy oraz filtry Pojazdów są preferencjami konta i odtwarzają się na
+innych urządzeniach. Nie obiecuj synchronizacji lokalnych zdjęć pojazdów.
 
 Rejestr stron jest niezależny od `SectionId` i grup zapisanych w preferencjach układu.
 Stare grupy `fleet`, `trips`, `analytics` pozostają w modelu, aby zachować
@@ -120,10 +221,19 @@ Przy edycji zbiorowej reszta wybranej grupy otrzymuje rozmiar przy puszczeniu,
 bez przeliczania całej galerii w każdej klatce.
 Suwaki i strzałki zapewniają alternatywę dla przeciągania. CSS ogranicza szerokość
 na telefonie bez nadpisywania rozmiaru użytkownika.
+Narożnik zachowuje zapisany wymiar osi, której użytkownik nie zmienia.
+Pionowy gest na zwężonym ekranie nie zapisuje szerokości ograniczonej przez CSS.
+Ruch mniejszy niż 5 px traktujemy jako drżenie wskaźnika; celowy ruch poziomy
+rozpoczyna zmianę szerokości od widocznej krawędzi kafelka.
 
-`VehiclePreferencesProvider` udostępnia zdjęcia i niezależny szkic rozmiarów.
-Klucz localStorage `fleet-flow.vehicles.v2.<user-id>` oraz IndexedDB
-`fleet-flow.vehicle-photos.v1` izolują preferencje kont. Wylogowanie zwalnia URL-e
+`VehiclePreferencesProvider` udostępnia preferencje konta, zdjęcia i niezależny szkic rozmiarów.
+Moduł konta `vehicles` przechowuje w backendzie układ kafelków, sortowanie,
+filtry i limit strony. Odczyt oraz wersjonowany zapis są izolowane według konta
+i modułu; nie nadpisują otwartego szkicu. Starszy localStorage
+`fleet-flow.vehicles.v2.<user-id>` oraz `fleet-flow.list-page-size.v1.<user-id>`
+są wyłącznie źródłem jawnej migracji, nie aktywną kopią układu. IndexedDB
+`fleet-flow.vehicle-photos.v1` nadal przechowuje wyłącznie lokalne zdjęcia
+i nie są one współdzielone z kontem. Wylogowanie zwalnia URL-e
 obiektowe; podmiana i usunięcie zdjęcia też je zwalniają. Upload zapisuje się
 od razu, niezależnie od Zapisz/Anuluj układu. Brak zapisu ma jawny stan sesji.
 
@@ -156,8 +266,9 @@ bez przyklejania do krawędzi okna ani nakładania na pojazdy.
 wyników. `pagination-model.ts` ogranicza wartości zgodnie z limitem API.
 
 `FleetProvider` dzieli limit między galerią, tabelą i listą Mapy. Zmiana limitu
-wraca na stronę 1. Preferencja limitu jest lokalna dla konta pod kluczem
-`fleet-flow.list-page-size.v1.<user-id>`; brak localStorage pozostawia stan sesji.
+wraca na stronę 1. Limit jest zapisany z preferencjami konta w module
+`vehicles`; dawny klucz `fleet-flow.list-page-size.v1.<user-id>` służy
+wyłącznie jako kandydat do jawnej migracji lokalnych ustawień. Awaria zapisu konta jest komunikowana.
 Filtrowanie i mapowanie floty pozostają niezależne od stronicowania listy.
 `useWidgetMinimums` uwzględnia footer i pierwszy rekord, a dla pustej listy
 mierzy komunikat zamiast rozciągniętego kontenera, aby uniknąć pętli wzrostu.
@@ -202,6 +313,15 @@ rzędu 18 px z przerwą 16 px, z dokładnością do połowy jednostki. Silnik
 interakcji otrzymuje dwukrotnie gęstszą siatkę (24 kolumny i rząd 1 px),
 co zachowuje geometrię starszych zapisów i zmniejsza skok wysokości do 17 px.
 Model `widget-layout.ts` odpowiada za konwersję, walidację i kolizje.
+
+Przy zmianie szerokości kontenera `fitLayout` dopasowuje także szerokości
+kafelków w tym samym wierszu. Gdy suma nowych minimów nadal mieści się
+w siatce, szerokość ponad minimum jest oddawana sąsiadom w krokach połowy
+kolumny. Wysokości są obliczane dla tak dopasowanej szerokości, a kolizje
+rozwiązuje silnik układu. Dopasowanie nie mutuje zapisu preferencji;
+powiększenie okna przywraca zapisane proporcje. Próg menu mobilnego wynosi
+760 px szerokości okna; przejście powyżej niego zamyka menu i jego osłonę.
+Profil siatki nadal zależy od 720 px szerokości jej kontenera.
 
 `useGesturePaint` grupuje odświeżanie trzymanego kafelka w klatkach animacji.
 RGL v2 przechowuje pikselową pozycję w refie i memoizuje kartę według komórek
@@ -251,17 +371,45 @@ z localStorage. Galeria korzysta z lokalnych zdjęć i gradientów CSS;
 pochodzenie i prompty są w `frontend/public/backgrounds/README.md`.
 
 `background-image.ts` dekoduje plik JPG/PNG/WebP, ogranicza rozmiar do 10 MB,
-40 megapikseli i 2560 px na dłuższym boku. Canvas zapisuje nowy bitmapowy
-obraz bez metadanych oryginału. Blob trafia do IndexedDB `fleet-flow.media.v1`,
-do pojedynczego wpisu `custom`. URL obiektowy jest zwalniany po zmianie
-obrazu lub odmontowaniu. Preferencje przechowują UUID, a nie obraz.
+40 megapikseli i 2560 px na dłuższym boku. Canvas zapisuje nowy obraz WebP bez
+metadanych oryginału. Blob własnego tła jest wysyłany do chronionego API i
+trwale przechowywany per konto w PostgreSQL (maks. 8 MB); ustawienie konta
+przechowuje UUID obrazu. `GET`, `PUT` i `DELETE /api/v1/preferences/background/{id}`
+wymagają sesji, a zapis/usunięcie sprawdza Origin. Oryginalna nazwa pliku nie
+jest wysyłana. Lokalny wpis IndexedDB pozostaje wyłącznie źródłem do jawnego
+importu starej tapety.
 
 `useBackgroundImage` zarządza odtworzeniem, przygotowaniem i usunięciem
 obrazu; `BackgroundPicker` odpowiada za wybór i kontrolki. Błąd dekodowania
-nie usuwa wcześniejszego zdjęcia. Błąd zapisu pozwala używać nowego obrazu
-w sesji. UUID zapobiega przywróceniu starszego zdjęcia po nieudanym zapisie.
-Brak blobu pozostawia zwykłe tło i możliwość ponownego dodania obrazu.
-Reset przywraca preferencje, a przycisk usuwania osobno kasuje zapisany blob.
+lub zapisu nie usuwa wcześniejszego zdjęcia ani nie udaje synchronizacji.
+URL obiektowy jest zwalniany po zmianie obrazu lub odmontowaniu. Brak blobu
+pozostawia czytelny stan błędu i możliwość ponownego dodania obrazu. Reset
+zmienia preferencję; przycisk usuwania osobno kasuje zapisany blob.
+
+### Granice przewijania — SCRUM-149
+
+Na granicach przewijania tło, powłoka i nieruchome elementy nie mogą się
+rozciągać ani odskakiwać. Zasady są w `styles.css` i `glass.css`:
+
+- `html` ma kolor `--background`, `overscroll-behavior-y: none` (bez gumki
+  i bez pull-to-refresh w Chrome na Androidzie) oraz `scrollbar-gutter: stable`.
+  Poziomy gest wstecz przeglądarki pozostaje dostępny.
+- Dekoracja szkła leży na nieruchomej warstwie `body::before`. Nie używaj
+  `background-attachment: fixed`: WebKit na iOS go ignoruje, a tło rozciąga się
+  wtedy z dokumentem.
+- Otwarty modalny `dialog` blokuje przewijanie strony (`html:has(dialog:modal)`).
+  Stały margines paska przewijania sprawia, że powłoka się nie przesuwa,
+  a pozycja czytania wraca po zamknięciu dialogu.
+- Każda reguła z `overflow: auto|scroll` jawnie deklaruje `overscroll-behavior`
+  (sprawdza to `tests/scroll-boundaries.test.mjs`). `contain` stosuj tylko do
+  ograniczonych list, dialogów i popoverów: listy pojazdów w kafelku i na
+  mapie, treści dialogów, kalendarza i podglądów mapy. Ramy kafelków
+  (`.widget-content`), boczna nawigacja i karty dopasowane do treści mają `auto`.
+  Chromium stosuje `contain` także wtedy, gdy nic się nie przelewa, więc strona
+  nie przewijałaby się kółkiem nad takim kafelkiem. Tabele na pełną wysokość
+  strony mają tylko `overscroll-behavior-x: contain`.
+- Nowy przewijany kontener ma być mniejszy od ekranu telefonu, żeby obok niego
+  zawsze dało się przewinąć stronę.
 
 ### Szkło i czytelność
 
@@ -290,6 +438,15 @@ wykonaj `npm test`; testy sprawdzają migrację, granice układu, kolizje i
 zapis z ukrytymi modułami. Po zmianie UI wykonaj build i sprawdzenie
 przeglądarki na dużym i małym ekranie.
 
+### Identyfikator błędu — SCRUM-115
+
+Tekst błędu z API pokazujemy przez `ErrorText` wewnątrz istniejącego
+`role="alert"`. Dla błędu serwera komponent dodaje ID zgłoszenia i przycisk
+„Kopiuj ID”; brak lub niepoprawny ID zostawia sam tekst. Ekran z własnym
+tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adresów,
+treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
+zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
+
 ### Panel pojazdu i wybór dnia
 
 `VehicleDetailsDialog` korzysta z natywnego `dialog` i wspólnej powierzchni
@@ -317,6 +474,11 @@ W edycji układu podgląd jest ukryty, aby nie blokował chwytania mapy.
 Przy przybliżeniu kamera zostawia wybrany znacznik obok karty na szerokiej
 mapie lub nad nią na wąskiej.
 
+Kartoteka w zakładce Pojazd pokazuje zapisane pola i brakujące wartości w
+responsywnej siatce. Po konflikcie edycji formularz zachowuje wpisane pola;
+wczytanie aktualnej wersji uzupełnia pola spoza szkicu. Zmianę użytkownik
+ponownie zapisuje po sprawdzeniu uzupełnionego formularza.
+
 Zakładki mają powiązane `tab`/`tabpanel`, jeden element w kolejności Tab,
 obsługę strzałek, Home i End. Nagłówek używa wspólnego `VehiclePhoto` i tokenów
 statusu. Na telefonie ikony są nad etykietami, a kontrolki dnia zawijają się
@@ -325,6 +487,78 @@ bez poziomego przewijania. Zachowuj wspólne kolory motywu, materiał i fokus.
 `TripDayPicker` jest wspólny dla kafelka przejazdów i zakładki Podróże.
 Model `trip-day.ts` obsługuje dni kalendarzowe w Europe/Warsaw, a `useTripDay`
 odświeża wybory Dzisiaj/Wczoraj po polskiej północy i powrocie do karty.
+Podczas niezapisanej edycji celu/opisu dzień pozostaje zatrzymany, również
+po północy i wznowieniu sieci. Po zapisaniu lub anulowaniu szkicu wybór
+względny ponownie podąża za aktualną datą; nie odmontowuje formularza w trakcie pracy.
 Natywne pole daty ma opis i ograniczenie do dzisiaj. Puste stany pozostają
 jednoznaczne do czasu podłączenia rzeczywistej historii; nie pokazuj
 przykładowych tras jako danych floty.
+
+### Kontrast i fokus panelu (SCRUM-107)
+
+Stopka wersji oraz opisy fallbacku mapy używają `--wallpaper-muted`, aby zachować
+kontrast nad jasnym tłem. Panel pojazdu stosuje ten sam token dla opisów nad szkłem.
+Aktywna zakładka ma tekst `--text` i podkreślenie `--accent`; jej czytelność nie
+zależy od wybranego koloru akcentu. Jasny motyw używa ciemniejszych tokenów tekstowych: muted #596b80, success #10725f, warning #8f570b oraz danger #b83e57.
+Dialog zawija Tab/Shift+Tab między widocznymi kontrolkami, a Escape zachowuje
+potwierdzenie niezapisanego szkicu i przywraca fokus do otwarcia.
+
+### Alerty dziennego dystansu — SCRUM-32
+
+`AlertsPage` podłącza rzeczywistą listę i reguły; `alerts` nie ma już
+`placeholder` ani oznaczenia Planowane. `AlertRows` rozróżnia odczyt tekstem,
+nie samym kolorem. Formularz reguły i wybór pojazdu korzystają ze wspólnych
+przycisków, tokenów i ListPagination, także wewnątrz formularza (type=button).
+Istniejący widget `activity` pokazuje liczbę nieprzeczytanych dla konta oraz
+trzy najnowsze alerty. Rejestr i ID układu pozostają zgodne ze starszym zapisem.
+
+SCRUM-52 dodaje liczbę i podgląd wielu kierowców do istniejących kafelków oraz
+tabeli floty. Etykieta „N kierowców” nie wybiera arbitralnej osoby. Pełna
+kartoteka jest podłączona w SCRUM-53; nawigacja nie oznacza już jej jako Planowane.
+
+
+### Ręczna kartoteka kierowców — SCRUM-53
+
+SCRUM-186 utrzymuje główne dodawanie kierowcy nad konfigurowalnymi modułami.
+Konto viewer widzi nieaktywną akcję i wyjaśnienie wymaganej roli;
+nie zmieniamy uprawnień. Lista i kafelki mają bezpośrednią akcję Pojazdy,
+a zapisany profil prowadzi do przypisania z zachowaniem historii i wersji.
+Pusty wynik oferuje wyczyszczenie filtrów oraz dodawanie dla uprawnionego konta.
+
+`DriversPage` używa API SCRUM-52 przez wspólny klient i POST search z kontaktem w body.
+Cztery moduły mają trwałe ID `driver-active`, `driver-unassigned`, `driver-missing`,
+`driver-checks` w rejestrze oraz osobną grupę `drivers`. Nie są automatycznie
+dodawane do Pulpitu. Agregaty opisują cały wynik wspólnych filtrów; niewdrożona
+ocena kategorii pokazuje kreskę i opis, bez udawanego zera.
+
+Lista i kafelki otwierają ten sam natywny dialog boczny z formularzem oraz
+paginowaną historią. Pierwszy pojazd i +N oznaczają rzeczywistą liczbę
+pozostałych aut; +19 prowadzi do pełnej listy 20. Wspólny `VehiclePicker`
+służy przypisaniom i regułom alertów. Kontakt ma linki tel/mailto, bez wysyłki.
+Błędy pól nie zmieniają ich nazw dostępności; 409 zachowuje szkic.
+
+Klucz `fleet-flow.drivers.v1.<user-id>` przechowuje tylko prezentację, geometrię,
+rozmiary i porządek UUID (do 2000, pozostałe stabilnie A–Z). Nie zapisuje kontaktów,
+wyszukiwanych fraz ani formularzy. Zapisz/Anuluj/Reset dotyczą osobnego szkicu,
+także ukrytych modułów. Własny porządek jest oddzielny od sortowania A–Z;
+paginacja porządkuje wynik na serwerze. Geometria innych stron pozostaje.
+Rozmiary korzystają ze wspólnego `shared/model/card-layout` i hooka
+`shared/hooks/useCardResize`; stare ścieżki floty re-eksportują te same funkcje.
+Suwak i strzałki są alternatywą dla przeciągania; różne rozmiary są opisane.
+Dialog chroni niezapisany formularz/wybór auta przy zamknięciu, a Escape
+i powrót fokusu są objęte E2E. Odbiór Safari i niezależny QA należą do SCRUM-54.
+
+### Ewidencja przebiegu — SCRUM-186
+
+Filtry są jednym kompaktowym panelem: zwijany VehiclePicker z wyszukiwaniem
+i paginacją, wspólny DatePicker i skrót Wczoraj. Wybór zamyka listę pojazdów,
+Escape wraca do przycisku, a niezapisany szkic blokuje zmianę zakresu/pojazdu.
+Pozostałe zastosowania VehiclePicker zachowują dotychczasowy wariant listy.
+
+Cztery podsumowania korzystają z istniejących powierzchni, tokenów i ikon:
+przejazdy, suma znanych kilometrów, brak celu i brak dystansu. Przy niepobranym
+okresie bez rekordów liczniki pokazują kreskę, a dystans Brak danych.
+Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koniec,
+cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
+dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
+To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.

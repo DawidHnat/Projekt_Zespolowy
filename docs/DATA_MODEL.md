@@ -18,13 +18,62 @@ opis operacji nie oznacza jej implementacji.
 | DailyDistance | Vehicle + polska data pomiaru; dystans i granice obserwacji | dolna granica dystansu z kolejnych pomiarów, nie pełna historia dnia (SCRUM-31) |
 | Alert | UUID, Rule, Vehicle, czas zdarzenia, klucz deduplikacji | wynik reguły; odczyt osobno per User w AlertReceipt |
 | User / Session | UUID / hash losowego tokenu sesji, termin ważności | lokalne konta aplikacji, niezależne od Driver i WEBFLEET |
+| AccountPreference | `(User, module)`, wersja, JSON, czas zmiany | układ i widoki danego użytkownika (SCRUM-91) |
 | SyncState | klucz konta źródła, próba/sukces, bezpieczny kod błędu | koordynacja odpytywania i stan pamięci podręcznej |
 
 UID dostawcy pozostaje wewnętrzny; API pokazuje UUID aplikacji. Zmiana nazwy,
 numeru lub rejestracji nie tworzy nowego pojazdu. Usunięcie pojazdu ze źródła
 dezaktywuje rekord po kompletnym odczycie, bez usuwania historii i ręcznych pól.
+Archiwizacja pojazdu przez użytkownika (`Vehicle.archived`, `archived_at`,
+`archived_by`, `archived_reason` w SCRUM-88) jest odrębna od źródłowego `active`:
+synchronizacja nie cofa archiwizacji, a historia przejazdów, alertów i przypisań
+pozostaje nienaruszona. Pojazdy dodane ręcznie (`Vehicle.is_manual=true`,
+`external_uid=null` w SCRUM-85) mają stabilne UUID, pola kartoteki (paliwo, leasing,
+terminy badania/OC) oraz datowany przebieg ręczny bez sztucznego GPS; synchronizacja
+WEBFLEET ich nie nadpisuje ani nie scala automatycznie.
 Nie importujemy nazw, loginów, kontaktów ani innych pól kierowców ze źródła.
 User oznacza osobę korzystającą z aplikacji, Driver — ręcznie opisany wpis floty.
+
+## Kartoteka kierowców i przypisania — SCRUM-52
+
+- Kierowca tworzy i edytuje wyłącznie operator w kartotece Fleet-Flow.
+  Synchronizacja WEBFLEET nie tworzy, nie nadpisuje i nie dezaktywuje
+  `Driver` ani ręcznych przypisań.
+- Jeden kierowca może być przypisany do wielu pojazdów, a jeden pojazd może
+  mieć wielu bieżących kierowców. Relacje są osobnymi rekordami
+  `DriverAssignment`; nie wybiera się ani nie utrzymuje globalnego kierowcy
+  głównego.
+- `DriverAssignment` ma pola kontraktu `started_at` i `ended_at` (znacznik czasu
+  UTC) oraz `active`. Bieżące przypisanie ma `active=true` i `ended_at=null`;
+  zakończenie ustawia `ended_at` na czas zamknięcia. Okres jest półotwarty
+  `[started_at, ended_at)`. Przypisania przeniesione ze starego wskaźnika mają
+  `started_at=null` (nieznany początek, `start_known=false`), bez zgadywania historii.
+- Para kierowca–pojazd może mieć tylko jedno aktywne przypisanie (unikalny
+  indeks częściowy); ponowne przypisanie po zakończeniu tworzy nowy rekord.
+  Zamknięcie i dezaktywacja blokują wiersze (`SELECT … FOR UPDATE`), więc
+  równoczesna zmiana kończy się konfliktem 409 zamiast podwójnego zamknięcia.
+- Zmiana bieżącego przypisania nie zmienia kierowcy zapisanego przy dawnych
+  przejazdach ani nie usuwa historii relacji. Kierowca przejazdu w ewidencji
+  jest utrwalany osobno, w adnotacji przejazdu (SCRUM-70), a nie wyliczany
+  z bieżących przypisań.
+- Wyłączenie kierowcy zamyka jego bieżące przypisania. Zachowuje UUID rekordu,
+  dane ręczne i dane historyczne; ponowna aktywacja nie przywraca relacji
+  automatycznie.
+- Formularz i API nie zbierają numerów PESEL ani dokumentów. Wymagane jest
+  imię i nazwisko/nazwa oraz wewnętrzne pole `identifier`, unikalne w koncie,
+  ale edytowalne (`DriverPatch`). Historię i relacje wiąże wyłącznie stały
+  UUID rekordu, nigdy `identifier`. Opcjonalny kontakt i kategorie prawa jazdy
+  podlegają walidacji po wpisaniu.
+- Kontrola zgodności kategorii kierowcy z wymaganiami pojazdu nie jest
+  wykonywana automatycznie w tym przyroście. Brak danych oznacza
+  `Do sprawdzenia`, a nie zgodność; osobną blokadę opisuje SCRUM-70.
+- Import historii przejazdów (SCRUM-24) przypisuje kierowcę tylko wtedy, gdy
+  w chwili rozpoczęcia przejazdu pojazd miał dokładnie jedno znane przypisanie.
+  Przy kilku równoczesnych przypisaniach lub nieznanym początku pole zostaje
+  puste i kierowcę przejazdu wskazuje operator w ewidencji.
+- Testy akceptacyjne: [API i model](../backend/tests/test_manual_drivers.py),
+  [PostgreSQL](../backend/tests/test_manual_drivers_postgres.py),
+  [przeglądarka](../frontend/e2e/drivers.spec.ts).
 
 ## Jednostki, czas i jakość
 
@@ -33,9 +82,10 @@ User oznacza osobę korzystającą z aplikacji, Driver — ręcznie opisany wpis
   jakości nie są traktowane jako aktualny punkt. `(0, 0)` nie jest brakiem danych.
 - Licznik: km, maksymalnie jeden znak dziesiętny; snapshot WEBFLEET ma jednostkę
   100 m. Dystans przejazdu: km z konwersji metrów; czas trwania: sekundy.
-- Prędkość: `speed_kmh` lub `null`. Jednostka pola snapshotu nie została
-  potwierdzona w SCRUM-14, dlatego pierwszy przyrost zwraca `null`.
-  Jednostki raportu tras nie przenosimy automatycznie na snapshot.
+- Prędkość: `speed_kmh` w km/h (0–300) lub `null`. Jednostkę snapshotu
+  potwierdzono [kontrolnym porównaniem tego samego zdarzenia](qa/SCRUM-14-speed-unit.md)
+  18.11.2026; wartość źródłowa nie wymaga przeliczenia. Brak, stary/przyszły
+  pomiar, błąd źródła lub niepotwierdzony GPS dają `null`; zero pozostaje zerem.
 - Daty: ISO 8601 z UTC (`Z` lub `+00:00`), świadome strefy w bazie. Przeglądarka
   prezentuje `Europe/Warsaw`. Przedziały raportów są półotwarte `[from, to)`.
   Formularz lokalnych dat przelicza obie granice osobno, również przy zmianie DST.
@@ -52,7 +102,9 @@ User oznacza osobę korzystającą z aplikacji, Driver — ręcznie opisany wpis
 ## Zasady HTTP
 
 Prefiks `/api/v1`. Paginacja: `page` od 1, `page_size` 1–100, domyślnie 25;
-`total` po filtrach. Sortowanie listy po nazwie i UUID jest stabilne. `q` szuka
+`total` po filtrach. Lista Pojazdów obsługuje sortowanie przed paginacją:
+`name-asc`, `name-desc`, `status`, `odometer-asc` i `odometer-desc`, ze stabilnym
+rozstrzygnięciem po nazwie/UUID. `q` szuka
 w nazwie, rejestracji i numerze, maksymalnie 100 znaków; `status` jest enumem.
 Mapa pobiera te same filtry, wszystkie pasujące pozycje (bez paginacji listy).
 Źródło nie jest odpytywane na żądanie przeglądarki. Wspólny worker synchronizuje
@@ -66,10 +118,50 @@ Brak publicznej rejestracji. Błędy: `{ "error": { "code": "...", "message":
 400/422 — walidacja, 401 — brak sesji, 403 — rola/Origin, 404 — brak rekordu,
 409 — konflikt wersji, 429 — limit, 503 — niedostępna zależność.
 
-Przyszła edycja celu/opisu używa wersji optymistycznej (`version`); zmiana
-przez drugą osobę zwraca 409 zamiast nadpisania. AlertReceipt przechowuje stan
-odczytu osobno od Alert. Analityka jawnie podaje pokrycie okresu i nie liczy
-brakujących danych jako zera. API zestawień i historii nie jest jeszcze zaimplementowane.
+SCRUM-48 dodaje dane konta do `users` oraz hashe zaproszeń do
+`account_activations`. Stany oczekujące i zablokowane mają `active=false`,
+dzięki czemu wcześniejsza wersja backendu także odmawia im sesji. Istniejące
+konta zachowują nazwę wyświetlaną, hasło, rolę i aktywność. API administracyjne
+sprawdza wersję rekordu przy zmianie konta i wysyłaniu zaproszenia. W ramach
+jednej organizacji wszystkie zmiany kont przechodzą przez wspólną blokadę
+transakcyjną, która chroni ostatniego aktywnego administratora i unikalność
+identyfikatorów logowania.
+[Macierz dostępu i kontrakt administracyjny](qa/SCRUM-48.md).
+
+SCRUM-49 zapisuje oczekującą zmianę e-maila w `email_changes`. Rekord wiąże
+hash jednorazowego tokenu, nowy adres, ważność linku i wersję konta. Potwierdzenie
+wymaga sesji właściciela. W jednej transakcji API ponownie sprawdza dostępność
+adresu, aktualizuje e-mail i wersję konta oraz unieważnia poprzednie sesje
+i linki do resetu hasła lub zmiany adresu.
+[Scenariusze odbioru Profilu](qa/SCRUM-49.md).
+
+Preferencje konta mają osobne moduły `dashboard` i `vehicles` pod
+`/api/v1/preferences/{module}`. PUT wymaga odczytanej wersji i atomowo odrzuca
+przestarzały zapis kodem 409. Migracja istniejącego stanu przeglądarki wymaga
+jawnego wyboru i działa tylko wtedy, gdy konto nie ma jeszcze preferencji.
+
+SCRUM-26 dodaje tabelę `trips`, odczyt zapisanych przejazdów oraz osobną tabelę
+`trip_annotations` na cel i opis. Brak notatki ma w API wersję 1; pierwszy zapis
+tworzy wersję 2. Każdy zapis wymaga bieżącej wersji, roli admin/editor i poprawnego
+Origin. Blokada rekordu Trip w PostgreSQL obejmuje również pierwszy zapis;
+drugi edytor otrzymuje 409 zamiast cichego nadpisania. Notatka ma autora i czas
+ostatniej zmiany; nie jest pełnym dziennikiem wcześniejszych wersji.
+
+GET `/trips` wymaga pojazdu i zakresu ze strefą czasu (maks. 93 dni), zwraca
+przejazdy przecinające `[from, to)`, od najnowszego początku, z UUID jako drugim
+kluczem sortowania. Przy braku końca przejazd traktujemy jako punkt początku;
+dystans i czas końca mogą być `null`. Geometria pozostaje `null`.
+Cel ma maks. 200 znaków w jednym wierszu, opis 2000; tekst jest przycinany,
+pusty wpis lub `null` usuwa wartość. PATCH zmienia tylko podane pola, nie dane
+źródłowe. Odczyt wymaga sesji i pojazdu z bieżącego konta źródła.
+
+Import historii WEBFLEET pozostaje w SCRUM-24: importer ma aktualizować Trip
+według `(vehicle_id, external_uid)`, zachowując UUID oraz TripAnnotation.
+Nie może usuwać i odtwarzać przejazdów przy ponownej synchronizacji. Nie ma
+publicznego endpointu tworzącego przejazdy ani danych demo w aplikacji.
+AlertReceipt przechowuje stan odczytu osobno od Alert. Analityka jawnie podaje
+pokrycie okresu i nie liczy brakujących danych jako zera. API zestawień pozostaje
+przyszłym zadaniem.
 
 SCRUM-31 implementuje `daily_distance_threshold`, zgodnie z dziennym dystansem
 ze Story SCRUM-7. Zastępuje wcześniejszą propozycję `odometer_threshold`, która
@@ -92,3 +184,37 @@ własny odczyt. Pozostałe moduły tego projektu modelu zachowują swój status.
 Reset hasła jest osobnym przyrostem po potwierdzeniu SMTP: jednorazowy token
 przechowywany jako hash, krótki termin ważności, neutralne odpowiedzi, limit
 wysyłki i unieważnienie sesji. Obecna diagnostyka SMTP nie wysyła wiadomości.
+
+## Automatyczna weryfikacja — SCRUM-108
+
+`contracts/api-design.json` pozostaje jedynym źródłem. Jego `$defs` i referencje
+odpowiedzi generują typy frontendu oraz walidują realne syntetyczne odpowiedzi API.
+`implementation_status` oddziela działające operacje od przyszłych propozycji.
+Generator `tools/generate_api_types.py --check` i pytest kontraktu są częścią
+Required CI. Status proposed-for-review i wymagany odbiór SCRUM-36 pozostają
+w mocy; procedurę aktualizacji/migracji opisuje `docs/qa/SCRUM-108.md`.
+
+SCRUM-32 dodaje opcjonalne nazwy/rejestracje pojazdów do stron list alertów
+i reguł (JOIN bez N+1). Nie zmienia to źródłowego dystansu, dnia ani progu
+zachowanego alertu. Odczyt pozostaje relacją AlertReceipt per użytkownik.
+
+## Ręczni kierowcy — SCRUM-52
+
+Driver ma osobne imię/nazwisko, identyfikator, opcjonalny kontakt, aktywność
+oraz wersję. DriverCategory przechowuje ID wersjonowanego słownika (bez oceny
+uprawnień). DriverAssignment jest historią wiele:wiele z aktywnością, czasami
+początku/końca i recorded_at; nieznana stara data pozostaje null. Nowa relacja
+zaczyna się w czasie zapisu, zamknięcie zachowuje wiersz. Profile i relacje
+nie są danymi WEBFLEET. Vehicle.driver_id jest projekcją zgodności dla
+jednego przypisania; przy wielu API zwraca driver=null, liczbę i podgląd osób.
+[API, migracja starych rekordów, ograniczenia i rollback](qa/SCRUM-52.md).
+
+## Dokumenty pojazdu i wspólne zdjęcie — SCRUM-58
+
+Migracja `0014_vehicle_documents` dodaje `vehicles.photo_version` oraz tabelę
+`vehicle_attachments` (`inspection`, `insurance`, `vehicle_photo`) z sumą `sha256`,
+rozmiarem, wymiarem obrazu, wersją oraz statusem skanowania (`quarantined`,
+`clean`, `rejected`, `scanner_unavailable`). Pliki są przechowywane poza webrootem
+pod losowymi kluczami i udostępniane wyłącznie po uwierzytelnieniu, weryfikacji
+`source_account` i pozytywnym statusie `clean`.
+[Model zagrożeń i zakres kopii SCRUM-84](security/SCRUM-58-upload-threat-model.md).

@@ -148,28 +148,62 @@ wyłącznie prototypowi. Poprzednią wersję zachowano na stronie archiwalnej Fi
 - [Przepływy, ekrany i instrukcja przeglądu](docs/PROTOTYPE.md)
 - [Historyjki MVP i podział dużych Story](docs/MVP_BACKLOG.md)
 - [Odbiór zadania kursowego, linki i polecenia do oddania](docs/COURSE_SUBMISSION.md)
+- [Gotowość zadań 3.2/4.2: dowody Sprintów 1/2 i prace do domknięcia](docs/COURSE_READINESS.md)
+- [Przegląd Sprintu i PR-y — dowody kolejnego zadania](docs/SPRINT_REVIEW_SUBMISSION.md)
+- [Scenariusz Review Sprintu 1](docs/SPRINT_1_REVIEW.md) i [retrospektywa do potwierdzenia przez zespół](docs/retro/sprint-1.md)
 
 Udostępnienie pliku prowadzącemu oczekuje na podanie jego adresu e-mail.
 
 ## Uruchomienie lokalne
 
+Administrator zarządza kontami w sekcji **Użytkownicy** (SCRUM-48). Nowe konto
+oczekuje na aktywację przez adresata zaproszenia. Logowanie przyjmuje login
+lub e-mail. [Macierz uprawnień i scenariusze odbioru](docs/qa/SCRUM-48.md).
+
+**Profil** (SCRUM-49) otwiera się po kliknięciu własnej nazwy w menu
+(`#profile`). Pokazuje dane konta, pozwala zmienić hasło, potwierdzić nowy
+adres e-mail i wylogować wszystkie sesje. Nowy adres staje się aktywny
+po potwierdzeniu linku z nowej skrzynki na swoim koncie.
+[Zakres i scenariusze odbioru](docs/qa/SCRUM-49.md).
+
+SCRUM-26 dodaje edycję celu i opisu zapisanych przejazdów: **Pojazdy → Szczegóły
+(ikona informacji) → Podróże → dzień → przejazd**. Zapis ma autora, datę i
+ochronę przed równoczesnym nadpisaniem; viewer ma tylko odczyt. Zamknięty dzień
+historii i postoje zapisuje osobny importer operatora SCRUM-24. Widok wskazuje
+pokrycie raportami, pokazuje ostatnie zapisane dane i zawiera pusty stan. [Scenariusze QA i zależność importera](docs/qa/SCRUM-26.md).
+
 Frontend ma Pulpit, motywy, edytor układu, logowanie, listę i kafelki pojazdów
 oraz Mapbox bez grupowania znaczników. Osobna strona Ustawień obejmuje wygląd,
-tło i moduły. Zdjęcia pojazdów oraz indywidualne rozmiary kafelków są lokalnymi
-preferencjami użytkownika; zdjęcia nie są jeszcze współdzielone z zespołem.
+tło i moduły. Wygląd, tło, układy Pulpitu/Mapy/Pojazdów oraz filtry, sortowanie
+i limit listy zapisują się per konto przez backend (SCRUM-91/SCRUM-148) i
+odtwarzają po zalogowaniu na innym urządzeniu. Import dawnych ustawień
+przeglądarki jest oddzielną, jednorazową akcją w Ustawieniach; zwykłe logowanie
+nie pyta o migrację, a zapis API ma kontrolę wersji. Własne tło jest
+przechowywane na koncie; zdjęcia pojazdów pozostają lokalne dla urządzenia.
 Edycja Pojazdów pozwala zaznaczyć kilka kafelków i wspólnie zmienić ich rozmiar
 lub wyrównać całą flotę. Wspólna paginacja galerii, tabeli i listy przy mapie
 oferuje 10/25/50/100 elementów na stronę; mapa nadal pokazuje wszystkie
 pasujące pojazdy z GPS.
+[Zakres i procedura niezależnego QA preferencji SCRUM-91](docs/qa/SCRUM-91.md).
 Kliknięcie pojazdu na mapie pokazuje mały podgląd; przycisk Szczegóły otwiera
 panel z zakładkami Pojazd, Kierowca, Przegląd i Podróże.
-Panel i kafelek Ostatnie przejazdy mają wybór dnia;
-treść zakładek oraz synchronizacja historii są kolejnym przyrostem.
+Zakładka Podróże pokazuje zapisany zakres zdarzeń i postoje od pięciu minut.
+Kafelek Ostatnie przejazdy ma wybór dnia i listę zapisanych przejazdów floty.
+Ewidencja przebiegu pokazuje cel oraz sumę za zakres dat wybranego pojazdu.
+Przejazd przez północ jest liczony w okresie jego rozpoczęcia w Europe/Warsaw.
+Widok podaje pokrycie raportami i ułatwia uzupełnienie brakującego celu.
 Backend ma FastAPI, PostgreSQL, migracje, sesje i synchronizację pojazdów WEBFLEET.
 Ma też API reguł dziennego dystansu i trwałych alertów z ochroną przed duplikatami
 (SCRUM-31). Dystans obejmuje odebrane pomiary, z jawnym niepełnym pokryciem dnia;
-formularz reguł i lista alertów we frontendzie są kolejnym zadaniem (SCRUM-32).
-Kierowcy są wpisywani ręcznie i nigdy nie są importowani z WEBFLEET. Pozostałe
+zakładka Analityka porównuje dystans, liczbę przejazdów i dni z przejazdem
+dla wybranego okresu i pojazdów. Pokazuje pokrycie zapisanej historii.
+Widok Alerty umożliwia tworzenie, zmianę i wyłączanie reguł dla floty lub pojazdu,
+a także listowanie i trwały odczyt per konto (SCRUM-32). Terminy, wspólny stan
+obsługi i e-mail są kolejnymi przyrostami SCRUM-69/73.
+Sekcja Kierowcy ma listę/kafelki, ręczne formularze i historię wielu przypisań
+(SCRUM-53). Kontakt i kategorie pochodzą z API, a układ jest lokalny dla konta;
+ocena zgodności kategorii należy do SCRUM-70. Kierowcy nigdy nie są importowani
+z WEBFLEET. Pozostałe
 moduły historii, zestawień analitycznych, serwisu i kart paliwowych są kolejnymi przyrostami.
 Podstawa aplikacji jest scalona do `main`. Kolejne zadania rozpoczynamy
 z aktualnego `main`; pozostały zakres i odbiór QA śledzimy w Jirze.
@@ -177,7 +211,9 @@ z aktualnego `main`; pozostały zakres i odbiór QA śledzimy w Jirze.
 1. Skopiuj `.env.example` do lokalnego `.env` i uzupełnij wartości.
 2. Uruchom bazę, migracje, utwórz konto i uruchom API według [backend/README.md](backend/README.md).
 3. Uruchom frontend według [frontend/README.md](frontend/README.md).
-4. `SYNC_ENABLED=true` włącza wspólny odczyt co 60 s. Mapbox używa publicznego
+4. `SYNC_ENABLED=true` włącza wspólny odczyt (domyślnie co 60 s; ustawienia
+   `SYNC_INTERVAL_SECONDS`, `STALE_SECONDS` i `VITE_FLEET_POLL_INTERVAL_MS`
+   opisano w plikach README backendu i frontendu). Mapbox używa publicznego
    `VITE_MAPBOX_TOKEN`; hasła źródła nigdy nie trafiają do przeglądarki.
 
 - [Model i własność danych](docs/DATA_MODEL.md)
@@ -186,14 +222,18 @@ z aktualnego `main`; pozostały zakres i odbiór QA śledzimy w Jirze.
 - [Podział katalogów](docs/STRUCTURE.md)
 - [Rozpoczęcie pracy i zakres pierwszego PR](docs/GETTING_STARTED.md)
 - [Zasady współpracy i PR](CONTRIBUTING.md)
+- [Przepływ Scrum, role i zasady odbioru](docs/SCRUM_WORKFLOW.md)
 - [Warunki ukończenia przyrostu](DEFINITION_OF_DONE.md)
+- [Gotowość obu oddań kursowych i brakujące dowody](docs/COURSE_READINESS.md)
+- [Polecenia dla agentów członków zespołu](docs/COURSE_AGENT_HANDOFFS.md)
+- [Przegląd prywatności, korekta inwentarza i otwarte decyzje SCRUM-94](docs/privacy/SCRUM-94-acceptance.md)
 - [Instrukcje dla agentów AI](AGENTS.md)
 
 ## Serwer deweloperski
 
 Aplikację rozwijamy lokalnie i na wspólnym VPS OVHcloud z Ubuntu:
 `57.129.179.53` (`vps-9171bf52.vps.ovh.net`). Serwer udostępnia
-[aplikację HTTPS](https://vps-9171bf52.vps.ovh.net/) oraz
+[aplikację HTTPS](https://fleet-flow.pl/) oraz
 [stronę wersji HTTP](http://57.129.179.53/) z siedmioznakowym SHA. Automatyczne
 wdrażanie opisuje [PR #23](https://github.com/DawidHnat/Projekt_Zespolowy/pull/23).
 Przy odbiorze potwierdzamy zgodność wersji serwera z aktualnym `origin/main`
@@ -204,13 +244,16 @@ są utworzone i mają własne klucze publiczne. Po dodaniu trzech kluczy
 pozostałe trzy osoby muszą jeszcze wykonać testy ze swoich komputerów.
 
 Automatyczne wdrożenie `main` działa pod
-[adresem HTTPS serwera](https://vps-9171bf52.vps.ovh.net/).
+[adresem HTTPS serwera](https://fleet-flow.pl/).
 21.10.2026 potwierdzono wersję `23dd927` zgodną z ówczesnym `origin/main`.
 Po każdym kolejnym scaleniu zgodność należy sprawdzić ponownie.
 Na VPS działają FastAPI, PostgreSQL i Caddy. Synchronizacja WEBFLEET jest
 wyłączona; nie ma domyślnych kont ani haseł aplikacji. Publiczny
 [adres HTTP](http://57.129.179.53/) pokazuje wersję i link do HTTPS.
-Domena `fleet-flow.pl` wymaga jeszcze skierowania DNS na VPS.
+3.11.2026 przełączono główną domenę `fleet-flow.pl` na VPS i potwierdzono
+HTTPS, gotowość API oraz widok logowania na wersji `4ce144e`.
+Przekierowania `www` i starego hostname oraz pełny odbiór konta/mapy
+pozostają w [SCRUM-67](docs/qa/SCRUM-67.md).
 
 - [Stan serwera i wymagane testy SSH](DEV_SERVER.md)
 - [Przygotowanie dostępu czterech osób](infra/vps/README.md)
@@ -228,3 +271,9 @@ wymaga osobistego adresu przypisanego do konta oraz działającego SMTP. Zdalne 
 
 - [Uruchomienie i testy integracji](backend/README.md)
 - [Mapowanie WEBFLEET i dalsze sprawdzenia](docs/WEBFLEET_INTEGRATION.md)
+
+## Inwentarz danych
+
+[SCRUM-112: dane, przepływy i rejestr decyzji](docs/privacy/SCRUM-112-inventory.md)
+opisuje stan kodu main oraz osobno oczekujące PR. Rejestr wskazuje wejście do
+zatwierdzeń SCRUM-113 i implementacji retencji/eksportu/usuwania SCRUM-109–111.

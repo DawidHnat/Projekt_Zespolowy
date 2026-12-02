@@ -1,3 +1,4 @@
+
 # Współpraca
 
 `main` ma uruchamialny frontend, backend i konfigurację lokalnej bazy.
@@ -25,12 +26,32 @@ i role są w README, a ustalenia zespołu w TEAM_CONTRACT.md.
    z kluczem zadania i wykonaj `git push -u origin NAZWA-GALEZI`.
 5. Utwórz PR do `main` na GitHubie. Wpisz klucz SCRUM, opis zmiany i sposób
    sprawdzenia. Niedokończony PR oznacz jako draft.
-6. Drugi developer sprawdza zmianę, a QA potwierdza kryteria, jeśli dotyczy
-   zachowania aplikacji. Poprawki trafiają na tę samą gałąź.
-7. Po przeglądzie scal PR, zachowując autorstwo commitów, i dodaj link w Jirze.
-   Ustaw **Done** dopiero po spełnieniu wszystkich kryteriów zadania oraz odbiorze
-   QA. Scalenie częściowego przyrostu nie zamyka całej Story.
+6. Przed scaleniem drugi developer wykonuje review. Przed **Approved**
+   sprawdza zakres zmiany względem kryteriów i wyniki wymaganych kontroli.
+   Autor może dodatkowo sprawdzić zmianę ręcznie. Jeśli to zrobi, zapisuje
+   w PR, co sprawdził, w jakim środowisku i z jakim wynikiem. Gdy kryteria
+   zadania wymagają osobnego odbioru przed merge, dołącz jego wynik do PR.
+   Poprawki trafiają na tę samą gałąź.
+7. Gdy cały zakres zadania jest dostarczony, aktualne review jest zatwierdzone,
+   a wymagane CI jest zielone, scal PR do `main`, zachowując autorstwo commitów.
+   Zadanie implementacyjne przechodzi wtedy do **Gotowe**. Reguła Jira
+   **SCRUM: merge PR do main → Gotowe** dotyczy zadań i podzadań wskazanych
+   kluczem w gałęzi. Story i epiki zamykamy po ich pełnym zakresie.
+   Stan połączenia i testu reguły śledzi
+   [SCRUM-151](https://fleet-flow.atlassian.net/browse/SCRUM-151).
    Nie wysyłaj zmian bezpośrednio na `main`.
+
+Na Planningu dodajemy do sprintu jedno zadanie przekrojowego QA. Marcel
+prowadzi ręczny odbiór wspólnej wersji w końcówce sprintu, przed Sprint
+Review. Status **Testowanie** służy osobnym zadaniom QA. Zadania odbioru
+modułu lub wdrożenia wykonujemy zgodnie z ich kryteriami. Błąd znaleziony
+w regresji otrzymuje zgłoszenie i PR poprawki. Wdrożenie i smoke sprawdza
+pipeline. Awaria ma zadanie naprawcze.
+
+Jeden klucz w gałęzi wskazuje zadanie w całości kończone przez PR. Częściowy
+przyrost otrzymuje własne zadanie i klucz przed merge; nie zamyka pozostałego
+zakresu, rodzica ani osobnego QA. Zadania bez kodu zamykamy po dostarczeniu
+ich wyniku. Szczegóły: [Definition of Done](DEFINITION_OF_DONE.md).
 
 Sekrety, klucze prywatne i `.env` pozostają poza repozytorium. Przed pushem
 sprawdzamy zakres zmian; nowe zachowanie sprawdzamy odpowiednimi testami.
@@ -43,8 +64,38 @@ Gdy następne zadanie wymaga kodu z PR oczekującego na review, utwórz gałąź
 z gałęzi tego PR. PR kieruj tymczasowo do bezpośredniej gałęzi bazowej i wskaż
 zależność w opisie. Po sprawdzeniu i scaleniu poprzednika przestaw bazę na
 `main`. Każda gałąź ma własny klucz zadania i własne nowe commity. Takie PR-y
-sprawdzamy i scalamy od najstarszej zależności. Nie omija to review ani QA.
+sprawdzamy i scalamy od najstarszej zależności. Każdy PR przechodzi niezależne
+review i wymagane CI.
+
+Przy odtwarzaniu dawnych zależności sprawdzamy obecność rzeczywistego
+przyrostu w aktualnym `main`, nie sam status Merged. Źródłowe commity,
+bazy, osobne PR-y i warunki odbioru opisuje
+[rejestr integracji SCRUM-133](docs/integration/SCRUM-133.md).
+
 
 Frontend sprawdzamy poleceniami `npm test` i `npm run build` w `frontend/`.
-Zmiany wyglądu wymagają sprawdzenia w przeglądarce na komputerze i małym ekranie.
+`npm run test:e2e` buduje frontend, a następnie uruchamia Playwright na
+zbudowanych assetach z lokalnym backendem i dedykowaną bazą E2E.
+Zmiany wyglądu można sprawdzić testem przeglądarkowym na komputerze i małym
+ekranie. Scenariusze ręcznego odbioru planujemy w QA sprintu.
 Uzgodnienia UI opisuje [system wyglądu](docs/DESIGN_SYSTEM.md).
+
+## Sprawdzanie linków Markdown
+
+Aby sprawdzić lokalne linki w dokumentacji, uruchom z głównego katalogu repozytorium:
+
+    python scripts/check_markdown_links.py
+
+Aby uruchomić testy skryptu, w tym dodatkowe testy regresyjne:
+
+    python -m unittest discover -s tests -p "test_markdown_links*.py" -v
+
+Skrypt pomija linki zewnętrzne, odnośniki do nagłówków i przykłady
+w blokach kodu. Brakujący plik powoduje zakończenie z kodem błędu 1.
+
+Kontrola uruchamia się automatycznie w GitHub Actions.
+
+**W trakcie weryfikacji** obejmuje review i wymagane CI przed merge.
+**Testowanie** służy osobnym zadaniom QA/regresji. Oba statusy należą do
+kategorii W toku. Kryteria przejść, sposób zapisu błędów i rytm spotkań opisują
+[zasady pracy Scrum](docs/SCRUM_WORKFLOW.md).

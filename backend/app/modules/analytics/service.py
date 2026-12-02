@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
@@ -6,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import ApiError
 from app.core.models import Vehicle
+from app.core.settings import DEFAULT_STALE_SECONDS
+from app.integrations.webfleet.models import MAX_SPEED_KMH, ODOMETER_RESOLUTION_KM
 from app.modules.analytics.models import Alert, DailyDistance, Rule
 from app.modules.auth.service import aware
 
@@ -16,7 +19,7 @@ def record_distance_interval(session, vehicle_id, previous, reading, now, *, max
     """Persist only a known, nonnegative interval wholly inside one Polish calendar day.
 
     Call before replacing the previous Measurement, in the synchronization transaction.
-    Duplicate/out-of-order samples, counter resets and gaps do not invent distance.
+    Duplicate/out-of-order samples, counter resets, jumps and gaps do not invent distance.
     The existing shared synchronization lock serializes updates to a vehicle's baseline.
     """
     if previous is None or not previous.position_at or not reading.position_at:
@@ -35,10 +38,15 @@ def record_distance_interval(session, vehicle_id, previous, reading, now, *, max
         or after < before
     ):
         return
+    distance_km = after - before
+    elapsed_seconds = Decimal(str((end - start).total_seconds()))
+    max_distance_km = elapsed_seconds * MAX_SPEED_KMH / 3600 + ODOMETER_RESOLUTION_KM
+    if distance_km > max_distance_km:
+        return
     statement = insert_for(session, DailyDistance).values(
         vehicle_id=vehicle_id,
         event_day=end.astimezone(WARSAW).date(),
-        distance_km=after - before,
+        distance_km=distance_km,
         first_observed_at=start,
         last_observed_at=end,
     )
@@ -62,12 +70,21 @@ def insert_for(session, model):
 
 
 def require_vehicle(session: Session, source: str, vehicle_id):
-    if vehicle_id is not None and not session.scalar(
-        select(Vehicle.id).where(
+    if vehicle_id is None:
+        return
+    vehicle = session.scalar(
+        select(Vehicle).where(
             Vehicle.id == vehicle_id, Vehicle.source_account == source, Vehicle.active.is_(True)
         )
-    ):
+    )
+    if not vehicle:
         raise ApiError(404, "NOT_FOUND", "Pojazd nie istnieje lub jest nieaktywny")
+    if vehicle.archived:
+        raise ApiError(
+            409,
+            "VEHICLE_ARCHIVED",
+            "Nie można zapisać reguły dla zarchiwizowanego pojazdu",
+        )
 
 
 def rule_payload(rule: Rule):
@@ -81,7 +98,12 @@ def rule_payload(rule: Rule):
 
 
 def evaluate_distance_rules(
-    session: Session, source: str, *, now: datetime | None = None, stale_seconds=900, rule_id=None
+    session: Session,
+    source: str,
+    *,
+    now: datetime | None = None,
+    stale_seconds=DEFAULT_STALE_SECONDS,
+    rule_id=None,
 ) -> int:
     """Evaluate the observed daily distance, not the absolute odometer.
 
@@ -99,7 +121,11 @@ def evaluate_distance_rules(
     readings = session.execute(
         select(Vehicle, DailyDistance)
         .join(DailyDistance, DailyDistance.vehicle_id == Vehicle.id)
-        .where(Vehicle.source_account == source, Vehicle.active.is_(True))
+        .where(
+            Vehicle.source_account == source,
+            Vehicle.active.is_(True),
+            Vehicle.archived.is_(False),
+        )
         .where(
             DailyDistance.last_observed_at >= now - timedelta(seconds=stale_seconds),
             DailyDistance.last_observed_at <= now,

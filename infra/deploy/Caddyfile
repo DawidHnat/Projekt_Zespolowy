@@ -2,8 +2,18 @@
     auto_https disable_redirects
 }
 
-# Publiczny HTTP udostępnia wyłącznie wersję i odnośnik do HTTPS.
-# Nie ma tutaj formularza logowania, API ani danych floty.
+# Nazwane hosty przechodzą na kanoniczną domenę; zachowujemy ścieżkę i query.
+# APP_DOMAIN jest docelowym fleet-flow.pl, aliasy nie hostują aplikacji.
+http://{$APP_DOMAIN}, http://www.fleet-flow.pl, http://vps-9171bf52.vps.ovh.net {
+    redir https://{$APP_DOMAIN}{uri} 308
+}
+
+https://www.fleet-flow.pl, https://vps-9171bf52.vps.ovh.net {
+    redir https://{$APP_DOMAIN}{uri} 308
+}
+
+# HTTP po IP nadal udostępnia stronę wersji wymaganą w zadaniu kursowym.
+# Nie udostępniamy tutaj formularza logowania, API ani danych floty.
 http:// {
     header Cache-Control "no-store"
     @home path /
@@ -22,9 +32,19 @@ http:// {
     header {
         X-Content-Type-Options nosniff
         Referrer-Policy same-origin
+        X-Frame-Options DENY
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+        Content-Security-Policy "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.mapbox.com; font-src 'self'; connect-src 'self' https://api.mapbox.com https://events.mapbox.com https://*.tiles.mapbox.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+        # HSTS intentionally awaits accepted HTTPS/domain. Activation and rollback: SCRUM-96.md.
     }
     handle /api/* {
-        reverse_proxy api:8000
+        reverse_proxy api-proxy:8000 {
+            # Caddy is the public edge: never trust a client-provided forwarding chain.
+            header_up X-Forwarded-For {remote_host}
+            header_up -Forwarded
+            header_up -X-Real-IP
+        }
     }
     handle {
         root * /srv/frontend
