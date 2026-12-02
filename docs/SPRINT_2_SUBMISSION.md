@@ -1,77 +1,30 @@
-# Oddanie 4.2 — Przegląd Sprintu 2 i bramy jakości
+# Przegląd Sprintu 2 i bramy jakości — oddanie 4.2
 
-**Materiał roboczy, nie gotowe oddanie.** Stan 10.11.2026: Review Sprintu 2
-jeszcze się nie odbyło; brak potwierdzonego pełnego DoD całej Story.
-Technika: [SCRUM-127](https://fleet-flow.atlassian.net/browse/SCRUM-127).
+Wykonawca zbierania: **agent Codex na polecenie Jakuba Czai**, 19.11.2026.
+Pełne surowe dowody i aktualne braki: [macierz](COURSE_READINESS.md) oraz
+[techniczne JSON](course/2026-11-19/technical-evidence.json). Nie jest to
+potwierdzenie cudzego QA ani pozwolenie na wysłanie niekompletnej odpowiedzi.
 
-## Kolejność dokończenia
+**BLOCKED: S3 id=4 jest nadal future.** Potwierdzone przez PO spotkania
+Review/retro S2 odbyły się 18.11, cała czwórka; aktualny zapis jest w #123
+do review/main. Zakres pokazu i ocena efektu 65 uzupełnione relacją PO; SHA pokazu nieustalone.
+Nowe działanie z 19.11: Jakub codziennie sprawdza kolejkę i przypomina reviewerom.
+[Pełne odbiory 16/91](qa/SCRUM-141-current.md) mają własne kryteria.
 
-1. Dawid lub Nazarewicz przegląda PR techniczny SCRUM-127; po approval zmiana
-   trafia przez PR do main. Nazw istniejących checków nie zmieniać.
-2. Dawid dodaje `Lint` i `Backend (3.13)` jako wymagane checki, zachowując
-   `Required CI` i wszystkie istniejące zabezpieczenia. Konta współpracownika
-   bez admin nie mogą tego wykonać. [Szczegóły](../infra/deploy/README.md#ochrona-main--wykonuje-właściciel-repozytorium).
-3. Zebrać dwa jawnie oznaczone PR-y **NIE SCALAĆ**: błąd Ruff oraz rzeczywiście
-   czerwony test jednostkowy. Zachować ID runów i końcowe wyniki jobów.
-   Dawny PR #24 to błąd składni/budowy; sam nie dowodzi czerwonego testu.
-4. Poczekać na udany push-run main z osobnym `Post-deploy smoke`. Test po
-   wdrożeniu musi dotyczyć SHA **tego runu**, nie przypadkowej późniejszej wersji.
-5. Marcel i niezależny reviewer odbierają wybraną całą Story. Jakub prowadzi
-   [Review](SPRINT_2_REVIEW.md), zapisuje feedback oraz rzeczywiste retro.
-6. PO rozlicza Sprint 2 i uruchamia istniejący `FF Sprint 3 - dane i konta`
-   z celem i zgłoszeniami SCRUM-128/129. Nie tworzy nowego sprintu ani nie
-   zaczyna równoległego tylko dla zrzutu.
+Technika już sprawdzona: main/HTTP/HTTPS cb634da, readiness 200/ok,
+run 44386951054 10/10 SUCCESS; Required CI, Backend (3.13), Lint są wymagane.
+Prawdziwe needs odczytano z workflow, nie wpisano z planu:
+required → frontend/backend/container/e2e/lint/docs-links;
+deploy → required/frontend/backend/e2e/lint; smoke → deploy.
+Przy dostarczeniu #101 ponownie odczytać jego poszerzone zależności skanerów.
 
-## Polecenia do zebrania po scaleniu i odbiorze
+Celowe dowody NIE DO SCALENIA:
+- [#77 / lint, 42815387118](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/42815387118): Lint i Required CI failure; deploy/smoke skipped.
+- [#78 / test, 42815401269](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/42815401269): **Frontend build** failure na npm test (1 != 2), Required CI failure; backendy i Lint success, deploy/smoke skipped. Nie opisujemy go jako czerwonego backendu.
 
-Uruchamiać w klonie repozytorium zespołu. Kopiować rzeczywiste wyniki,
-bez wpisywania przyszłego `success`.
-
-```bash
-git fetch origin
-curl -s http://57.129.179.53/ | grep -c "$(git rev-parse --short=7 origin/main)"
-gh api 'repos/{owner}/{repo}/branches/main' --jq '.protection.required_status_checks.contexts[]'
-# Alternatywnie tylko gdy stosowany jest ruleset:
-gh api 'repos/{owner}/{repo}/rules/branches/main' --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'
-# ID runów dwóch PR-ów dowodowych:
-gh run list --branch NAZWA_GALEZI --event pull_request --limit 1
-gh run view ID --json jobs --jq '.jobs[] | "\(.name) \(.conclusion)"'
-# Z wdrożonego main, nie z gałęzi PR:
-git show origin/main:.github/workflows/ci.yml
-# Wyciąć blok deploy z needs oraz osobny blok smoke.
-gh run list --branch main --event push --limit 1
-gh run view ID_MAIN --json jobs --jq '.jobs[] | "\(.name) \(.conclusion)"'
-gh run view ID_MAIN --log | grep 'PASS deployed SHA'
-```
-
-Oczekiwane dowody po dokończeniu: `Lint failure` dla PR lintu;
-`Frontend build failure` z błędem **npm test**, a `Deploy development server
-skipped` dla PR testu; na main success testów, lintu, deploymentu i smoke.
-`Required CI` może być failure w obu celowo czerwonych PR-ach — to prawidłowe
-odrzucenie zależności, nie usterka do obchodzenia.
-
-## Zweryfikowany punkt wyjścia — 10.11.2026
-
-- Serwer <http://57.129.179.53/>: grep SHA `5b5fceb` wypisał `1` po fetch.
-- Nowy weryfikator uruchomiony ręcznie na istniejącym wydaniu:
-  `PASS deployed SHA 5b5fceb: HTTP status, HTTPS application, API readiness`.
-- Obecna ochrona z API: tylko `Required CI`. Nie wpisywać tu docelowych checków
-  jako już aktywnych.
-- Ostatni push-run main: [42302297975](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/42302297975)
-  miał sukces starych jobów, bez osobnego `Lint` i `Post-deploy smoke`.
-  Nie jest dowodem nowych bram.
-- [DoD](https://github.com/DawidHnat/Projekt_Zespolowy/blob/main/DEFINITION_OF_DONE.md)
-  i [retro S2](https://github.com/DawidHnat/Projekt_Zespolowy/blob/main/docs/retro/sprint-2.md)
-  należy linkować do main dopiero po scaleniu tego PR.
-- Planowany Sprint 3: `FF Sprint 3 - dane i konta`, 19.11–02.12. Cel obejmuje
-  ręcznych kierowców, kartotekę i dokumenty pojazdu, historię i ewidencję MVP,
-  ręczne auta/archiwizację oraz konta, profil, reset i monitoring; najpierw
-  kontrakty/API, potem UI i QA. Pełny aktualny cel i status należy skopiować
-  z Jiry po prawdziwym starcie.
-- [SCRUM-128](https://fleet-flow.atlassian.net/browse/SCRUM-128): działanie retro;
-  [SCRUM-129](https://fleet-flow.atlassian.net/browse/SCRUM-129): duży bundle,
-  `frontend/vite.config.ts` i import Mapbox w
-  `frontend/src/features/fleet/components/VehicleMap.tsx`.
-
-Każdy członek zespołu oddaje własną odpowiedź. Ten plik nie potwierdza
-uczestnictwa, QA ani wykonania przeglądu przez inną osobę.
+Po kompletnym 3.2 i warunkach rozliczenia S2: zamknąć istniejący id=3,
+uruchomić istniejący S3 id=4 z nazwą/celem oraz 128/129. Zachować prawdziwą
+historię przeniesień administracyjnych; nie tworzyć duplikatu ani antydatować.
+Po ostatnim merge poczekać na CI/deploy/smoke, świeży fetch i zgodny SHA,
+powiązać DoD i rzeczywiste retro na main. Dopiero wtedy finalne 4.2 i Done
+142/143. Każdy przesyła własną odpowiedź osobno; S3 nie trzeba dziś kończyć.

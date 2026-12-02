@@ -49,6 +49,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: auto;
 }
 .widget-content-inner {
   display: flow-root;
@@ -67,6 +68,7 @@
 }
 .map-widget .widget-content-inner {
   display: flex;
+  flex-direction: column;
   height: 100%;
 }
 .map-canvas {
@@ -294,6 +296,7 @@
   padding: 0;
   margin: auto;
   overflow: auto;
+  overscroll-behavior: contain;
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 24px;

@@ -1,15 +1,16 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import mapboxgl from "mapbox-gl";
+import * as mapboxgl from "mapbox-gl/esm";
 import "mapbox-gl/dist/mapbox-gl.css";
 import { MapPin, Scan, X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
-import { boundsForFeatures, validFeatures } from "../model/map-model";
+import { boundsForFeatures, mapEmptyState, validFeatures } from "../model/map-model";
 import { statusLabels } from "../model/types";
 import { LayoutEditingContext } from "../../../shared/components/LayoutEditingContext";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { VehicleMarkers } from "./vehicle-markers";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
 import { VehicleMapPreview } from "./VehicleMapPreview";
+import MapConfigurationNotice from "./MapConfigurationNotice";
 
 const token = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 const style = () =>
@@ -23,6 +24,7 @@ export default function VehicleMap() {
   const container = useRef<HTMLDivElement>(null);
   const instance = useRef<mapboxgl.Map | null>(null);
   const markers = useRef<VehicleMarkers | null>(null);
+  const retryStyle = useRef<(() => void) | null>(null);
   const latest = useRef(fleet);
   latest.current = fleet;
   const editRef = useRef(editing);
@@ -33,6 +35,12 @@ export default function VehicleMap() {
   const [mapSize, setMapSize] = useState({ width: 0, height: 0 });
   const fitted = useRef(false);
   const features = validFeatures(fleet.map);
+  const emptyState = mapEmptyState(
+    fleet.map,
+    fleet.mapLoading,
+    fleet.mapError,
+    Boolean(fleet.q.trim() || fleet.status),
+  );
   useEffect(() => {
     fitted.current = false;
   }, [fleet.q, fleet.status]);
@@ -69,11 +77,14 @@ export default function VehicleMap() {
     });
     fitted.current = false;
     let frame = 0;
+    let styleFailed = false;
     map.addControl(
       new mapboxgl.NavigationControl({ showCompass: false }),
       "top-right",
     );
     const install = () => {
+      styleFailed = false;
+      setFailure(null);
       const bounds = boundsForFeatures(validFeatures(latest.current.map));
       if (bounds && !fitted.current) {
         map.fitBounds(bounds, { padding: 50, maxZoom: 12, duration: 0 });
@@ -81,12 +92,25 @@ export default function VehicleMap() {
       }
       setReady(true);
     };
+    const fail = () => {
+      styleFailed = true;
+      setFailure("Nie udało się załadować mapy. Lista pojazdów pozostaje dostępna.");
+    };
+    const retry = () => {
+      if (!styleFailed) return;
+      styleFailed = false;
+      setReady(false);
+      try {
+        map.setStyle(null);
+        map.setStyle(style());
+      } catch {
+        fail();
+      }
+    };
+    retryStyle.current = retry;
+    window.addEventListener("online", retry);
     map.on("style.load", install);
-    map.on("error", () =>
-      setFailure(
-        "Nie udało się załadować mapy. Lista pojazdów pozostaje dostępna.",
-      ),
-    );
+    map.on("error", fail);
     map.on("click", () => {
       if (!editRef.current) {
         setOverlap([]);
@@ -113,6 +137,8 @@ export default function VehicleMap() {
       attributeFilter: ["data-theme"],
     });
     return () => {
+      window.removeEventListener("online", retry);
+      retryStyle.current = null;
       observer.disconnect();
       themes.disconnect();
       cancelAnimationFrame(frame);
@@ -181,39 +207,58 @@ export default function VehicleMap() {
       else handler.enable();
     }
   }, [editing, ready]);
-  if (!token?.startsWith("pk."))
-    return (
-      <div className="map-canvas">
-        <EmptyState
-          icon={MapPin}
-          title="Mapa czeka na konfigurację"
-          description="Administrator musi skonfigurować dostęp do mapy. Lista pojazdów jest dostępna."
-        />
-      </div>
-    );
+  if (!token?.startsWith("pk.")) return <MapConfigurationNotice />;
   return (
     <div className="map-canvas live-map" aria-label="Mapa pozycji floty">
       <div className="mapbox-container" ref={container} tabIndex={-1} />
       {failure && (
-        <div className="map-fallback" role="alert">
+        <div className="map-fallback map-load-fallback" role="alert">
           <EmptyState
             icon={MapPin}
             title="Mapa chwilowo niedostępna"
             description={failure}
           />
+          {retryStyle.current && (
+            <button type="button" className="button button-secondary" onClick={() => retryStyle.current?.()}>
+              Ponów mapę
+            </button>
+          )}
         </div>
       )}
-      {!failure && !features.length && ready && (
-        <div className="map-zero" role="status">
-          Brak pozycji GPS dla wybranych filtrów.
+      {!failure && emptyState && !editing && !fleet.selectedId && (
+        <div className="map-status" role="status">
+          <MapPin size={18} aria-hidden="true" />
+          <div>
+            <strong>{emptyState.title}</strong>
+            <p>{emptyState.description}</p>
+            {emptyState.action === "retry" && (
+              <button className="button button-secondary" onClick={fleet.refresh}>
+                Spróbuj ponownie
+              </button>
+            )}
+            {emptyState.action === "clear" && (
+              <button
+                className="button button-secondary"
+                onClick={() => {
+                  fleet.setQ("");
+                  fleet.setStatus("");
+                }}
+              >
+                Wyczyść filtry
+              </button>
+            )}
+          </div>
         </div>
       )}
       <span className="map-note">
         {editing
           ? "Chwyć mapę, aby przesunąć kafelek"
-          : `${features.length} pozycji · ${fleet.map?.total ?? 0} pojazdów`}
+          : fleet.map
+            ? `${features.length} pozycji · ${fleet.map.total} pojazdów`
+            : "Oczekiwanie na dane floty"}
       </span>
-      <button
+      {!!features.length && (
+        <button
         className="map-fit button button-secondary"
         aria-label="Pokaż całą flotę na mapie"
         disabled={editing || !ready || !features.length}
@@ -231,7 +276,8 @@ export default function VehicleMap() {
       >
         <Scan size={15} />
         <span>Cała flota</span>
-      </button>
+        </button>
+      )}
       {fleet.selectedId && !editing && !overlap.length && (
         <VehicleMapPreview
           vehicle={fleet.selected}

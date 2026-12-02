@@ -5,6 +5,7 @@ import {
   PanelLeftClose,
   Search,
   Settings,
+  UserCog,
   X,
 } from "lucide-react";
 import { DashboardGrid } from "../features/dashboard/components/DashboardGrid";
@@ -28,17 +29,34 @@ import { widgetRegistry } from "../features/dashboard/model/widget-registry";
 import { WIDGET_IDS } from "../features/dashboard/model/widget-types";
 
 import { useAuth } from "../features/auth/AuthProvider";
+import { ProfilePage } from "../features/auth/ProfilePage";
+import { UsersPage } from "../features/auth/UsersPage";
 import { VehicleCardsPage } from "../features/fleet/components/VehicleCardsPage";
 import { VehicleLayoutEditorControls } from "../features/fleet/components/VehicleLayoutEditorControls";
 import { VehicleDetailsDialog } from "../features/fleet/components/VehicleDetailsDialog";
+import { AccountPreferenceNotice } from "../shared/components/AccountPreferenceNotice";
+import { AlertsPage } from "../features/analytics/components/AlertsPage";
+import { AnalyticsPage } from "../features/analytics/components/AnalyticsPage";
+import { DriversPage } from "../features/drivers/DriversPage";
+import { useVehiclePreferences } from "../features/fleet/model/VehiclePreferences";
+import { MileagePage } from "../features/trips/components/MileagePage";
+import { EmptyState } from "../shared/components/EmptyState";
+import "./accounts.css";
 
 const readSection = () => sectionFromHash(window.location.hash);
 
 export function App() {
   const auth = useAuth();
+  const managesAccounts = auth.user?.role === "admin";
   const [logoutError, setLogoutError] = useState(false);
   const settings = useDashboardPreferences();
-  const backgroundMedia = useBackgroundImage();
+  const vehicles = useVehiclePreferences();
+  const backgroundMedia = useBackgroundImage(
+    auth.user?.id,
+    settings.preferences.background.kind === "custom"
+      ? settings.preferences.background.customId
+      : null,
+  );
   const wallpaper = backgroundSource(
     settings.preferences.background,
     backgroundMedia,
@@ -55,6 +73,11 @@ export function App() {
     window.location.hash = "settings";
     setSidebarOpen(false);
   };
+  const importDashboardPreferences = async () => {
+    const imageId = settings.migrationBackgroundId;
+    if (imageId && !(await backgroundMedia.importLegacy(imageId))) return;
+    await settings.chooseMigration();
+  };
   useEffect(() => {
     const handleHash = () => {
       if (window.location.hash === "#main-content") return;
@@ -68,11 +91,20 @@ export function App() {
   }, []);
   useEffect(() => {
     if (!sidebarOpen) return;
+    const viewport = window.matchMedia("(max-width: 760px)");
+    const handleViewport = () => {
+      if (!viewport.matches) setSidebarOpen(false);
+    };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") setSidebarOpen(false);
     };
+    handleViewport();
+    viewport.addEventListener("change", handleViewport);
     window.addEventListener("keydown", handleEscape);
-    return () => window.removeEventListener("keydown", handleEscape);
+    return () => {
+      viewport.removeEventListener("change", handleViewport);
+      window.removeEventListener("keydown", handleEscape);
+    };
   }, [sidebarOpen]);
   const current = sections.find((value) => value.id === section)!;
   const SectionIcon = current.icon;
@@ -139,19 +171,26 @@ export function App() {
         <span className="nav-label">PRZEGLĄD</span>
         <nav aria-label="Sekcje aplikacji">
           {sections
-            .filter((value) => value.id !== "settings")
-            .map(({ id, title, icon: Icon }) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                className={`nav-item ${section === id ? "active" : ""}`}
-                aria-current={section === id ? "page" : undefined}
-              >
-                <Icon size={19} aria-hidden="true" />
-                <span>{title}</span>
-                {section === id && <span className="nav-indicator" />}
-              </a>
-            ))}
+            .filter((value) => value.id !== "settings" && value.id !== "profile")
+            .filter((value) => value.id !== "users" || managesAccounts)
+            .map((item) => {
+              const { id, title, icon: Icon } = item;
+              return (
+                <a
+                  key={id}
+                  href={`#${id}`}
+                  className={`nav-item ${section === id ? "active" : ""}`}
+                  aria-current={section === id ? "page" : undefined}
+                >
+                  <Icon size={19} aria-hidden="true" />
+                  <span className="nav-item-label">
+                    <span>{title}</span>
+                    {"placeholder" in item && <small>Planowane</small>}
+                  </span>
+                  {section === id && <span className="nav-indicator" />}
+                </a>
+              );
+            })}
         </nav>
         <div className="sidebar-bottom">
           <a
@@ -165,7 +204,10 @@ export function App() {
           <div className="workspace">
             <span className="workspace-avatar">FF</span>
             <div>
-              <strong>{auth.user?.display_name}</strong>
+              <a href="#profile" className="workspace-profile" aria-label={`Otwórz profil użytkownika: ${auth.user?.display_name ?? ""}`}
+                aria-current={section === "profile" ? "page" : undefined}>
+                <strong>{auth.user?.display_name}</strong>
+              </a>
               <button
                 className="logout-button"
                 onClick={() =>
@@ -227,6 +269,28 @@ export function App() {
           className={`main-content ${section === "map" ? "map-main-content" : ""}`}
           tabIndex={-1}
         >
+          {(section === "dashboard" || section === "settings") && (
+            <AccountPreferenceNotice
+              title="Pulpit"
+              loading={settings.cloud.loading}
+              error={settings.cloud.error}
+              saving={settings.cloud.saving}
+              migrationAvailable={
+                section === "settings" && settings.cloud.migrationAvailable
+              }
+              conflict={settings.cloud.conflict}
+              onImport={() => void importDashboardPreferences()}
+              onRetry={() => void settings.retrySave()}
+              onReload={() => {
+                settings.reloadRemoteArrangement();
+                editor.cancel("dashboard");
+              }}
+              onOverwrite={() => {
+                if (editor.drafts.dashboard) void editor.overwriteDashboard();
+                else void settings.overwriteCurrent();
+              }}
+            />
+          )}
           <div
             className={`page-heading ${section === "vehicles" ? "vehicles-page-heading" : ""}`}
           >
@@ -251,6 +315,14 @@ export function App() {
                 onReset={() => editor.resetView(editableView)}
                 onCancel={() => editor.cancel(editableView)}
                 onSave={() => editor.save(editableView)}
+                disabled={
+                  editableView === "dashboard" &&
+                  (
+                    settings.cloud.loading ||
+                    settings.cloud.saving
+                  )
+                }
+                saving={editableView === "dashboard" && settings.cloud.saving}
               />
             )}
             {section === "vehicles" && (
@@ -263,7 +335,7 @@ export function App() {
                 section="dashboard"
                 ids={visible}
                 layouts={effective.layouts}
-                editing={Boolean(draft)}
+                editing={Boolean(draft) && !settings.cloud.saving}
                 onLayout={editor.update}
                 onHide={editor.toggleWidget}
               />
@@ -306,12 +378,27 @@ export function App() {
             />
           ) : section === "vehicles" ? (
             <VehicleCardsPage />
+          ) : section === "profile" ? (
+            <ProfilePage />
+          ) : section === "analytics" ? (
+            <AnalyticsPage />
+          ) : section === "users" ? (
+            managesAccounts
+              ? <UsersPage key={auth.user?.id} />
+              : <EmptyState icon={UserCog} title="Panel administratora"
+                  description="Do zarządzania kontami potrzebujesz roli Administrator." />
+          ) : section === "alerts" ? (
+            <AlertsPage />
+          ) : section === "mileage" ? (
+            <MileagePage />
+          ) : section === "drivers" ? (
+            <DriversPage />
           ) : section === "settings" ? (
             <AppSettingsPage
               category={settingsCategory}
               onCategory={setSettingsCategory}
               preferences={effective}
-              persistent={settings.persistent}
+              saving={settings.cloud.saving}
               editing={Boolean(editor.drafts.dashboard)}
               backgroundMedia={backgroundMedia}
               onBackgroundChange={(background) =>
@@ -330,6 +417,24 @@ export function App() {
               }
               onToggle={editor.toggleWidget}
               onReset={editor.resetAll}
+              modulesDisabled={
+                settings.cloud.loading || settings.cloud.saving
+              }
+              resetDisabled={
+                settings.cloud.loading || settings.cloud.saving
+              }
+              controlsDisabled={settings.cloud.loading}
+              vehicleMigrationAvailable={vehicles.cloud.migrationAvailable}
+              onImportVehiclePreferences={() => void vehicles.chooseMigration()}
+              vehiclePreferenceError={vehicles.cloud.error}
+              vehiclePreferenceLoading={vehicles.cloud.loading}
+              vehiclePreferenceSaving={vehicles.saving}
+              vehiclePreferenceConflict={vehicles.cloud.conflict}
+              onRetryVehiclePreferences={() => void vehicles.retrySave()}
+              onReloadVehiclePreferences={() => vehicles.resolveConflict("reload")}
+              onOverwriteVehiclePreferences={() =>
+                void vehicles.resolveConflict("overwrite")
+              }
             />
           ) : (
             <WorkspacePage section={current} />
