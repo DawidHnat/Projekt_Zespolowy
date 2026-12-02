@@ -183,6 +183,27 @@ kontener API standardowym wdrożeniem development. Sprawdź diagnostykę
 logowania bez wysyłki, a doręczenie na uzgodnioną skrzynkę odbierz osobno.
 Szczegóły i scenariusze są w sekcji Brevo SMTP w `backend/README.md`.
 
+## Osobny proces workera synchronizacji — SCRUM-106
+
+Synchronizacja WEBFLEET działa w osobnym kontenerze `worker` z tego samego obrazu
+`fleet-flow-api:<SHA>` (`python -m app.sync_worker`), niezależnie od restartów
+kontenera `api`. Serwer HTTP `api` nie uruchamia drugiego harmonogramu; ręczne
+odświeżanie nadal dzieli z workerem blokadę doradczą PostgreSQL i wspólny limit 60 s.
+
+- **Migracje i rollout:** `deploy.sh` wykonuje kopię bazy z próbą odtworzenia,
+  uruchamia `alembic upgrade head`, a następnie podnosi `api`, `worker` i `web`
+  z tym samym zweryfikowanym `image_id`. Restart samego `api` nie przerywa cyklu
+  workera, a restart `worker` nie usuwa ostatniego sukcesu (`sync_state`), cache
+  pojazdów ani ręcznej kartoteki kierowców.
+- **Rollback:** w razie błędu `deploy.sh` przywraca poprzedni zestaw `api`,
+  `worker` i `web` z poprzedniego wydania (bez automatycznego cofania schematu DB).
+- **Wykrywanie zatrzymania workera:** kontener `worker` ma wbudowany healthcheck
+  `python -m app.sync_worker --healthcheck` (sprawdzający świeżość pliku
+  `/tmp/fleet-flow-sync-worker.heartbeat` w oknie `max(interval * 3, 180) s`),
+  zapisuje bezpieczne logi JSON `fleet_flow.sync.worker` (bez sekretów/PII),
+  a aktualność synchronizacji jest dodatkowo monitorowana przez `fleet_flow_sync_age_seconds`
+  oraz `python -m app.sync_control status`.
+
 ## Ochrona main — wykonuje właściciel repozytorium
 
 Repozytorium jest publiczne. Odczyt 10.11.2026 pokazuje aktywną ochronę

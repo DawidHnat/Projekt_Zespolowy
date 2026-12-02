@@ -45,6 +45,30 @@ services:
       retries: 12
       start_period: 10s
 
+  worker:
+    image: fleet-flow-api:${FLEET_FLOW_BUILD_SHA:?Set FLEET_FLOW_BUILD_SHA}
+    command: [python, -m, app.sync_worker]
+    restart: unless-stopped
+    env_file:
+      - ${FLEET_FLOW_ENV_FILE:?Set FLEET_FLOW_ENV_FILE}
+    environment:
+      COOKIE_SECURE: 'true'
+      CORS_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN}
+      WORKER_HEARTBEAT_PATH: /tmp/fleet-flow-sync-worker.heartbeat
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      default:
+    read_only: true
+    tmpfs: [/tmp]
+    healthcheck:
+      test: [CMD, python, -m, app.sync_worker, --healthcheck]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
   web:
     image: caddy:2-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
     restart: unless-stopped

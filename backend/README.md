@@ -220,7 +220,16 @@ ostatniego sukcesu ponad 180 s. Procedura VPS i wymagane dowody:
 [SCRUM-64](../docs/qa/SCRUM-64.md). Nieoczekiwane błędy workera mają stały kod
 zdarzenia i losowe event_id; log nie zawiera wyjątku, SQL ani telemetryki.
 
-`SYNC_ENABLED=true` w lokalnym `.env` włącza jeden wspólny odczyt. `SYNC_INTERVAL_SECONDS`
+`SYNC_ENABLED=true` w lokalnym `.env` włącza synchronizację w osobnym procesie
+workera (`python -m app.sync_worker`, SCRUM-106 / SCRUM-124); sam serwer HTTP API
+nie uruchamia już wbudowanego schedulera w `lifespan`, a jedynie ładuje
+konfigurację WEBFLEET na potrzeby ręcznego odświeżania z zachowaniem wspólnej
+blokady doradczej PostgreSQL i odstępu 60 s. Przy `SYNC_ENABLED=false` proces
+workera przechodzi w kontrolowany stan `idle`, okresowo odświeża plik heartbeat
+(`WORKER_HEARTBEAT_PATH`) i kończy się czysto po `SIGTERM`/`SIGINT`.
+Diagnostyka stanu procesu: `python -m app.sync_worker --healthcheck` (kod `0`
+dla świeżego heartbeatu, `1` przy zatrzymaniu/braku postępu) oraz `--once`
+(pojedynczy cykl). `SYNC_INTERVAL_SECONDS`
 ustawia częstotliwość (domyślnie 60 s, minimum 10 s zgodnie z limitem źródła),
 a `STALE_SECONDS` próg nieaktualności pomiaru (domyślnie 900 s). Ten sam próg
 obowiązuje przy ocenie alertu po synchronizacji (w tym ręcznym odświeżeniu)
