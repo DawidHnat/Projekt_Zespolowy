@@ -3092,6 +3092,27 @@
             }
           ]
         },
+        "driver_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnnotationDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "version": {
           "type": "integer",
           "minimum": 1
@@ -3122,6 +3143,8 @@
       "required": [
         "purpose",
         "description",
+        "driver_id",
+        "driver",
         "version",
         "updated_at",
         "updated_by"
