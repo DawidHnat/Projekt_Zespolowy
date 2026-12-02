@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Mail, X } from "lucide-react";
 import { ApiError, api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
 import {
   accountRoles,
   accountStatuses,
@@ -66,11 +67,10 @@ export function AccountDialog({
       setStale(true);
       onSaved();
     }
-    if (err instanceof ApiError && err.code === "VALIDATION_ERROR") {
-      setError("Sprawdź dane konta i format adresu e-mail.");
-      return;
-    }
-    setError(err instanceof Error ? err.message : "Spróbuj ponownie.");
+    setError(authErrorMessage(err, {
+      VALIDATION_ERROR: "Sprawdź dane konta i format adresu e-mail.",
+      ACCOUNT_NOT_FOUND: "Konto już nie istnieje. Zamknij formularz i odśwież listę.",
+    }));
   };
 
   const save = async (event: FormEvent) => {
