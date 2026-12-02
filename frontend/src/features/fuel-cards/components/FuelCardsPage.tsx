@@ -54,12 +54,14 @@ export function FuelCardsPage() {
   const opener = useRef<HTMLButtonElement | null>(null);
   const refresh = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    const query = search.trim();
+    if (query === q) return;
     const timer = setTimeout(() => {
-      setQ(search.trim());
+      setQ(query);
       setPage(1);
     }, 250);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, q]);
   useEffect(() => {
     if (!dialog) {
       const target = opener.current?.isConnected
