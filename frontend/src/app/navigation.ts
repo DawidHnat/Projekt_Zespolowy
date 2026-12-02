@@ -56,11 +56,6 @@ export const sections = [
     title: "Karty paliwowe",
     icon: CreditCard,
     description: "Karty i informacje potrzebne do ich obsługi.",
-    placeholder: {
-      title: "Karty uporządkowane w jednym miejscu",
-      description:
-        "Tu znajdą się informacje o kartach paliwowych, ich operatorach, ważności i przypisaniach do pojazdów lub kierowców.",
-    },
   },
   {
     id: "analytics",
