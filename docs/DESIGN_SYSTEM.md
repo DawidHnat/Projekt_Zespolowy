@@ -59,16 +59,20 @@ Nowy wariant komponentu dopisuj wspólnie, zamiast kopiować style do modułu.
 ## Ekran logowania
 
 `AuthGate` korzysta ze wspólnego `Brand` i tokenów kolorów. Kompozycja łączy
-kartę formularza z nieprzezroczystym tłem i statyczną ilustrację trasy w SVG;
-gradienty używają tokenów marki/motywu, bez tapet konta ani zdalnych obrazów.
+kartę formularza z nieprzezroczystym tłem i publiczną ilustrację mapy tras
+przekazaną przez PO (SCRUM-195), lokalnie w `public/images/login-route-map.png`.
+Dekoracyjne tło jest przygaszone w ciemnym motywie i nie używa tapety konta
+ani zdalnych obrazów. Przycisk `login-submit` ma jednolitą powierzchnię
+z tokenów `--text` / `--surface`, także w materiale szkła; subtelny hover
+i fokus pozostają widoczne bez połysku.
 Na małych ekranach treść układa się pionowo w kolejności: znak marki, karta
-logowania, opis, ilustracja. Pierwsze pole jest widoczne bez przewijania
+logowania, opis. Pierwsze pole jest widoczne bez przewijania
 (sprawdzone od 320×400 i 568×320), a na niskich ekranach karta ukrywa ozdobną
 ikonę i powtórzony opis. Kolejność w DOM się nie zmienia, więc Tab prowadzi
 od znaku marki prosto do pól. Treść pozostaje przewijalna przy otwartej
 klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
-z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast zastępuje gradient jednolitym
-tłem i ukrywa ilustrację; grafika nie ma animacji.
+z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
+tło i ukrywa ilustrację; grafika nie ma animacji.
 
 ## Komponenty i rejestr
 
@@ -381,6 +385,31 @@ lub zapisu nie usuwa wcześniejszego zdjęcia ani nie udaje synchronizacji.
 URL obiektowy jest zwalniany po zmianie obrazu lub odmontowaniu. Brak blobu
 pozostawia czytelny stan błędu i możliwość ponownego dodania obrazu. Reset
 zmienia preferencję; przycisk usuwania osobno kasuje zapisany blob.
+
+### Granice przewijania — SCRUM-149
+
+Na granicach przewijania tło, powłoka i nieruchome elementy nie mogą się
+rozciągać ani odskakiwać. Zasady są w `styles.css` i `glass.css`:
+
+- `html` ma kolor `--background`, `overscroll-behavior-y: none` (bez gumki
+  i bez pull-to-refresh w Chrome na Androidzie) oraz `scrollbar-gutter: stable`.
+  Poziomy gest wstecz przeglądarki pozostaje dostępny.
+- Dekoracja szkła leży na nieruchomej warstwie `body::before`. Nie używaj
+  `background-attachment: fixed`: WebKit na iOS go ignoruje, a tło rozciąga się
+  wtedy z dokumentem.
+- Otwarty modalny `dialog` blokuje przewijanie strony (`html:has(dialog:modal)`).
+  Stały margines paska przewijania sprawia, że powłoka się nie przesuwa,
+  a pozycja czytania wraca po zamknięciu dialogu.
+- Każda reguła z `overflow: auto|scroll` jawnie deklaruje `overscroll-behavior`
+  (sprawdza to `tests/scroll-boundaries.test.mjs`). `contain` stosuj tylko do
+  ograniczonych list, dialogów i popoverów: listy pojazdów w kafelku i na
+  mapie, treści dialogów, kalendarza i podglądów mapy. Ramy kafelków
+  (`.widget-content`), boczna nawigacja i karty dopasowane do treści mają `auto`.
+  Chromium stosuje `contain` także wtedy, gdy nic się nie przelewa, więc strona
+  nie przewijałaby się kółkiem nad takim kafelkiem. Tabele na pełną wysokość
+  strony mają tylko `overscroll-behavior-x: contain`.
+- Nowy przewijany kontener ma być mniejszy od ekranu telefonu, żeby obok niego
+  zawsze dało się przewinąć stronę.
 
 ### Szkło i czytelność
 

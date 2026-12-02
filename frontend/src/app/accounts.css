@@ -71,6 +71,7 @@
   border: 1px solid var(--border);
   border-radius: 18px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .account-dialog::backdrop { background: color-mix(in srgb, var(--text) 48%, transparent); }
 .account-form { display: grid; gap: 16px; margin-top: 16px; }
