@@ -5,6 +5,7 @@ import {
   type BackgroundKind, type BackgroundPreferences,
 } from "../model/background-model";
 import type { BackgroundImageController } from "../model/useBackgroundImage";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 type Props = {
   value: BackgroundPreferences;
@@ -94,7 +95,7 @@ export function BackgroundPicker({
               : value.customId && !hasCustom ? "Poprzednie zdjęcie nie jest dostępne. Dodaj je ponownie."
               : "Własne tło jest zapisane na koncie i dostępne na innych urządzeniach."}
           </p>
-          {media.error && <p className="background-error" role="alert">{media.error}</p>}
+          {media.error && <p className="background-error" role="alert"><ErrorText message={media.error} /></p>}
         </div>
       )}
       {(value.kind === "preset" || hasCustom) && (

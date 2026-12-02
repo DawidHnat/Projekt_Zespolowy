@@ -30,10 +30,29 @@ Nie ma domyślnych kont aplikacji. WEBFLEET pozostaje wyłączony.
 
 `CI` działa dla **każdego PR**, także zmieniającego wyłącznie dokumentację,
 oraz każdego pushu do `main`. Nie ma filtrów `paths`. Kontrola `Required CI`
-przechodzi tylko po udanej budowie frontendu, obrazu backendu i testach obu
-wersji Pythona.
+przechodzi tylko po udanej budowie frontendu, obrazu backendu i przejściu
+testów backendu na Pythonie 3.12, 3.13 i 3.15.
 Wymagaj jej w ochronie `main`; nazwy tej kontroli nie zmieniaj bez aktualizacji
 reguły. CI nie korzysta z kont WEBFLEET, SMTP ani danych klientów.
+
+### Runtime Python 3.15 i powrót do 3.13 (PR #127)
+
+Obraz używa przypiętego digestem `python:3.15-alpine` i zachowuje
+`apk upgrade --no-cache`. `Backend image` sprawdza rzeczywisty interpreter
+3.15, użytkownika non-root, import aplikacji/psycopg oraz hashowanie Argon2
+wewnątrz zbudowanego obrazu Alpine. Następnie wykonuje testy PostgreSQL/Caddy
+i skan HIGH/CRITICAL. Pełny pytest obejmuje 3.12, 3.13 i 3.15; `Required CI`
+agreguje wynik całej macierzy. Nie zmieniono wymaganej nazwy `Backend (3.13)`.
+
+Przed wdrożeniem zachowaj obraz i manifesty bieżącego wydania 3.13.
+Poprzednia baza to
+`python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e`
+z aktualizacjami APK. Sam digest bazy nie zastępuje pełnego obrazu aplikacji.
+W razie błędu startu/readiness istniejący `deploy.sh` przywraca poprzednie
+wydanie wraz z jego zachowanym obrazem i środowiskiem. Celowy późniejszy
+rollback wymaga procedury `--allow-rollback` opisanej poniżej i sprawdzenia
+zgodności schematu oraz zapisów. Ten PR nie dodaje migracji. Nie przebudowuj
+starej wersji z ruchomego tagu ani nie zastępuj obrazu na serwerze ręcznie.
 
 Po pushu do `main` i zielonym CI job wdrożenia pobiera frontend i przeskanowany
 obraz backendu dla tego samego commita. Dołącza plik środowiska dopiero w jobie
@@ -174,6 +193,14 @@ znakami `$` i cudzysłowami należącymi do hasła. Dotychczasowy opcjonalny
 pierwszeństwo dla tych samych kluczy. Po zmianie pliku odtwórz kontener API.
 [Konfiguracja i diagnostyka SMTP](../../backend/README.md#poczta-ovh--test-logowania-bez-wysyłki) ·
 [Format plików Compose](https://docs.docker.com/reference/compose-file/container-spec/#format).
+
+SCRUM-182 dodaje Brevo. W tym samym chronionym `smtp.raw.env` operator ustawia
+host `smtp-relay.brevo.com`, port `465`, login i klucz SMTP Brevo oraz
+`SMTP_FROM=kontakt@fleet-flow.pl`. Wymagane jest uwierzytelnienie domeny
+i nadawcy w panelu Brevo. Po wdrożeniu kodu i ustawieniu konfiguracji odtwórz
+kontener API standardowym wdrożeniem development. Sprawdź diagnostykę
+logowania bez wysyłki, a doręczenie na uzgodnioną skrzynkę odbierz osobno.
+Szczegóły i scenariusze są w sekcji Brevo SMTP w `backend/README.md`.
 
 ## Ochrona main — wykonuje właściciel repozytorium
 

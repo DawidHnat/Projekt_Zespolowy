@@ -21,10 +21,46 @@
   min-height: 100svh;
   min-height: 100dvh;
   padding: clamp(24px, 5vw, 72px);
-  background:
-    radial-gradient(ellipse at 12% 18%, color-mix(in srgb, var(--brand-wordmark) 12%, transparent), transparent 44%),
-    radial-gradient(ellipse at 82% 86%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 40%),
-    var(--background);
+  background: var(--background);
+}
+.login-page-composed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: url("/images/login-route-map.png") center / cover no-repeat;
+  opacity: .7;
+}
+:root[data-theme="dark"] .login-page-composed::before {
+  opacity: .1;
+}
+/* The public sign-in action keeps a quiet, solid surface in both materials. */
+.login-page-composed .login-card .button.login-submit {
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--text);
+  background: var(--text);
+  color: var(--surface);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -.01em;
+  box-shadow: 0 2px 3px color-mix(in srgb, var(--text) 10%, transparent);
+  filter: none;
+}
+.login-page-composed .login-card .button.login-submit:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 90%, var(--brand-wordmark));
+}
+.login-submit svg {
+  transition: transform 140ms ease;
+}
+.login-submit:hover:not(:disabled) svg {
+  transform: translateX(2px);
+}
+.login-page-composed .login-card .button.login-submit:disabled {
+  cursor: wait;
+  opacity: .65;
 }
 .login-layout {
   display: grid;
@@ -65,13 +101,6 @@
   color: var(--muted);
   font-size: clamp(15px, 1.5vw, 18px);
   line-height: 1.7;
-}
-.login-art {
-  display: block;
-  width: min(100%, 570px);
-  height: auto;
-  margin-top: clamp(30px, 5vw, 56px);
-  filter: drop-shadow(0 18px 34px color-mix(in srgb, var(--text) 7%, transparent));
 }
 .login-page-composed .login-card {
   width: 100%;
@@ -378,6 +407,7 @@
 }
 .vehicle-cards {
   overflow: auto;
+  overscroll-behavior: contain;
   min-height: 0;
   flex: 1;
   padding: 0 12px;
@@ -484,9 +514,6 @@ table.vehicle-table {
   .login-intro-copy {
     order: 2;
   }
-  .login-art {
-    order: 3;
-  }
   .login-intro-copy h1 {
     max-width: 14ch;
     margin: 10px 0 10px;
@@ -495,10 +522,6 @@ table.vehicle-table {
   .login-intro-copy > p:last-child {
     max-width: 42ch;
     font-size: 14px;
-  }
-  .login-art {
-    width: min(100%, 390px);
-    margin-top: 20px;
   }
   .login-page-composed .login-card {
     padding: clamp(24px, 7vw, 34px);
@@ -537,7 +560,7 @@ table.vehicle-table {
   .login-page-composed .login-card {
     border-color: var(--text);
   }
-  .login-art {
+  .login-page-composed::before {
     display: none;
   }
 }
@@ -588,6 +611,7 @@ table.vehicle-table {
   width: min(320px, calc(100% - 28px));
   max-height: calc(100% - 90px);
   overflow: auto;
+  overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
@@ -635,6 +659,7 @@ table.vehicle-table {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .map-fit {
   position: absolute;

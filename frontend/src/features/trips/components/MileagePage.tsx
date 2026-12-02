@@ -11,6 +11,8 @@ import { initialPeriod, periodError } from "../model/mileage-period";
 import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { withErrorReference } from "../../../shared/api/error-reference";
 
 const kmFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
 const kilometres = (value: number | null) => value === null ? "Brak danych" : `${kmFormat.format(value)} km`;
@@ -52,7 +54,7 @@ export function MileagePage() {
         if (request.signal.aborted) return;
         setError(failure instanceof ApiError && failure.status === 422
           ? "Wybierz prawidłowy okres do 93 dni."
-          : "Nie można pobrać ewidencji.");
+          : withErrorReference("Nie można pobrać ewidencji.", failure));
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
@@ -109,7 +111,7 @@ export function MileagePage() {
       <p>Przejazdy pozostają zapisane w historii. Tutaj uzupełniasz ich cel i opis.</p>
     </section>}
     {loading && !rangeError && <p className="mileage-feedback" role="status">Pobieranie ewidencji…</p>}
-    {error && <div className="widget mileage-feedback" role="alert"><p>{error}</p>
+    {error && <div className="widget mileage-feedback" role="alert"><p><ErrorText message={error} /></p>
       <button className="button button-secondary" type="button" onClick={() => setRecheck(value => value + 1)}>
         <RefreshCw size={15} aria-hidden="true" /> Ponów odczyt
       </button>
