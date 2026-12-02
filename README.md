@@ -205,7 +205,7 @@ Sekcja Kierowcy ma listę/kafelki, ręczne formularze i historię wielu przypisa
 (SCRUM-53). Kontakt i kategorie pochodzą z API, a układ jest lokalny dla konta;
 ocena zgodności kategorii należy do SCRUM-70. Kierowcy nigdy nie są importowani
 z WEBFLEET. Pozostałe
-moduły historii, zestawień analitycznych, serwisu i kart paliwowych są kolejnymi przyrostami.
+moduły historii, zestawień analitycznych i kart paliwowych są kolejnymi przyrostami.
 Podstawa aplikacji jest scalona do `main`. Kolejne zadania rozpoczynamy
 z aktualnego `main`; pozostały zakres i odbiór QA śledzimy w Jirze.
 
@@ -229,6 +229,19 @@ z aktualnego `main`; pozostały zakres i odbiór QA śledzimy w Jirze.
 - [Polecenia dla agentów członków zespołu](docs/COURSE_AGENT_HANDOFFS.md)
 - [Przegląd prywatności, korekta inwentarza i otwarte decyzje SCRUM-94](docs/privacy/SCRUM-94-acceptance.md)
 - [Instrukcje dla agentów AI](AGENTS.md)
+
+## Serwis olejowy
+
+Widok **Serwis** używa zapisanych pojazdów i odczytów przebiegu, bez dodatkowego
+pobierania WEBFLEET. Domyślne interwały 10 000 km/365 dni można ustawić osobno
+dla auta. Pierwsza osiągnięta granica wymaga wymiany. Administrator i edytor
+zapisują rzeczywistą datę/przebieg wymiany; viewer odczytuje listę i historię.
+Późny wpis nie zeruje kilometrów w dniu wpisania, a starsza wymiana nie zastępuje
+nowszej podstawy. Brak lub stary odometr pozostaje jawnym brakiem; znany termin
+czasowy jest oceniany niezależnie. Historia, wersje i identyfikatory ponowień są
+przechowywane w bazie. Pierwszy przepływ obejmuje olej; filtry, centrum alertów
+i e-mail mają osobne zakresy. [API i migracja](docs/qa/SCRUM-189.md),
+[scenariusze widoku](docs/qa/SCRUM-190.md).
 
 ## Serwer deweloperski
 
