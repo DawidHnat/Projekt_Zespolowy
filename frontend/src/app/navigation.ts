@@ -37,12 +37,7 @@ export const sections = [
     id: "service",
     title: "Serwis",
     icon: Wrench,
-    description: "Wymiany oleju, filtrów i nadchodzące przeglądy.",
-    placeholder: {
-      title: "Przeglądy pod kontrolą",
-      description:
-        "Tu pojawią się nadchodzące serwisy, interwały ustalane dla każdego pojazdu i lista wykonanych wymian oleju oraz filtrów.",
-    },
+    description: "Wymiany oleju, interwały i historia serwisu.",
   },
   {
     id: "mileage",

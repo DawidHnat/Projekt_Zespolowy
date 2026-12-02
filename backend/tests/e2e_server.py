@@ -26,6 +26,7 @@ from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, U
 from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.fleet.sync import account_key
+from app.modules.maintenance.models import OilChange, OilMutation, OilPlan
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
 from app.modules.trips.models import (
@@ -265,6 +266,8 @@ def main():
         return
     if sys.argv[1:] == ["reset-case"]:
         with Session(engine) as session:
+            for model in (OilMutation, OilChange, OilPlan):
+                session.execute(delete(model))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
@@ -284,6 +287,7 @@ def main():
             measurement = session.get(Measurement, VEHICLE)
             measurement.position_at = measurement.received_at = datetime.now(UTC)
             measurement.standing_still = True
+            measurement.odometer_km = Decimal("1234.5")
             session.commit()
         source_state(engine, "ok")
         engine.dispose()
@@ -343,6 +347,14 @@ def main():
                         driver_id=person.id, vehicle_id=VEHICLE, started_at=datetime.now(UTC)
                     )
                 )
+            session.commit()
+        engine.dispose()
+        return
+    if sys.argv[1:] == ["oil-case"]:
+        with Session(engine) as session:
+            measurement = session.get(Measurement, VEHICLE)
+            measurement.odometer_km = Decimal("112433")
+            measurement.position_at = measurement.received_at = datetime.now(UTC)
             session.commit()
         engine.dispose()
         return
