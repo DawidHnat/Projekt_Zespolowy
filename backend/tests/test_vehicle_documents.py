@@ -871,3 +871,171 @@ def test_corrupt_media_short_os_write_nonblocking_scan_rescan_archive_and_link_l
     removed = reconcile_attachment_store(new_store, known)
     assert removed == ["a" * 32]
     engine.dispose()
+
+
+def test_documents_and_photo_readable_after_archive_sync_deactivate_and_restore(tmp_path):
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(engine)
+    settings = Settings(
+        database_url="sqlite:///:memory:",
+        webfleet_account="acc-restore-docs",
+        upload_storage_dir=str(tmp_path / "uploads"),
+    )
+    app = create_app(settings, engine=engine)
+    app.state.malware_scanner = SyntheticMalwareScanner()
+    source = account_key("acc-restore-docs")
+    foreign_source = account_key("acc-other-org")
+
+    with Session(engine) as session:
+        session.add_all(
+            [
+                User(
+                    username="docs-editor",
+                    display_name="Edytor",
+                    role="editor",
+                    password_hash=password_hasher.hash("synthetic-editor-pw"),
+                ),
+                User(
+                    username="docs-viewer",
+                    display_name="Podgląd",
+                    role="viewer",
+                    password_hash=password_hasher.hash("synthetic-viewer-pw"),
+                ),
+            ]
+        )
+        vehicle = Vehicle(
+            source_account=source,
+            external_uid="wf-restore-doc-1",
+            name="Auto Archiwum Restore",
+            license_plate="GD 88581",
+            active=True,
+            archived=False,
+            card_version=1,
+            photo_version=1,
+        )
+        foreign = Vehicle(
+            source_account=foreign_source,
+            external_uid="wf-foreign-doc-1",
+            name="Obcy Pojazd",
+            license_plate="WA 99999",
+            active=False,
+            archived=False,
+            card_version=1,
+            photo_version=1,
+        )
+        session.add_all([vehicle, foreign])
+        session.commit()
+        v_id, foreign_id = str(vehicle.id), str(foreign.id)
+
+    with TestClient(app) as client:
+        assert (
+            client.post(
+                "/api/v1/auth/login",
+                headers=ORIGIN,
+                json={"username": "docs-editor", "password": "synthetic-editor-pw"},
+            ).status_code
+            == 200
+        )
+
+        doc_res = client.post(
+            f"/api/v1/fleet/vehicles/{v_id}/documents?kind=inspection",
+            headers={**ORIGIN, "Content-Type": "application/pdf", "X-Upload-Filename": "bt.pdf"},
+            content=make_pdf(),
+        )
+        assert doc_res.status_code == 201
+        doc_id = doc_res.json()["id"]
+
+        photo_res = client.put(
+            f"/api/v1/fleet/vehicles/{v_id}/photo?photo_version=1",
+            headers={**ORIGIN, "Content-Type": "image/png", "X-Upload-Filename": "car.png"},
+            content=make_png(24, 24),
+        )
+        assert photo_res.status_code == 200
+
+        # 1. Archive vehicle -> mutations blocked (409), reads allowed (200)
+        arch = client.post(
+            f"/api/v1/fleet/vehicles/{v_id}/archive",
+            headers=ORIGIN,
+            json={"card_version": 1, "reason": "Sprzedany"},
+        )
+        assert arch.status_code == 200
+        assert (
+            client.patch(
+                f"/api/v1/fleet/vehicles/{v_id}/documents/dates",
+                headers=ORIGIN,
+                json={"card_version": 2, "inspection_due_on": "2027-01-15"},
+            ).status_code
+            == 409
+        )
+        assert client.get(f"/api/v1/fleet/vehicles/{v_id}/documents").status_code == 200
+
+        # 2. Simulate sync deactivating archived vehicle (active=False, archived=True)
+        with Session(engine) as session:
+            stored = session.get(Vehicle, vehicle.id)
+            assert stored is not None
+            stored.active = False
+            session.commit()
+
+        # 3. Restore vehicle -> active=False, archived=False
+        restored = client.post(
+            f"/api/v1/fleet/vehicles/{v_id}/restore",
+            headers=ORIGIN,
+            json={"card_version": 2},
+        )
+        assert restored.status_code == 200
+        assert restored.json()["source_active"] is False
+        assert restored.json()["archived"] is False
+
+        # 4. Documents list, binary download, and photo remain readable after restore
+        listed = client.get(f"/api/v1/fleet/vehicles/{v_id}/documents")
+        assert listed.status_code == 200
+        assert [item["id"] for item in listed.json()["items"]] == [doc_id]
+        assert listed.json()["photo"]["available"] is True
+
+        content_res = client.get(f"/api/v1/fleet/vehicles/{v_id}/documents/{doc_id}/content")
+        assert content_res.status_code == 200
+        assert content_res.content.startswith(b"%PDF-")
+
+        photo_get = client.get(f"/api/v1/fleet/vehicles/{v_id}/photo/content")
+        assert photo_get.status_code == 200
+        assert len(photo_get.content) > 0
+
+        # Editor can update dates after restore; foreign source_account stays 404 (IDOR)
+        dates_ok = client.patch(
+            f"/api/v1/fleet/vehicles/{v_id}/documents/dates",
+            headers=ORIGIN,
+            json={"card_version": 3, "inspection_due_on": "2027-02-20"},
+        )
+        assert dates_ok.status_code == 200
+        assert client.get(f"/api/v1/fleet/vehicles/{foreign_id}/documents").status_code == 404
+        assert client.get(f"/api/v1/fleet/vehicles/{foreign_id}/photo/content").status_code == 404
+
+        # Viewer can read restored documents/photo but cannot mutate (403)
+        assert (
+            client.post(
+                "/api/v1/auth/login",
+                headers=ORIGIN,
+                json={"username": "docs-viewer", "password": "synthetic-viewer-pw"},
+            ).status_code
+            == 200
+        )
+        assert client.get(f"/api/v1/fleet/vehicles/{v_id}/documents").status_code == 200
+        assert (
+            client.get(f"/api/v1/fleet/vehicles/{v_id}/documents/{doc_id}/content").status_code
+            == 200
+        )
+        assert client.get(f"/api/v1/fleet/vehicles/{v_id}/photo/content").status_code == 200
+        assert (
+            client.patch(
+                f"/api/v1/fleet/vehicles/{v_id}/documents/dates",
+                headers=ORIGIN,
+                json={"card_version": 4, "inspection_due_on": "2027-03-01"},
+            ).status_code
+            == 403
+        )
+
+    engine.dispose()

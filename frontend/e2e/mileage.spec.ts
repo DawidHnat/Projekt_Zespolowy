@@ -52,8 +52,11 @@ async function openMileage(page: Page) {
   const menu = page.getByRole("button", { name: "Otwórz menu", exact: true });
   if (await menu.isVisible()) await menu.click();
   // Active module: no "Planowane" suffix in the accessible name.
-  await page.getByRole("navigation", { name: "Sekcje aplikacji" })
-    .getByRole("link", { name: "Ewidencja przebiegu", exact: true }).click();
+  const mileageLink = page.getByRole("navigation", { name: "Sekcje aplikacji" })
+    .getByRole("link", { name: "Ewidencja przebiegu", exact: true });
+  await mileageLink.focus();
+  await expect(mileageLink).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: /^Ewidencja przebiegu\.?$/ })).toBeVisible();
   await expect(page.locator(".planned-page")).toHaveCount(0);
 }
@@ -98,8 +101,32 @@ test("SCRUM-27: mileage view shows the current month, partial data and recovers 
   await expect(summary.locator("dt", { hasText: "Suma znanych kilometrów" }).locator("+ dd")).toHaveText("12,5 km");
   await expect(summary.getByText(/Raporty według daty zakończenia przejazdu: 1 z 27 dni/)).toBeVisible();
 
+  // Change the actual period, rather than only asserting the default labels.
+  await page.getByRole("button", { name: /^Od dnia:/ }).click();
+  const calendar = page.getByRole("dialog", { name: /Wybierz datę: Od dnia/ });
+  await calendar.locator(".flatpickr-prev-month").click();
+  await calendar.locator(".flatpickr-day:not(.prevMonthDay):not(.nextMonthDay)").first().click();
+  const previousMonth = Number(month) === 1 ? 12 : Number(month) - 1;
+  const previousYear = Number(month) === 1 ? Number(year) - 1 : Number(year);
+  const previousMonthText = String(previousMonth).padStart(2, "0");
+  await expect(page.getByRole("button", { name: `Od dnia: 01.${previousMonthText}.${previousYear}` })).toBeVisible();
+  await expect.poll(() => queries.at(-1)?.get("from_day")).toBe(`${previousYear}-${previousMonthText}-01`);
+  expect(queries.at(-1)?.get("through")).toBe(`${year}-${month}-${day}`);
+  await expect(summary.getByRole("list", { name: "Przejazdy w ewidencji" })).toContainText("Brak celu · Brak kierowcy");
+
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
+  // The other planned modules must stay placeholders.
+  for (const title of ["Serwis", "Karty paliwowe"]) {
+    const menu = page.getByRole("button", { name: "Otwórz menu", exact: true });
+    if (await menu.isVisible()) await menu.click();
+    const link = page.getByRole("navigation", { name: "Sekcje aplikacji" })
+      .getByRole("link", { name: `${title} Planowane`, exact: true });
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".planned-page").getByText("Planowane", { exact: true })).toBeVisible();
+  }
 });
 
 test("SCRUM-27: an invalid range during a slow read clears the loading status", async ({ page }) => {
