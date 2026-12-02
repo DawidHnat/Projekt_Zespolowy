@@ -87,6 +87,22 @@ def send_email_confirmation(settings: SmtpSettings, recipient: str, url: str) ->
     _send(settings, recipient, message)
 
 
+def send_alert_email(
+    settings: SmtpSettings,
+    recipient: str,
+    subject: str,
+    text_body: str,
+    html_body: str,
+) -> None:
+    message = EmailMessage()
+    message["From"] = settings.sender
+    message["To"] = recipient
+    message["Subject"] = subject
+    message.set_content(text_body)
+    message.add_alternative(html_body, subtype="html")
+    _send(settings, recipient, message)
+
+
 def _send(settings: SmtpSettings, recipient: str, message: EmailMessage) -> None:
     try:
         with smtplib.SMTP_SSL(
