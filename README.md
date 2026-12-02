@@ -204,7 +204,7 @@ Sekcja Kierowcy ma listę/kafelki, ręczne formularze i historię wielu przypisa
 (SCRUM-53). Kontakt i kategorie pochodzą z API, a układ jest lokalny dla konta;
 ocena zgodności kategorii należy do SCRUM-70. Kierowcy nigdy nie są importowani
 z WEBFLEET. Pozostałe
-moduły historii, zestawień analitycznych i kart paliwowych są kolejnymi przyrostami.
+moduły historii i zestawień analitycznych są kolejnymi przyrostami.
 Podstawa aplikacji jest scalona do `main`. Kolejne zadania rozpoczynamy
 z aktualnego `main`; pozostały zakres i odbiór QA śledzimy w Jirze.
 
@@ -290,3 +290,14 @@ wymaga osobistego adresu przypisanego do konta oraz działającego SMTP. Zdalne 
 [SCRUM-112: dane, przepływy i rejestr decyzji](docs/privacy/SCRUM-112-inventory.md)
 opisuje stan kodu main oraz osobno oczekujące PR. Rejestr wskazuje wejście do
 zatwierdzeń SCRUM-113 i implementacji retencji/eksportu/usuwania SCRUM-109–111.
+
+## Karty paliwowe
+
+Widok **Karty paliwowe** prowadzi ręczny rejestr z przypisaniami do pojazdów,
+historią, statusem, archiwum i opcjonalną ważnością (SCRUM-43). Dostępne są
+prywatne układy lista/kafelki dla komputera i telefonu. Rejestr zapisuje tylko
+końcówki numerów; PIN jest osobno szyfrowany i dostępny administratorowi
+na jawną prośbę. Wymaga zewnętrznego klucza, konfigurowanego w SCRUM-194.
+Importy i analityka paliwa pozostają zadaniami SCRUM-74/75/76.
+Zakres i testy: [SCRUM-193](docs/qa/SCRUM-193.md),
+[API i klucze PIN](docs/qa/SCRUM-192.md).
