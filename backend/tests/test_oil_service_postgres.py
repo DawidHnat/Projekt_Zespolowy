@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -22,13 +22,30 @@ from app.modules.fleet.sync import account_key
 from app.modules.maintenance.models import OilChange
 
 
-def test_concurrent_retries_conflicts_restart_and_guarded_downgrade():
+@pytest.fixture
+def oil_database():
     url = os.environ.get("TEST_DATABASE_URL")
     if not url:
         pytest.skip("Requires an isolated PostgreSQL database")
     parsed = make_url(url)
     assert parsed.host in ("127.0.0.1", "localhost")
     assert parsed.database.startswith("fleet_flow_test")
+    schema = "oil_test_" + uuid4().hex
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+    try:
+        yield parsed.update_query_dict({"options": f"-csearch_path={schema}"}).render_as_string(
+            hide_password=False
+        )
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        engine.dispose()
+
+
+def test_concurrent_retries_conflicts_restart_and_guarded_downgrade(oil_database):
+    url = oil_database
     env = {**os.environ, "DATABASE_URL": url, "SYNC_ENABLED": "false"}
 
     def migration(target):
@@ -40,6 +57,8 @@ def test_concurrent_retries_conflicts_restart_and_guarded_downgrade():
             text=True,
         )
 
+    assert migration("head").returncode == 0
+    assert migration("0016_trip_withdrawn").returncode == 0
     assert migration("head").returncode == 0
     suffix = uuid4().hex
     account = "synthetic-oil-" + suffix
