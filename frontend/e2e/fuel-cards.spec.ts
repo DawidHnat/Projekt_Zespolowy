@@ -225,6 +225,9 @@ test("fuel personal layout persists per account and profile, cancel and reset do
     .click();
   await page.getByLabel("Widok kart", { exact: true }).selectOption("tiles");
   await page
+    .getByLabel("Kolumny kart", { exact: true })
+    .selectOption(test.info().project.name === "mobile" ? "2" : "4");
+  await page
     .getByLabel("Rozmiar: SYN-LAYOUT-A", { exact: true })
     .selectOption("large");
   const earlier = page.getByRole("button", {
@@ -248,6 +251,15 @@ test("fuel personal layout persists per account and profile, cancel and reset do
   expect(pref.value[profile].view).toBe("tiles");
   expect(Object.values(pref.value[profile].sizes)).toContain("large");
   expect(Object.keys(pref.value[other].sizes)).toHaveLength(0);
+  if (test.info().project.name === "mobile")
+    await page.setViewportSize({ width: 320, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  if (test.info().project.name === "mobile")
+    await page.setViewportSize({ width: 390, height: 844 });
   await page
     .getByRole("button", { name: "Zmień układ kart", exact: true })
     .click();
