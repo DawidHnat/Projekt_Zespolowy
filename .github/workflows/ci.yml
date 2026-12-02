@@ -86,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ['3.12', '3.13']
+        python-version: ['3.12', '3.13', '3.15']
     services:
       postgres:
         image: postgres:17-alpine
@@ -128,8 +128,18 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build -f infra/deploy/backend.Dockerfile -t fleet-flow-api:ci .
-      - name: Verify non-root backend can load application code
-        run: docker run --rm --entrypoint python fleet-flow-api:ci -c 'import app.main'
+      - name: Verify Python 3.15 non-root backend and native dependencies
+        run: |
+          docker run --rm --entrypoint python fleet-flow-api:ci -c '
+          import os, sys
+          assert sys.version_info[:2] == (3, 15), sys.version
+          assert os.geteuid() != 0
+          import app.main, psycopg
+          from pwdlib import PasswordHash
+          hasher = PasswordHash.recommended()
+          assert hasher.verify("synthetic-image-probe", hasher.hash("synthetic-image-probe"))
+          print(sys.version)
+          '
       - name: Verify headers and client limits through real Caddy
         run: python3 infra/tests/check_proxy.py --image fleet-flow-api:ci
       - name: Scan built image for high and critical vulnerabilities
