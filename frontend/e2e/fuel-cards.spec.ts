@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { test, expect, type Page } from "@playwright/test";
+import { pauseBrowserClock } from "./fixtures/browser-clock";
 
 // PIN probes never produce automatic screenshots. Non-secret UI captures below are explicit.
 test.use({ screenshot: "off" });
@@ -326,6 +327,74 @@ test("fuel personal layout persists per account and profile, cancel and reset do
   await expect(
     rows(page).getByRole("button", { name: "Edytuj kartę", exact: true }),
   ).toHaveCount(0);
+});
+
+test("fuel search debounce preserves page until the normalized query changes", async ({
+  page,
+}) => {
+  await login(page);
+  for (let i = 0; i < 12; i++) await seed(page, `SYN-PAGE-${i}`);
+  await pauseBrowserClock(page);
+  await page.reload();
+  await page
+    .getByLabel("Elementów na stronę: Karty paliwowe", { exact: true })
+    .selectOption("10");
+  await expect(rows(page).getByRole("listitem")).toHaveCount(10);
+  await page
+    .getByRole("button", {
+      name: "Następna strona: Karty paliwowe",
+      exact: true,
+    })
+    .click();
+  await expect(rows(page).getByRole("listitem")).toHaveCount(2);
+
+  const refreshPage = async () => {
+    const refresh = page.getByRole("button", {
+      name: "Odśwież karty",
+      exact: true,
+    });
+    await expect(refresh).toBeEnabled();
+    const response = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/fuel-cards" &&
+        response.request().method() === "GET",
+    );
+    await refresh.click();
+    const result = await response;
+    expect(result.status()).toBe(200);
+    return new URL(result.url()).searchParams;
+  };
+  // Cross the startup debounce deadline after choosing page 2. A refresh proves
+  // the retained server query, rather than briefly accepting stale DOM rows.
+  await page.clock.fastForward(300);
+  expect((await refreshPage()).get("page")).toBe("2");
+  await expect(rows(page).getByRole("listitem")).toHaveCount(2);
+  await page.getByLabel("Szukaj kart", { exact: true }).fill("   ");
+  await page.clock.fastForward(300);
+  const unchanged = await refreshPage();
+  expect(unchanged.get("q")).toBe("");
+  expect(unchanged.get("page")).toBe("2");
+
+  const search = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/fuel-cards" &&
+      new URL(response.url()).searchParams.get("q") === "SYN-PAGE-0",
+  );
+  await page.getByLabel("Szukaj kart", { exact: true }).fill(" SYN-PAGE-0 ");
+  await page.clock.fastForward(300);
+  expect(new URL((await search).url()).searchParams.get("page")).toBe("1");
+  await expect(rows(page).getByRole("listitem")).toHaveCount(1);
+  await expect(rows(page)).toContainText("SYN-PAGE-0");
+
+  const clear = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/api/v1/fuel-cards" &&
+      new URL(response.url()).searchParams.get("q") === "",
+  );
+  await page.getByLabel("Szukaj kart", { exact: true }).fill("");
+  await page.clock.fastForward(300);
+  expect(new URL((await clear).url()).searchParams.get("page")).toBe("1");
+  await expect(rows(page).getByRole("listitem")).toHaveCount(10);
 });
 
 test("fuel filters and pagination use real full results and preserve missing expiry", async ({
