@@ -96,7 +96,8 @@ def vehicle_in_source(session, vehicle_id, source):
 def page_trips(session, filters, page, size):
     rows = session.execute(
         select(Trip, TripAnnotation, User, Vehicle.name)
-        .join(Vehicle)
+        .select_from(Trip)
+        .join(Vehicle, Vehicle.id == Trip.vehicle_id)
         .outerjoin(TripAnnotation, TripAnnotation.trip_id == Trip.id)
         .outerjoin(User, User.id == TripAnnotation.updated_by)
         .where(*filters)
