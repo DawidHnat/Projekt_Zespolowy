@@ -874,7 +874,11 @@ def test_corrupt_media_short_os_write_nonblocking_scan_rescan_archive_and_link_l
 
 
 def test_documents_and_photo_readable_after_archive_sync_deactivate_and_restore(tmp_path):
-    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_engine(
+        "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+    )
     Base.metadata.create_all(engine)
     settings = Settings(
         database_url="sqlite:///:memory:",
@@ -996,7 +1000,7 @@ def test_documents_and_photo_readable_after_archive_sync_deactivate_and_restore(
         assert content_res.status_code == 200
         assert content_res.content.startswith(b"%PDF-")
 
-        photo_get = client.get(f"/api/v1/fleet/vehicles/{v_id}/photo")
+        photo_get = client.get(f"/api/v1/fleet/vehicles/{v_id}/photo/content")
         assert photo_get.status_code == 200
         assert len(photo_get.content) > 0
 
@@ -1008,7 +1012,7 @@ def test_documents_and_photo_readable_after_archive_sync_deactivate_and_restore(
         )
         assert dates_ok.status_code == 200
         assert client.get(f"/api/v1/fleet/vehicles/{foreign_id}/documents").status_code == 404
-        assert client.get(f"/api/v1/fleet/vehicles/{foreign_id}/photo").status_code == 404
+        assert client.get(f"/api/v1/fleet/vehicles/{foreign_id}/photo/content").status_code == 404
 
         # Viewer can read restored documents/photo but cannot mutate (403)
         assert (
@@ -1024,7 +1028,7 @@ def test_documents_and_photo_readable_after_archive_sync_deactivate_and_restore(
             client.get(f"/api/v1/fleet/vehicles/{v_id}/documents/{doc_id}/content").status_code
             == 200
         )
-        assert client.get(f"/api/v1/fleet/vehicles/{v_id}/photo").status_code == 200
+        assert client.get(f"/api/v1/fleet/vehicles/{v_id}/photo/content").status_code == 200
         assert (
             client.patch(
                 f"/api/v1/fleet/vehicles/{v_id}/documents/dates",
