@@ -31,6 +31,7 @@ from app.modules.drivers.router import router as drivers_router
 from app.modules.fleet.router import router as fleet_router
 from app.modules.fleet.sync import sync_worker
 from app.modules.preferences.router import router as preferences_router
+from app.modules.trips.dictionary import router as trip_dictionary_router
 from app.modules.trips.router import router as trips_router
 
 
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(profile_router)
     app.include_router(fleet_router)
     app.include_router(analytics_router)
+    app.include_router(trip_dictionary_router)
     app.include_router(trips_router)
     app.include_router(preferences_router)
     app.include_router(observability_router)
