@@ -1166,7 +1166,7 @@ test("multiple manual drivers are represented without an arbitrary primary drive
   await page.screenshot({ path: test.info().outputPath("multiple-drivers.png") });
 });
 for (const theme of ["light", "dark"]) {
-  test(`planned modules and account preferences ${theme}`, async ({ page }) => {
+  test(`active modules and account preferences ${theme}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await login(page);
     await page.goto("/#settings");
@@ -1179,15 +1179,15 @@ for (const theme of ["light", "dark"]) {
       if (await menu.isVisible()) await menu.click();
     };
     // Ewidencja przebiegu is an active module now (SCRUM-27, e2e/mileage.spec.ts).
-    for (const title of ["Karty paliwowe"]) {
+    for (const title of ["Serwis", "Karty paliwowe"]) {
       await openMenu();
       const link = page.getByRole("navigation", { name: "Sekcje aplikacji" })
-        .getByRole("link", { name: `${title} Planowane`, exact: true });
+        .getByRole("link", { name: title, exact: true });
       await link.focus();
       await expect(link).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("heading", { name: new RegExp(`^${title}\\.?$`), level: 1 })).toBeVisible();
-      await expect(page.locator(".planned-page").getByText("Planowane", { exact: true })).toBeVisible();
+      await expect(page.locator(".planned-page")).toHaveCount(0);
       await accessible(page, `planned ${title}`);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     }
