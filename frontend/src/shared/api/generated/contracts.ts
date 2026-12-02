@@ -44,6 +44,11 @@ export type UsageSummary = { "distance_km": number | null; "trip_count": number 
 export type UsagePeriod = { "source": "webfleet_trip_history"; "timezone": "Europe/Warsaw"; "day_basis": "trip_start_day"; "items": Array<VehicleUsage>; "summary": UsageSummary; };
 export type ObservabilityMetrics = { "api_up": 0 | 1; "collected_at": string; "http": { "requests_total": number; "errors_5xx_total": number; "duration_p95_ms": number | null; "buckets_ms": { "10": number; "25": number; "50": number; "100": number; "250": number; "500": number; "1000": number; "2500": number; "5000": number; "10000": number; }; "by_route": Array<{ "method": string; "route": string; "status_class": "2xx" | "3xx" | "4xx" | "5xx"; "requests_total": number; "duration_p95_ms": number | null; }>; }; "db_pool": { "db_up": boolean; "pool_type": string; "size": number | null; "checked_in": number | null; "checked_out": number | null; "overflow": number | null; }; "sync": { "status": "not_configured" | "unavailable" | "ok" | "stale" | "degraded"; "last_success_age_seconds": number | null; "latest_measurement_age_seconds": number | null; "last_error_code": string | null; "max_age_seconds": number; "events_total": { "ok": number; "busy": number; "rate_limited": number; "timeout": number; "connection_failed": number; "provider_rate_limit": number; "local_rate_limit": number; "INVALID_RECORDS": number; "INCOMPLETE_REPORT": number; "SOURCE_DEGRADED": number; "SYNC_INTERNAL_ERROR": number; "SYNC_CONTROL_FAILED": number; "OTHER": number; }; }; "disk": { "status": "ok" | "warning" | "critical" | "error"; "total_bytes": number | null; "used_bytes": number | null; "free_bytes": number | null; "free_ratio": number | null; }; "backup": BackupMarkerMetrics; "restore": BackupMarkerMetrics; "tls": { "status": "not_configured" | "ok" | "warning" | "critical" | "error"; "days_remaining": number | null; "warning_days": number; "critical_days": number; }; "auth": { "events_total": { "login_failed": number; "rate_limited": number; "forbidden": number; "unauthenticated": number; "invalid_reset": number; "invalid_current_password": number; }; }; "mail": { "events_total": { "delivered": number; "setup_failed": number; "smtp_failed": number; "state_failed": number; "notification_failed": number; }; "queue": { "status": "not_configured" | "ok" | "degraded"; "deferred_to": string | null; "pending": number | null; "oldest_age_seconds": number | null; }; }; };
 export type BackupMarkerMetrics = { "status": "not_configured" | "missing" | "invalid" | "stale" | "ok"; "deferred_to": string | null; "last_success_age_seconds": number | null; "max_age_seconds": number; };
+export type OilService = { "vehicle_id": string; "name": string; "license_plate": string | null; "version": number; "interval_km": number; "interval_days": number; "current_odometer_km": number | null; "last_service_odometer_km": number | null; "next_service_odometer_km": number | null; "used_km": number | null; "used_days": number | null; "remaining_km": number | null; "remaining_days": number | null; "last_service_day": string | null; "next_service_day": string | null; "observed_at": string | null; "odometer_warning": null | "missing_odometer" | "stale_odometer" | "before_service"; "status": "unconfigured" | "in_time" | "due" | "overdue" | "insufficient_data"; };
+export type OilChange = { "id": string; "performed_day": string; "odometer_km": number; "scope": "oil"; "author": string; "recorded_at": string; };
+export type OilMutationResult = { "version": number; };
+export type OilServiceList = { "items": Array<OilService>; "total": number; "page": number; "page_size": number; };
+export type OilHistory = { "items": Array<OilChange>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -80,4 +85,9 @@ export type Responses = {
   "PATCH /drivers/{id}/assignments/{assignment_id}/close": DriverAssignmentResult;
   "GET /analytics/usage": UsagePeriod;
   "GET /observability/metrics": ObservabilityMetrics;
+  "GET /maintenance/oil": OilServiceList;
+  "GET /maintenance/oil/{vehicle_id}/history": OilHistory;
+  "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
+  "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
+  "GET /maintenance/oil/{vehicle_id}": OilService;
 };
