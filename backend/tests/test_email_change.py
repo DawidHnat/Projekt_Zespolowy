@@ -273,6 +273,7 @@ def test_confirmation_mail_addresses_new_mailbox_without_password(monkeypatch):
     [(recipient, message)] = sent
     assert recipient == message["To"] == NEW_EMAIL
     assert message["From"] == "sender@example.com"
-    assert link in message.get_content()
-    assert "20 minut" in message.get_content()
+    plain = message.get_body(preferencelist=("plain",)).get_content()
+    assert link in plain
+    assert "20 minut" in plain
     assert OLD_EMAIL not in str(message) and "synthetic-mail-secret" not in str(message)
