@@ -84,7 +84,7 @@ async function fleet(page: Page, legacy = false) {
   }
   await expect(card(page, 1)).toBeVisible();
   await expect(search(page)).toBeEnabled();
-  return { key, add, mapRequests };
+  return { key, add, mapRequests, vehicles };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -95,7 +95,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heights and migration keeps photos", async ({ page }) => {
-  await fleet(page, true);
+  const { vehicles } = await fleet(page, true);
   await expect(card(page, 1)).toHaveCSS("height", "500px");
   // Synthetic vehicles exist only in the mocked list, so their shared photo API is mocked too.
   let photoVersion = 0;
@@ -114,6 +114,8 @@ test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heigh
       const start = body.indexOf(Buffer.from("RIFF"));
       photoBody = Buffer.from(start >= 0 ? body.subarray(start) : body);
       photoVersion += 1;
+      // The mocked list reports the new shared photo version, like the real API.
+      vehicles[0].photo_version = photoVersion;
       return route.fulfill({ json: { ...state, available: true, version: photoVersion, status: "clean" } });
     }
     return route.fallback();

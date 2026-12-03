@@ -9,13 +9,14 @@ const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR
 const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic") });
 
 /** Smallest valid one-page PDF: the server parses it strictly, so offsets must be exact. */
-function realPdf() {
+function realPdf(marker = "") {
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> >>",
   ];
-  let text = "%PDF-1.4\n";
+  // A comment line with the synthetic scanner marker keeps the PDF valid (no real malware).
+  let text = `%PDF-1.4\n${marker ? `%${marker}\n` : ""}`;
   const offsets = objects.map((body, index) => {
     const offset = text.length;
     text += `${index + 1} 0 obj\n${body}\nendobj\n`;
@@ -230,21 +231,26 @@ test("SCRUM-59: viewer reads without edit controls and a failed read can be retr
   await expect(dialog.locator("input[type=file]")).toHaveCount(0);
 });
 
-test("SCRUM-59 integration: the real API stores scans, blocks them until checked and refuses bad files", async ({ page }) => {
+test("SCRUM-59 integration: the real API stores scans, holds unchecked files and keeps the previous scan", async ({ page }) => {
+  // The E2E server uses the deterministic synthetic scanner: plain files are clean,
+  // the quarantine marker keeps a file pending. Production keeps the fail-closed scanner.
   const dialog = await open(page);
   const add = dialog.getByLabel("Dodaj skan: Polisa");
   const list = dialog.getByRole("list", { name: "Skany: Polisa" });
   await add.setInputFiles({ name: "skan ąę.png", mimeType: "image/png", buffer: png });
   await expect(list).toContainText("skan ąę.png");
-  await expect(list).toContainText("pobieranie zablokowane");
+  await expect(list).toContainText("Sprawdzony");
+  await expect(dialog.getByRole("button", { name: "Pobierz: skan ąę.png" })).toBeVisible();
   await add.setInputFiles(pdf("uszkodzony.pdf"));
   await expect(dialog.getByRole("alert")).toContainText("Plik jest uszkodzony");
-  await add.setInputFiles({ name: "polisa.pdf", mimeType: "application/pdf", buffer: realPdf() });
+  await add.setInputFiles({ name: "polisa.pdf", mimeType: "application/pdf", buffer: realPdf("FLEET-FLOW-SYNTHETIC-QUARANTINE-PENDING") });
   await expect(list).toContainText("polisa.pdf");
+  await expect(list).toContainText("Oczekuje na kontrolę bezpieczeństwa");
+  await expect(dialog.getByRole("button", { name: "Pobierz: polisa.pdf" })).toHaveCount(0);
   await expect(list.getByRole("listitem")).toHaveCount(2);
 
-  // Without a scanner a replacement is refused and the stored scan stays.
-  await dialog.getByLabel("Zastąp: polisa.pdf").setInputFiles({ name: "nowa.png", mimeType: "image/png", buffer: png });
+  // An unchecked replacement is refused and the stored, checked scan stays.
+  await dialog.getByLabel("Zastąp: skan ąę.png").setInputFiles({ name: "nowa.pdf", mimeType: "application/pdf", buffer: realPdf("FLEET-FLOW-SYNTHETIC-QUARANTINE-PENDING") });
   await dialog.getByRole("button", { name: "Zastąp plik" }).click();
   await expect(dialog.getByRole("alert")).toContainText("Poprzedni dokument został zachowany");
 
@@ -252,6 +258,7 @@ test("SCRUM-59 integration: the real API stores scans, blocks them until checked
   await page.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true }).click();
   await dialog.getByRole("tab", { name: "Przegląd" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: "Pobierz: skan ąę.png" })).toBeVisible();
   for (const name of ["skan ąę.png", "polisa.pdf"]) {
     await dialog.getByRole("button", { name: `Usuń: ${name}` }).click();
     await dialog.getByRole("button", { name: "Usuń plik" }).click();
