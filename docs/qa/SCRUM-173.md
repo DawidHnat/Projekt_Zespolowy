@@ -65,3 +65,20 @@ Niezależny reviewer: Jakub Nazarewicz lub Dawid Hnat. Po review i zielonym
 CI merge do main kończy zadanie implementacyjne; widoczność na fleet-flow.pl
 wymaga udanego standardowego wdrożenia i sprawdzenia wersji. Nie deklarujemy
 wdrożenia ani odbioru QA na podstawie samego lokalnego testu.
+
+## Wyniki autora — 03.12.2026
+
+- npm test: 85/85; npm run build: PASS (TypeScript i Vite).
+- Chromium: 36/36 scenariuszy desktop/mobile dla nagłówka, zbiorowej edycji
+  i personalizacji; dodatkowo ponowienie zapisu po 503 w obu profilach: PASS.
+- WebKit: 11/11, pełna macierz nagłówka i ponowienie po 503: PASS.
+- Natywne Safari, lokalny build i syntetyczne konto: wejście w edycję,
+  dialog opcji, Escape, jawny powrót fokusu oraz zapis z powrotem do Edytuj
+  układ: PASS. Powiększenie 200% potwierdzone w menu strony Safari;
+  te same akcje klawiaturą i myszą działają przy tym powiększeniu.
+- Wizualnie obejrzano zrzuty Playwright 390/1440 px. Natywnego zrzutu Safari
+  nie udało się pobrać przez narzędzie; nie przypisujemy temu testowi
+  pomiaru geometrii. Pomiar do 1 px wykonuje osobno Playwright.
+
+To wyniki lokalne. Stan wymaganych CI, aktualny SHA i niezależny review
+pozostają w PR #261; nie są zastąpione powyższą listą.

@@ -104,7 +104,10 @@ export function VehicleLayoutEditorControls() {
         ref={dialog}
         className="widget-settings-dialog vehicle-layout-dialog"
         aria-labelledby="vehicle-layout-title"
-        onClose={() => setOptions(false)}
+        onClose={() => {
+          setOptions(false);
+          if (!sizing) optionsButton.current?.focus({ preventScroll: true });
+        }}
       >
         {options && p.editing && (
           <>
@@ -233,7 +236,10 @@ export function VehicleLayoutEditorControls() {
       </div>
       <VehicleSizeDialog
         open={p.editing && sizing}
-        onClose={() => setSizing(false)}
+        onClose={() => {
+          setSizing(false);
+          optionsButton.current?.focus({ preventScroll: true });
+        }}
       />
     </div>
   );
