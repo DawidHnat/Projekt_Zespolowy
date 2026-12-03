@@ -8,23 +8,27 @@ const vehicle = "11111111-1111-4111-8111-111111111111";
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQyVsBAAIMAUNPmq6sAAAAAElFTkSuQmCC", "base64");
 const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic") });
 
-/** Smallest valid one-page PDF: the server parses it strictly, so offsets must be exact. */
+/** Smallest valid one-page PDF: the server parses it strictly, so offsets must be exact.
+ * A marker goes into the page content stream, where the server keeps it for the synthetic
+ * scanner (the same place as the backend tests); it is never real malware. */
 function realPdf(marker = "") {
+  const content = marker ? `% ${marker}\n` : "";
   const objects = [
     "<< /Type /Catalog /Pages 2 0 R >>",
     "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >> >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >>${marker ? " /Contents 4 0 R" : ""} >>`,
+    ...(marker ? [`<< /Length ${content.length} >>\nstream\n${content}endstream`] : []),
   ];
-  // A comment line with the synthetic scanner marker keeps the PDF valid (no real malware).
-  let text = `%PDF-1.4\n${marker ? `%${marker}\n` : ""}`;
+  let text = "%PDF-1.4\n";
   const offsets = objects.map((body, index) => {
     const offset = text.length;
     text += `${index + 1} 0 obj\n${body}\nendobj\n`;
     return offset;
   });
   const xref = text.length;
-  text += `xref\n0 4\n0000000000 65535 f \n${offsets.map(value => `${String(value).padStart(10, "0")} 00000 n \n`).join("")}`;
-  text += `trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  const size = objects.length + 1;
+  text += `xref\n0 ${size}\n0000000000 65535 f \n${offsets.map(value => `${String(value).padStart(10, "0")} 00000 n \n`).join("")}`;
+  text += `trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(text, "latin1");
 }
 type Item = { id: string; kind: string; name: string; mime_type: string; status: string; available: boolean; [key: string]: unknown };
