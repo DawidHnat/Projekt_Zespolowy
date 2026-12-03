@@ -39,9 +39,10 @@ def private_parent(path: Path) -> Path:
 def decode_ring(raw: bytes) -> tuple[str, ...]:
     try:
         text = raw.decode("ascii")
-        if not text.startswith(VARIABLE) or text.count("\n") > 1:
+        line = re.fullmatch(r"FUEL_CARD_PIN_KEYS=([^\r\n]+)\n?", text)
+        if line is None:
             raise ValueError
-        keys = json.loads(text[len(VARIABLE) :])
+        keys = json.loads(line.group(1))
         if not isinstance(keys, list) or not 1 <= len(keys) <= 4:
             raise ValueError
         for key in keys:

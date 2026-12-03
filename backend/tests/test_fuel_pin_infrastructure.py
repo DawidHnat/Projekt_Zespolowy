@@ -132,6 +132,36 @@ def test_concurrent_generations_never_overwrite_another_key(private):
     assert not list(private.glob(".pin-stage-*"))
 
 
+def test_duplicate_keys_are_rejected(private):
+    value = keys.generate(private / "original")[0]
+    raw = (keys.VARIABLE + json.dumps([value, value])).encode()
+    with pytest.raises(keys.KeyFileError, match="invalid_keyring"):
+        keys.decode_ring(raw)
+
+
+@pytest.mark.parametrize("formatting", ["embedded-newline", "crlf"])
+def test_valid_key_in_multiline_or_crlf_env_is_rejected(private, formatting):
+    value = keys.generate(private / "original")[0]
+    raw = (
+        keys.VARIABLE + "[\n" + json.dumps(value) + "]"
+        if formatting == "embedded-newline"
+        else keys.VARIABLE + json.dumps([value]) + "\r\n"
+    )
+    with pytest.raises(keys.KeyFileError, match="invalid_keyring"):
+        keys.decode_ring(raw.encode())
+
+
+def test_failed_flush_does_not_publish_partial_key(private, monkeypatch):
+    def fail(_):
+        raise OSError("synthetic-failure")
+
+    monkeypatch.setattr(keys.os, "fsync", fail)
+    with pytest.raises(OSError):
+        keys.generate(private / "active")
+    assert not (private / "active").exists()
+    assert not list(private.glob(".pin-stage-*"))
+
+
 def test_preflight_refuses_old_release_and_requires_dedicated_compose_file(private):
     (private / "commit").write_text("a" * 40)
     with pytest.raises(keys.KeyFileError, match="release_revision_mismatch"):

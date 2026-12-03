@@ -180,8 +180,8 @@ sieć poza własną bazą i odczyt katalogu domowego. Klucze operacyjne nie był
 
 | Kontrola | Oczekiwany wynik | Rzeczywisty wynik |
 | --- | --- | --- |
-| Pełny pytest przyrostu na bazie main | Brak regresji, także PostgreSQL i migracje | PASS: 434, 1 istniejący opt-in SKIP backupu restic/Docker |
-| Testy plików klucza | Prawa/ścieżki/format/rotacja/odtworzenie/brak nadpisania/wyścig | PASS: 19 testów wliczonych wyżej |
+| Pełny pytest przyrostu na bazie main | Brak regresji, także PostgreSQL i migracje | PASS: 438, 1 istniejący opt-in SKIP backupu restic/Docker |
+| Testy plików klucza | Prawa/ścieżki/format/rotacja/odtworzenie/brak nadpisania/wyścig | PASS: 23 testy wliczone wyżej, także niekompletny zapis i niezgodne z Compose przełamania linii |
 | Ruff backend + narzędzia | Check i format bez naruszeń | PASS |
 | Rzeczywisty Compose config, dane syntetyczne | Literalna lista JSON tylko w API, brak pliku opcjonalny | PASS; rozwiniętego configu nie publikowano |
 | Migracje → PIN → pg_dump → pg_restore → oddzielny klucz | PIN odczytywalny po utracie aktywnego pliku | PASS na backendzie `5db8dbb`; [11 scenariuszy](SCRUM-194-recovery.json) |
