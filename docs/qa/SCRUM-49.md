@@ -8,6 +8,12 @@ Rolą i statusem konta zarządza administrator w sekcji Użytkownicy.
 
 ## Scenariusze odbioru
 
+Decyzja PO z 30.11.2026: poniższe scenariusze są częścią jednego większego
+QA na koniec sprintu (S3: SCRUM-152), nie osobnym podpisem QA profilu przed
+Gotowe implementacji. Przed merge niezależny developer sprawdza pełny kod,
+testy i wymagane CI; PO rozlicza kompletność Story. Błędy ze zbiorczej
+regresji otrzymują własne karty i PR-y poprawek.
+
 Użyj syntetycznych kont w środowisku testowym, dwóch niezależnych profili
 przeglądarki i skrzynki wskazanej do testów doręczenia.
 
@@ -55,5 +61,7 @@ przeglądarki i skrzynki wskazanej do testów doręczenia.
   z migracją identyfikatorów logowania SCRUM-48. Test równoczesnego
   potwierdzenia weryfikuje jednokrotne użycie linku i unikalność adresu.
   Playwright sprawdza również potwierdzenie adresu z Unicode i logowanie nim.
-- Doręczenie wiadomości na uzgodnioną skrzynkę oraz niezależny przegląd PR
-  i odbiór QA są wymagane przed zakończeniem zadania.
+- PO przyjął 28.11 lokalną dostawę czterech wiadomości; SPAM nie blokuje tego
+  wyniku. Operacyjne przełączenie SMTP ma własny zakres SCRUM-182/#208.
+  Review kodu i zielone CI pozostają wymagane; ręczna regresja jest w
+  SCRUM-152. Styl i stopka to SCRUM-184. Nowa wysyłka wymaga osobnego polecenia.
