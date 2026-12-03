@@ -1,7 +1,11 @@
+import { api } from "../../../shared/api/client";
 import { driverLabel, driverNames } from "../model/driver-label";
-import { useState, memo, type KeyboardEvent } from "react";
+import { useState, useEffect, useRef, memo, type KeyboardEvent } from "react";
 import {
   Camera,
+  GripVertical,
+  ArrowLeft,
+  ArrowRight,
   CarFront,
   Info,
   MapPin,
@@ -27,11 +31,15 @@ const VehicleCard = memo(function VehicleCard({
   vehicle: v,
   onSize,
   onPhoto,
+  order,
 }: {
   vehicle: Vehicle;
   onSize: () => void;
   onPhoto: () => void;
+  order?: { first: boolean; last: boolean; move: (id: string, target: string) => void; step: (id: string, offset: number) => void };
 }) {
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const [dragging, setDragging] = useState(false);
   const f = useFleet();
   const p = useVehiclePreferences();
   const size = p.size(v.id);
@@ -52,7 +60,8 @@ const VehicleCard = memo(function VehicleCard({
   };
   return (
     <article
-      className={`vehicle-tile widget ${p.editing ? "tile-editing" : ""} ${p.isSelected(v.id) ? "tile-selected" : ""} ${resize.live ? "tile-resizing" : ""}`}
+      data-vehicle-id={v.id}
+      className={`vehicle-tile widget ${dragging ? "vehicle-order-dragging" : ""} ${p.editing ? "tile-editing" : ""} ${p.isSelected(v.id) ? "tile-selected" : ""} ${resize.live ? "tile-resizing" : ""}`}
       style={{ width: current.width, height: current.height }}
       aria-label={`Kafelek ${v.name}`}
       onClick={(e) => {
@@ -63,6 +72,35 @@ const VehicleCard = memo(function VehicleCard({
           p.toggle(v.id);
       }}
     >
+      {order && <div className="vehicle-order-controls" role="group" aria-label={`Kolejność: ${v.name}`}>
+        <button className="icon-button vehicle-order-handle" aria-label={`Przenieś: ${v.name}`}
+          title="Przeciągnij do innego pojazdu lub użyj strzałek"
+          onPointerDown={event => {
+            if (event.button !== 0 || !event.isPrimary) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            drag.current = { x: event.clientX, y: event.clientY, moved: false };
+          }}
+          onPointerMove={event => {
+            if (drag.current && Math.hypot(event.clientX - drag.current.x, event.clientY - drag.current.y) > 6) {
+              drag.current.moved = true; setDragging(true);
+            }
+          }}
+          onPointerUp={event => {
+            const started = drag.current;
+            drag.current = null; setDragging(false);
+            if (!started?.moved) return;
+            const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-vehicle-id]")?.dataset.vehicleId;
+            if (target) order.move(v.id, target);
+          }}
+          onPointerCancel={() => { drag.current = null; setDragging(false); }}
+          onKeyDown={event => {
+            if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+            event.preventDefault();
+            order.step(v.id, ["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 1);
+          }}><GripVertical size={18} /></button>
+        <button className="icon-button" aria-label={`Wcześniej: ${v.name}`} disabled={order.first} onClick={() => order.step(v.id, -1)}><ArrowLeft size={16} /></button>
+        <button className="icon-button" aria-label={`Później: ${v.name}`} disabled={order.last} onClick={() => order.step(v.id, 1)}><ArrowRight size={16} /></button>
+      </div>}
       <VehiclePhoto src={p.photos[v.id]} name={v.name} />
       <div className="vehicle-tile-body">
         <header>
@@ -174,7 +212,41 @@ export function VehicleCardsPage() {
   const [sizing, setSizing] = useState(false);
   const [creating, setCreating] = useState(false);
   const [photo, setPhoto] = useState<Vehicle | null>(null);
-  const vehicles = f.list?.items ?? [];
+  const [orderIds, setOrderIds] = useState<string[] | null>(null);
+  const [orderError, setOrderError] = useState("");
+  const [orderRetry, setOrderRetry] = useState(0);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    if (p.sort !== "custom") return;
+    const controller = new AbortController();
+    setOrderIds(null); setOrderError("");
+    void api<{ ids: string[]; editable: boolean }>("/fleet/vehicle-order", { signal: controller.signal }).then(result => {
+      if (controller.signal.aborted) return;
+      if (result.editable) setOrderIds(result.ids);
+      else setOrderError("Własna kolejność obsługuje do 2000 pojazdów.");
+    }).catch(() => {
+      if (!controller.signal.aborted) setOrderError("Nie udało się pobrać kolejności. Spróbuj ponownie.");
+    });
+    return () => controller.abort();
+  }, [p.sort, orderRetry]);
+  const fullOrder = orderIds ? [...new Set([...p.order.filter(id => orderIds.includes(id)), ...orderIds])] : [];
+  const move = (id: string, target: string) => {
+    if (id === target || !fullOrder.includes(id) || !fullOrder.includes(target)) return;
+    const next = [...fullOrder], destination = next.indexOf(target);
+    next.splice(next.indexOf(id), 1); next.splice(destination, 0, id);
+    p.updateOrder(next);
+    setNotice("Zmieniono kolejność. Zapis na koncie odbywa się automatycznie.");
+  };
+  const step = (id: string, offset: number) => {
+    const index = fullOrder.indexOf(id), target = fullOrder[index + offset];
+    if (index >= 0 && target) move(id, target);
+  };
+  const vehicles = [...(f.list?.items ?? [])];
+  if (p.sort === "custom") {
+    const ranks = new Map(fullOrder.map((id, index) => [id, index]));
+    vehicles.sort((a, b) => (ranks.get(a.id) ?? Infinity) - (ranks.get(b.id) ?? Infinity));
+  }
+  const canReorder = p.sort === "custom" && !!orderIds && !p.editing && !p.cloud.loading && !p.cloud.conflict && !p.cloud.error && !!f.list;
   return (
     <section
       className="vehicle-gallery"
@@ -204,6 +276,7 @@ export function VehicleCardsPage() {
               f.setPage(1);
             }}
           >
+            <option value="custom">Własna kolejność</option>
             <option value="name-asc">Nazwa rosnąco</option>
             <option value="name-desc">Nazwa malejąco</option>
             <option value="status">Status</option>
@@ -212,6 +285,12 @@ export function VehicleCardsPage() {
           </select>
         </label>
         <FleetNotice />
+        {p.sort === "custom" && <p className="vehicle-order-note">
+          {p.editing ? "Zapisz lub anuluj edycję rozmiarów, aby przestawiać pojazdy."
+            : "Przeciągnij uchwyt na kafelku. Strzałki przy uchwycie zmieniają pozycję także między stronami. Kolejność zapisuje się na Twoim koncie."}
+        </p>}
+        {p.sort === "custom" && orderError && <p role="alert">{orderError} <button className="button button-secondary" onClick={() => setOrderRetry(value => value + 1)}>Ponów kolejność</button></p>}
+        <span className="sr-only" role="status">{notice}</span>
         <div className="vehicle-gallery-hint">
           <span>
             {f.list ? `${f.list.total} pojazdów` : "Lista floty"} ·{" "}
@@ -242,6 +321,7 @@ export function VehicleCardsPage() {
             <VehicleCard
               key={v.id}
               vehicle={v}
+              order={canReorder ? { first: fullOrder[0] === v.id, last: fullOrder.at(-1) === v.id, move, step } : undefined}
               onSize={() => {
                 p.focus(v.id);
                 setSizing(true);
