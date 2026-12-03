@@ -498,3 +498,10 @@
     outline-color: Highlight;
   }
 }
+
+.vehicle-order-controls { position: absolute; top: 12px; left: 12px; z-index: 1; display: flex; padding: 3px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow-card); }
+.vehicle-order-controls .icon-button { min-width: 32px; width: 32px; height: 34px; min-height: 34px; }
+.vehicle-order-handle { touch-action: none; cursor: grab; }
+.vehicle-order-dragging { outline: 3px solid var(--accent); opacity: .75; }
+.vehicle-order-dragging .vehicle-order-handle { cursor: grabbing; }
+.vehicle-order-note { font-size: 12px; line-height: 1.7; margin: 0; color: var(--muted); }

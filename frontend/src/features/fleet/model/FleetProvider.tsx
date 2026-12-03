@@ -154,14 +154,21 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
   });
   const listQuery = new URLSearchParams(filter);
   listQuery.set("sort", sort);
+  if (sort === "custom") listQuery.set("order_version", String(preferences.orderRevision));
   listQuery.set("page", String(page));
   listQuery.set("page_size", String(pageSize));
-  const listRead = useFleetRead<VehicleList>(`/fleet/vehicles?${listQuery}`, filter.toString(), enabled);
+  const listScope = new URLSearchParams(listQuery);
+  listScope.delete("order_version");
+  const listRead = useFleetRead<VehicleList>(`/fleet/vehicles?${listQuery}`, listScope.toString(), enabled);
   const mapRead = useFleetRead<FleetMap>(`/fleet/map?${filter}`, filter.toString(), enabled);
   const summaryRead = useFleetRead<Summary>("/fleet/summary", "summary", enabled);
-  const list = termPending ? null : listRead.value;
+  // Keep the known result count across page requests (also when a page fails).
+  // Rows may only be reused for the same page/sort while an order save refreshes it.
+  const knownTotal = useRef<{ filter: string; total: number } | null>(null);
+  if (listRead.value) knownTotal.current = { filter: filter.toString(), total: listRead.value.total };
+  const list = termPending ? null : listRead.value ?? listRead.cached;
   const map = termPending ? null : mapRead.value;
-  const total = termPending ? 0 : listRead.cached?.total ?? 0;
+  const total = termPending ? 0 : knownTotal.current?.filter === filter.toString() ? knownTotal.current.total : 0;
   const refresh = () => {
     listRead.refresh();
     mapRead.refresh();
