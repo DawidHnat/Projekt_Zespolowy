@@ -99,20 +99,18 @@ test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heigh
   await expect(card(page, 1)).toHaveCSS("height", "500px");
   // Synthetic vehicles exist only in the mocked list, so their shared photo API is mocked too.
   let photoVersion = 0;
-  let photoBody: Buffer = Buffer.alloc(0);
+  // A fixed valid 1x1 PNG stands in for the stored photo of the synthetic vehicle.
+  const photoBody = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQyVsBAAIMAUNPmq6sAAAAAElFTkSuQmCC", "base64");
   await page.route(/\/api\/v1\/fleet\/vehicles\/[^/]+\/(photo|photo\/content|documents)(\?.*)?$/, async route => {
     const url = new URL(route.request().url());
     const state = { available: photoVersion > 0, version: photoVersion, status: photoVersion ? "clean" : "none", code: null,
       mime_type: photoVersion ? "image/webp" : null, size_bytes: null, width_px: null, height_px: null, updated_at: null };
     if (url.pathname.endsWith("/photo/content"))
-      return photoVersion ? route.fulfill({ contentType: "image/webp", body: photoBody }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
+      return photoVersion ? route.fulfill({ contentType: "image/png", body: photoBody }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
     if (url.pathname.endsWith("/documents"))
       return route.fulfill({ json: { vehicle_id: id(1), card_version: 1, inspection_due_on: null, insurance_due_on: null,
         limits: { max_file_bytes: 10485760, max_files_per_kind: 3, photo_max_edge_px: 1024 }, photo: state, items: [] } });
     if (route.request().method() === "PUT") {
-      const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
-      const start = body.indexOf(Buffer.from("RIFF"));
-      photoBody = Buffer.from(start >= 0 ? body.subarray(start) : body);
       photoVersion += 1;
       // The mocked list reports the new shared photo version, like the real API.
       vehicles[0].photo_version = photoVersion;
