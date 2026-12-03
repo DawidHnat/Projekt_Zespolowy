@@ -447,6 +447,15 @@ tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adre
 treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
 zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
 
+### Kafelek pojazdu i wybór kierowcy — SCRUM-68/70/85
+
+Poza edycją układu kliknięcie treści kafelka otwiera pełny profil pojazdu;
+z klawiatury robi to przycisk z nazwą pojazdu. Mapa i zdjęcie zostają osobnymi
+akcjami, a przyciski, linki i pola nie otwierają profilu. Fokus wraca do nazwy.
+`DriverPicker` zastępuje listy pierwszych 100 kierowców: wyszukiwanie, strony,
+błąd z ponowieniem i wybór „Brak kierowcy”. Obecny wybór (także nieaktywny lub
+historyczny kierowca) pozostaje widoczny i zmienia się tylko po świadomym wyborze.
+
 ### Panel pojazdu i wybór dnia
 
 `VehicleDetailsDialog` korzysta z natywnego `dialog` i wspólnej powierzchni

@@ -56,18 +56,28 @@ const VehicleCard = memo(function VehicleCard({
       style={{ width: current.width, height: current.height }}
       aria-label={`Kafelek ${v.name}`}
       onClick={(e) => {
-        if (
-          p.editing &&
-          !(e.target as Element).closest("button, a, input, select, label")
-        )
-          p.toggle(v.id);
+        const target = e.target as Element;
+        if (target.closest("button, a, input, select, label, textarea")) return;
+        if (p.editing) p.toggle(v.id);
+        else {
+          // Pointer shortcut; keyboard users get the same action from the name button.
+          // Focus moves to that button first so closing the profile returns there.
+          e.currentTarget.querySelector<HTMLButtonElement>(".vehicle-tile-open")?.focus();
+          f.inspect(v.id);
+        }
       }}
     >
       <VehiclePhoto src={p.photos[v.id]} name={v.name} />
       <div className="vehicle-tile-body">
         <header>
           <div>
-            <h2 title={v.name}>{v.name}</h2>
+            <h2 title={v.name}>
+              {p.editing ? v.name : (
+                <button type="button" className="vehicle-tile-open" onClick={() => f.inspect(v.id)}>
+                  {v.name}
+                </button>
+              )}
+            </h2>
             <span>
               {v.license_plate || v.number || "Brak rejestracji"}
               {v.origin === "manual" ? " · Ręczny" : ""}
