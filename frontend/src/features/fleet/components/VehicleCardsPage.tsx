@@ -182,9 +182,29 @@ export function VehicleCardsPage() {
       aria-busy={f.loading}
     >
       <div className="vehicle-gallery-toolbar widget">
-        <FleetFilters />
-        {canEdit && !p.editing && (
+        <FleetFilters>
+          <label className="vehicle-sort">
+            Sortowanie
+            <select
+              aria-label="Sortowanie pojazdów"
+              value={p.sort}
+              disabled={p.cloud.loading}
+              onChange={(event) => {
+                p.updateSort(event.target.value as typeof p.sort);
+                f.setPage(1);
+              }}
+            >
+              <option value="name-asc">Nazwa rosnąco</option>
+              <option value="name-desc">Nazwa malejąco</option>
+              <option value="status">Status</option>
+              <option value="odometer-asc">Przebieg rosnąco</option>
+              <option value="odometer-desc">Przebieg malejąco</option>
+            </select>
+          </label>
+        </FleetFilters>
+        {canEdit && (
           <button
+            disabled={p.editing}
             type="button"
             className="button button-primary"
             onClick={() => setCreating(true)}
@@ -193,34 +213,15 @@ export function VehicleCardsPage() {
             Dodaj pojazd ręcznie
           </button>
         )}
-        <label className="vehicle-sort">
-          Sortowanie
-          <select
-            aria-label="Sortowanie pojazdów"
-            value={p.sort}
-            disabled={p.cloud.loading}
-            onChange={(event) => {
-              p.updateSort(event.target.value as typeof p.sort);
-              f.setPage(1);
-            }}
-          >
-            <option value="name-asc">Nazwa rosnąco</option>
-            <option value="name-desc">Nazwa malejąco</option>
-            <option value="status">Status</option>
-            <option value="odometer-asc">Przebieg rosnąco</option>
-            <option value="odometer-desc">Przebieg malejąco</option>
-          </select>
-        </label>
         <FleetNotice />
         <div className="vehicle-gallery-hint">
           <span>
-            {f.list ? `${f.list.total} pojazdów` : "Lista floty"} ·{" "}
-            {p.editing
-              ? "Zaznacz kafelki i dopasuj je razem. Narożnik zmienia rozmiar wybranej grupy."
-              : "Twój widok floty. Każdy kafelek ma własny rozmiar."}
+            {f.list ? `${f.list.total} pojazdów` : "Lista floty"} · Edytuj
+            układ, aby zaznaczyć kafelki i wspólnie zmienić ich rozmiar.
           </span>
           <span>
-            Zdjęcia: tylko na tym urządzeniu i w tej przeglądarce. Układ zapisujesz na swoim koncie.
+            Zdjęcia: tylko na tym urządzeniu i w tej przeglądarce. Układ
+            zapisujesz na swoim koncie.
           </span>
         </div>
       </div>

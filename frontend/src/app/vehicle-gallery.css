@@ -9,6 +9,7 @@
 }
 .vehicle-gallery-toolbar .fleet-filters {
   padding-top: 16px;
+  align-items: center;
 }
 .vehicle-gallery-toolbar .fleet-search {
   max-width: 440px;
@@ -17,9 +18,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .vehicle-sort select {
   min-height: 36px;
@@ -196,24 +197,68 @@
   flex: 1 1 180px;
 }
 .vehicle-layout-editor {
-  flex: 2 1 600px;
-  min-width: 0;
-  min-height: 108px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
+  position: relative;
+  flex: 0 0 200px;
+  max-width: 100%;
 }
-.vehicle-layout-actions,
+.vehicle-layout-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  height: 44px;
+}
+.vehicle-layout-editor > .vehicle-layout-actions .icon-button {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid var(--border);
+}
+.vehicle-layout-actions .button-primary {
+  background: var(--accent);
+  color: var(--accent-on);
+}
 .vehicle-layout-options {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px 16px;
+  gap: 12px;
 }
-.vehicle-layout-actions .layout-editor-controls {
-  width: auto;
+.vehicle-layout-dialog .vehicle-layout-actions {
+  justify-content: flex-start;
+  height: auto;
+}
+.vehicle-layout-dialog .vehicle-layout-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.vehicle-layout-feedback {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  right: 0;
+  width: min(360px, calc(100vw - 48px));
+}
+.vehicle-layout-feedback .account-preference-notice:has(> *) {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+/* Saving is announced without moving either the heading or the grid. */
+.vehicle-layout-feedback .account-preference-notice > p[role="status"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.vehicle-layout-feedback .account-preference-notice:not(:has(> div, > section)) {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
 }
 .vehicle-edit-scope {
   display: flex;
@@ -252,14 +297,6 @@
   font-size: 11px;
   padding: 8px 0;
 }
-.page-heading .vehicle-layout-status {
-  margin: 0;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.6;
-  text-align: right;
-  max-width: none;
-}
 .vehicle-size-picker {
   height: 34px;
   font-size: 11px;
@@ -268,17 +305,9 @@
 @media (max-width: 760px) {
   .vehicle-layout-editor {
     flex-basis: 100%;
-    min-height: 108px;
   }
-  .vehicle-layout-actions,
-  .vehicle-layout-options {
+  .vehicle-layout-editor > .vehicle-layout-actions {
     justify-content: flex-start;
-  }
-  .vehicle-layout-actions .layout-editor-controls {
-    flex-basis: auto;
-  }
-  .page-heading .vehicle-layout-status {
-    text-align: left;
   }
 }
 @media (forced-colors: active) {
@@ -497,4 +526,37 @@
   .fleet-map-marker.selected {
     outline-color: Highlight;
   }
+}
+
+.vehicle-gallery-toolbar .fleet-filters {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) repeat(3, auto);
+}
+.vehicle-gallery-toolbar .fleet-search { max-width: none; min-width: 0; }
+.vehicle-gallery-toolbar .fleet-filters input,
+.vehicle-gallery-toolbar .fleet-filters select { min-height: 40px; }
+.vehicle-gallery-toolbar .fleet-clear-filters { grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+  .vehicle-gallery-toolbar .fleet-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vehicle-gallery-toolbar .fleet-search { grid-column: 1 / -1; }
+  .vehicle-gallery-toolbar .vehicle-sort { grid-column: 1 / -1; }
+}
+@media (max-width: 500px) {
+  .vehicle-gallery-toolbar .fleet-filters { grid-template-columns: minmax(0, 1fr); }
+  .vehicle-gallery-toolbar .fleet-filters select { width: 100%; min-width: 0; }
+  .vehicle-gallery-toolbar .vehicle-sort { flex-wrap: wrap; }
+  .vehicle-layout-dialog .vehicle-edit-scope { flex-wrap: wrap; }
+  .vehicle-layout-dialog .vehicle-selection-actions { flex-wrap: wrap; }
+}
+
+.vehicle-gallery-toolbar > .button {
+  align-self: flex-end;
+  margin-inline: 16px;
+  max-width: calc(100% - 32px);
+}
+/* WebKit's default menulist ignores min-height; retain the native arrow
+   while giving all desktop filters the same actual control height. */
+.vehicle-gallery-toolbar .fleet-filters select {
+  appearance: menulist-button;
+  height: 40px;
 }
