@@ -4,6 +4,7 @@ import { useFleet } from "../model/FleetProvider";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
 import { statusLabels, type Vehicle } from "../model/types";
 import { VehicleCardDetails } from "./VehicleCardDetails";
+import { VehicleDocuments } from "./VehicleDocuments";
 import { VehiclePhoto } from "./VehiclePhoto";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { VehicleAuditHistory } from "../../audit/VehicleAuditHistory";
@@ -115,6 +116,8 @@ function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave }: {
                 <VehicleCardDetails vehicle={vehicle} onUnsaved={onUnsaved} />
               ) : current.id === "audit" ? (
                 <VehicleAuditHistory vehicleId={vehicle.id} />
+              ) : current.id === "service" ? (
+                <VehicleDocuments vehicle={vehicle} onUnsaved={onUnsaved} />
               ) : <>
               <EmptyState
                 icon={current.icon}
