@@ -400,6 +400,27 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         f"/drivers/{driver_id}/assignments/{assigned['assignment']['id']}/close",
         json={"version": assigned["driver_version"]},
     )
+    check("GET", "/maintenance/oil")
+    check("GET", "/maintenance/oil/{vehicle_id}", f"/maintenance/oil/{vehicle}")
+    check("GET", "/maintenance/oil/{vehicle_id}/history", f"/maintenance/oil/{vehicle}/history")
+    check(
+        "PUT",
+        "/maintenance/oil/{vehicle_id}/interval",
+        f"/maintenance/oil/{vehicle}/interval",
+        json={"version": 0, "request_id": str(uuid4()), "interval_km": 10000, "interval_days": 365},
+    )
+    check(
+        "POST",
+        "/maintenance/oil/{vehicle_id}/changes",
+        f"/maintenance/oil/{vehicle}/changes",
+        json={
+            "version": 1,
+            "request_id": str(uuid4()),
+            "performed_day": now.astimezone(ZoneInfo("Europe/Warsaw")).date().isoformat(),
+            "odometer_km": 1200,
+            "scope": "oil",
+        },
+    )
     check("POST", "/auth/logout")
     check(
         "POST", "/auth/password/request", json={"username": "nonexistent-synthetic-contract-user"}

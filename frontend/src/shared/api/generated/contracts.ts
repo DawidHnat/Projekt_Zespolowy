@@ -51,6 +51,11 @@ export type VehiclePhotoState = { "available": boolean; "version": number; "stat
 export type VehicleDocumentItem = { "id": string; "vehicle_id": string; "kind": "inspection" | "insurance"; "name": string; "mime_type": "application/pdf" | "image/jpeg" | "image/png"; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "code": string | null; "version": number; "created_at": string; "updated_at": string; };
 export type VehicleDocumentsState = { "vehicle_id": string; "card_version": number; "inspection_due_on": string | null; "insurance_due_on": string | null; "limits": VehicleDocumentLimits; "photo": VehiclePhotoState; "items": Array<VehicleDocumentItem>; };
 export type VehiclePhotoDeleteResult = { "ok": true; "photo_version": number; };
+export type OilService = { "vehicle_id": string; "name": string; "license_plate": string | null; "version": number; "interval_km": number; "interval_days": number; "current_odometer_km": number | null; "last_service_odometer_km": number | null; "next_service_odometer_km": number | null; "used_km": number | null; "used_days": number | null; "remaining_km": number | null; "remaining_days": number | null; "last_service_day": string | null; "next_service_day": string | null; "observed_at": string | null; "odometer_warning": null | "missing_odometer" | "stale_odometer" | "before_service"; "status": "unconfigured" | "in_time" | "due" | "overdue" | "insufficient_data"; };
+export type OilChange = { "id": string; "performed_day": string; "odometer_km": number; "scope": "oil"; "author": string; "recorded_at": string; };
+export type OilMutationResult = { "version": number; };
+export type OilServiceList = { "items": Array<OilService>; "total": number; "page": number; "page_size": number; };
+export type OilHistory = { "items": Array<OilChange>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -99,4 +104,9 @@ export type Responses = {
   "DELETE /fleet/vehicles/{id}/documents/{document_id}": OkResponse;
   "PUT /fleet/vehicles/{id}/photo": VehiclePhotoState;
   "DELETE /fleet/vehicles/{id}/photo": VehiclePhotoDeleteResult;
+  "GET /maintenance/oil": OilServiceList;
+  "GET /maintenance/oil/{vehicle_id}/history": OilHistory;
+  "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
+  "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
+  "GET /maintenance/oil/{vehicle_id}": OilService;
 };

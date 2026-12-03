@@ -7,6 +7,7 @@ from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401
 from app.modules.drivers import models as driver_models  # noqa: F401
 from app.modules.fleet import documents as fleet_documents  # noqa: F401
+from app.modules.maintenance import models as maintenance_models  # noqa: F401
 from app.modules.preferences import models as preference_models  # noqa: F401
 from app.modules.trips import models as trip_models  # noqa: F401
 
