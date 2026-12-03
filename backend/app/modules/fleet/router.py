@@ -1587,6 +1587,60 @@ def list_vehicle_documents(vehicle_id: UUID, request: Request, session: SessionD
     return _documents_state_payload(session, settings, vehicle)
 
 
+@router.get("/vehicles/{vehicle_id}/assignments")
+def list_vehicle_assignments(
+    vehicle_id: UUID,
+    request: Request,
+    session: SessionDep,
+    active: bool | None = None,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+):
+    """Read-only driver history of one vehicle, also for an archived or restored card (88)."""
+    source = account_key(request.app.state.settings.webfleet_account)
+    vehicle = _find_vehicle_for_documents(session, source, vehicle_id, lock=False)
+    query = (
+        select(DriverAssignment, Driver)
+        .join(Driver, Driver.id == DriverAssignment.driver_id)
+        .where(DriverAssignment.vehicle_id == vehicle.id)
+    )
+    if active is not None:
+        query = query.where(DriverAssignment.active.is_(active))
+    total = session.scalar(select(func.count()).select_from(query.subquery()))
+    rows = session.execute(
+        query.order_by(
+            DriverAssignment.active.desc(),
+            DriverAssignment.recorded_at.desc(),
+            DriverAssignment.id,
+        )
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    return {
+        "items": [
+            {
+                "id": str(assignment.id),
+                "driver": {
+                    "id": str(driver.id),
+                    "display_name": driver.display_name,
+                    "active": driver.active,
+                },
+                "active": assignment.active,
+                "start_known": assignment.started_at is not None,
+                "started_at": aware(assignment.started_at).isoformat()
+                if assignment.started_at
+                else None,
+                "ended_at": aware(assignment.ended_at).isoformat() if assignment.ended_at else None,
+                "recorded_at": aware(assignment.recorded_at).isoformat(),
+            }
+            for assignment, driver in rows
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+    }
+
+
 @router.patch("/vehicles/{vehicle_id}/documents/dates", dependencies=[Depends(check_origin)])
 def update_vehicle_document_dates(
     vehicle_id: UUID,

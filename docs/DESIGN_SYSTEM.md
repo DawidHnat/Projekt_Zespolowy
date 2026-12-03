@@ -177,10 +177,10 @@ sekcji planowanych. Logikę tych funkcji dodajemy w osobnych zadaniach.
 Nawigacja pobiera oznaczenie „Planowane” z obecności `placeholder` w rejestrze;
 to samo oznaczenie jest na stronie sekcji. Po implementacji usuń `placeholder`
 i podłącz rzeczywisty widok. Nie zmieniaj przy tym trwałego ID sekcji.
-Układ pojazdów i zdjęcia pojazdów mają różne zakresy: układ jest na koncie,
-a zdjęcia pojazdów pozostają lokalne dla urządzenia i konta. Wygląd, tło,
-układ Mapy oraz filtry Pojazdów są preferencjami konta i odtwarzają się na
-innych urządzeniach. Nie obiecuj synchronizacji lokalnych zdjęć pojazdów.
+Układ pojazdów i zdjęcia pojazdów mają różne zakresy: układ jest preferencją
+konta, a zdjęcie pojazdu jest wspólne dla całej floty (SCRUM-57/59) i zapisuje
+je API. Wygląd, tło, układ Mapy oraz filtry Pojazdów są preferencjami konta
+i odtwarzają się na innych urządzeniach.
 
 Rejestr stron jest niezależny od `SectionId` i grup zapisanych w preferencjach układu.
 Stare grupy `fleet`, `trips`, `analytics` pozostają w modelu, aby zachować
@@ -231,11 +231,13 @@ Moduł konta `vehicles` przechowuje w backendzie układ kafelków, sortowanie,
 filtry i limit strony. Odczyt oraz wersjonowany zapis są izolowane według konta
 i modułu; nie nadpisują otwartego szkicu. Starszy localStorage
 `fleet-flow.vehicles.v2.<user-id>` oraz `fleet-flow.list-page-size.v1.<user-id>`
-są wyłącznie źródłem jawnej migracji, nie aktywną kopią układu. IndexedDB
-`fleet-flow.vehicle-photos.v1` nadal przechowuje wyłącznie lokalne zdjęcia
-i nie są one współdzielone z kontem. Wylogowanie zwalnia URL-e
-obiektowe; podmiana i usunięcie zdjęcia też je zwalniają. Upload zapisuje się
-od razu, niezależnie od Zapisz/Anuluj układu. Brak zapisu ma jawny stan sesji.
+są wyłącznie źródłem jawnej migracji, nie aktywną kopią układu. Zdjęcie
+pojazdu nie ma lokalnej kopii: `PUT/DELETE /fleet/vehicles/{id}/photo` zapisuje
+je od razu, niezależnie od Zapisz/Anuluj układu. Adres
+`/photo/content?v=<photo_version>` pochodzi z listy, mapy i szczegółów
+(`vehicle-photo.ts`); starsza odpowiedź nie przywraca podmienionego ani
+usuniętego zdjęcia. Odmowa skanera, kwarantanna i archiwum zachowują poprzednie
+zdjęcie z czytelnym komunikatem; widz ma tylko podgląd.
 
 `vehicle-layout.ts` przechowuje domyślny rozmiar całej floty i nadpisania
 poszczególnych pojazdów. Odczyt v1 zachowuje istniejące rozmiary; zapis v2
@@ -277,8 +279,8 @@ nie otrzymują sztucznej paginacji.
 
 Wspólne `shared/media` waliduje format i limity obrazu oraz koduje go ponownie
 bez metadanych. Zdjęcia pojazdów mają maksymalny bok 1024 px, tła 2560 px.
-Mapa i karty używają tego samego URL-a blob; zdjęcia nie trafiają do dostawcy map
-ani na serwer. Udostępnienie zdjęć zespołowi wymaga osobnego zadania backendu.
+Mapa, kafelki i szczegóły używają tego samego prywatnego adresu API; zdjęcia
+nie trafiają do dostawcy map. Znacznik mapy dostaje `photo_version` z `/fleet/map`.
 `vehicle-fallback.svg` i gradient karty zapewniają zastępczy wygląd, również po
 błędzie odczytu obrazu. Nie zapisuj prawdziwych zdjęć lub pozycji klientów w repo.
 
@@ -446,6 +448,15 @@ Tekst błędu z API pokazujemy przez `ErrorText` wewnątrz istniejącego
 tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adresów,
 treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
 zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
+
+### Dokumenty, kierowcy i historia w karcie pojazdu — SCRUM-57/59/87/88
+
+Karta pojazdu ma jedną parę dat badania i OC: zakładka Przegląd (UI #223) i pola
+karty zapisują te same pola z tą samą `card_version`. Zakładka Kierowca pokazuje
+bieżące i zakończone przypisania z `GET /fleet/vehicles/{id}/assignments`, także
+dla karty archiwalnej i przywróconej z `source_active=false`. Historia zmian
+(pojazd i dziennik globalny) pokazuje wynik tylko dla bieżącego pojazdu, filtra
+i strony; błąd odczytu ma ID zgłoszenia i przycisk ponowienia.
 
 ### Kafelek pojazdu i wybór kierowcy — SCRUM-68/70/85
 

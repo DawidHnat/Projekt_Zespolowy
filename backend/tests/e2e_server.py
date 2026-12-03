@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -26,6 +27,7 @@ from app.modules.auth import accounts, profile
 from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, User
 from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
+from app.modules.fleet.documents import SyntheticMalwareScanner, VehicleAttachment
 from app.modules.fleet.sync import account_key
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
@@ -276,6 +278,8 @@ def main():
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
+            # Shared photos/scans of the previous case (SCRUM-57/59); files live in a temp dir.
+            session.execute(delete(VehicleAttachment))
             for user in session.scalars(
                 select(User).where(
                     User.username.in_(("e2e-editor", "e2e-viewer", "e2e-editor-two"))
@@ -437,8 +441,15 @@ def main():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     command.upgrade(config, "head")
     seed(engine)
-    settings = Settings(database_url, origins=("http://127.0.0.1:54173",), webfleet_account=ACCOUNT)
+    settings = Settings(
+        database_url,
+        origins=("http://127.0.0.1:54173",),
+        webfleet_account=ACCOUNT,
+        upload_storage_dir=tempfile.mkdtemp(prefix="fleet-flow-e2e-uploads-"),
+    )
     app = create_app(settings, engine=engine)
+    # Deterministic synthetic scanner (marker bytes only), never a real malware sample.
+    app.state.malware_scanner = SyntheticMalwareScanner()
     install_account_mail_fixture(app)
     uvicorn.run(app, host="127.0.0.1", port=58000, access_log=False)
 

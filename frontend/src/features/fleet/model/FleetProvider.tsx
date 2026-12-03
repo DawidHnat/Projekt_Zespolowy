@@ -161,6 +161,16 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
   const summaryRead = useFleetRead<Summary>("/fleet/summary", "summary", enabled);
   const list = termPending ? null : listRead.value;
   const map = termPending ? null : mapRead.value;
+  const { notePhotos } = preferences;
+  // Every payload carries the shared photo version (SCRUM-57/59), so a photo changed on
+  // another account or device reaches tiles, details and markers on the next read.
+  useEffect(() => {
+    const seen: Array<{ id: string; photo_version?: number }> = [];
+    for (const item of listRead.value?.items ?? []) seen.push(item);
+    for (const feature of mapRead.value?.features ?? []) seen.push(feature.properties);
+    if (selected) seen.push(selected);
+    if (seen.length) notePhotos(seen);
+  }, [listRead.value, mapRead.value, selected]);
   const total = termPending ? 0 : listRead.cached?.total ?? 0;
   const refresh = () => {
     listRead.refresh();

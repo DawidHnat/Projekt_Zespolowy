@@ -5,8 +5,8 @@ import { useVehiclePreferences } from "../model/VehiclePreferences";
 import { statusLabels, type Vehicle } from "../model/types";
 import { VehicleCardDetails } from "./VehicleCardDetails";
 import { VehicleDocuments } from "./VehicleDocuments";
+import { VehicleDriverHistory } from "./VehicleDriverHistory";
 import { VehiclePhoto } from "./VehiclePhoto";
-import { EmptyState } from "../../../shared/components/EmptyState";
 import { VehicleAuditHistory } from "../../audit/VehicleAuditHistory";
 import { VehicleTrips } from "../../trips/components/VehicleTrips";
 import { useTripDay } from "../../trips/model/useTripDay";
@@ -24,8 +24,8 @@ const tabs = [
     id: "driver",
     title: "Kierowca",
     icon: Users,
-    heading: "Kierowca pojazdu",
-    description: "Tu znajdą się dane kierowcy przypisanego do tego pojazdu.",
+    heading: "Kierowcy pojazdu",
+    description: "Bieżące i zakończone przypisania kierowców tego pojazdu.",
   },
   {
     id: "service",
@@ -116,16 +116,11 @@ function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave }: {
                 <VehicleCardDetails vehicle={vehicle} onUnsaved={onUnsaved} />
               ) : current.id === "audit" ? (
                 <VehicleAuditHistory vehicleId={vehicle.id} />
-              ) : current.id === "service" ? (
+              ) : current.id === "driver" ? (
+                <VehicleDriverHistory vehicle={vehicle} />
+              ) : (
                 <VehicleDocuments vehicle={vehicle} onUnsaved={onUnsaved} />
-              ) : <>
-              <EmptyState
-                icon={current.icon}
-                title={current.heading}
-                description={current.description}
-              />
-              <span className="vehicle-details-pending">W przygotowaniu</span>
-              </>}
+              )}
             </>
           )}
         </section>

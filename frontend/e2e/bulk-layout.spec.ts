@@ -97,6 +97,27 @@ test.beforeEach(async ({ page }) => {
 test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heights and migration keeps photos", async ({ page }) => {
   await fleet(page, true);
   await expect(card(page, 1)).toHaveCSS("height", "500px");
+  // Synthetic vehicles exist only in the mocked list, so their shared photo API is mocked too.
+  let photoVersion = 0;
+  let photoBody: Buffer = Buffer.alloc(0);
+  await page.route(/\/api\/v1\/fleet\/vehicles\/[^/]+\/(photo|photo\/content|documents)(\?.*)?$/, async route => {
+    const url = new URL(route.request().url());
+    const state = { available: photoVersion > 0, version: photoVersion, status: photoVersion ? "clean" : "none", code: null,
+      mime_type: photoVersion ? "image/webp" : null, size_bytes: null, width_px: null, height_px: null, updated_at: null };
+    if (url.pathname.endsWith("/photo/content"))
+      return photoVersion ? route.fulfill({ contentType: "image/webp", body: photoBody }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
+    if (url.pathname.endsWith("/documents"))
+      return route.fulfill({ json: { vehicle_id: id(1), card_version: 1, inspection_due_on: null, insurance_due_on: null,
+        limits: { max_file_bytes: 10485760, max_files_per_kind: 3, photo_max_edge_px: 1024 }, photo: state, items: [] } });
+    if (route.request().method() === "PUT") {
+      const body = route.request().postDataBuffer() ?? Buffer.alloc(0);
+      const start = body.indexOf(Buffer.from("RIFF"));
+      photoBody = Buffer.from(start >= 0 ? body.subarray(start) : body);
+      photoVersion += 1;
+      return route.fulfill({ json: { ...state, available: true, version: photoVersion, status: "clean" } });
+    }
+    return route.fallback();
+  });
   await card(page, 1).getByRole("button", { name: `Zdjęcie: ${name(1)}`, exact: true }).click();
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas"); canvas.width = 8; canvas.height = 8;

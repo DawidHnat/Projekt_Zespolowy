@@ -90,15 +90,15 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
-.vehicle-details-pending {
-  display: block;
-  width: fit-content;
-  margin: 0 auto;
-  font-size: 10px;
-  color: var(--muted);
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
+/* Kierowcy i historia zmian w karcie pojazdu (SCRUM-59/87/88). */
+.vehicle-driver-history,
+.vehicle-audit-history {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.vehicle-driver-history > .button {
+  justify-self: start;
 }
 .vehicle-details-loading {
   min-height: 220px;

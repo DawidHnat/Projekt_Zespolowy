@@ -257,6 +257,12 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
             + chunk(b"IEND", b"")
         )
 
+    history = check(
+        "GET",
+        "/fleet/vehicles/{id}/assignments",
+        f"/fleet/vehicles/{vehicle}/assignments?active=false",
+    )
+    assert history["page"] == 1 and history["page_size"] == 10
     docs_initial = check(
         "GET", "/fleet/vehicles/{id}/documents", f"/fleet/vehicles/{vehicle}/documents"
     )

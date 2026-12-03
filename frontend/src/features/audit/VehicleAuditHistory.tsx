@@ -10,13 +10,15 @@ import {
   OPERATION_LABELS,
   formatActorLabel,
   formatAuditTimestamp,
+  auditReadError,
   formatAuditValue,
 } from "./audit-labels";
 
 type ChangeEntry = { before?: unknown; after?: unknown };
 
 export function VehicleAuditHistory({ vehicleId }: { vehicleId: string }) {
-  const [data, setData] = useState<AuditEventList | null>(null);
+  // The result remembers its query, so a previous vehicle or page never shows as the current one.
+  const [result, setResult] = useState<{ key: string; data: AuditEventList } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
@@ -32,13 +34,14 @@ export function VehicleAuditHistory({ vehicleId }: { vehicleId: string }) {
       page: String(page),
       page_size: String(pageSize),
     });
+    const key = params.toString();
     api<AuditEventList>(`/audit/events?${params}`, { signal: controller.signal })
       .then((res) => {
-        if (!controller.signal.aborted) setData(res);
+        if (!controller.signal.aborted) setResult({ key, data: res });
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Nie udało się pobrać historii zmian.");
+          setError(auditReadError("Nie można pobrać historii zmian pojazdu.", err));
         }
       })
       .finally(() => {
@@ -46,6 +49,11 @@ export function VehicleAuditHistory({ vehicleId }: { vehicleId: string }) {
       });
     return () => controller.abort();
   }, [vehicleId, page, pageSize, revision]);
+
+  const currentKey = new URLSearchParams({
+    vehicle_id: vehicleId, page: String(page), page_size: String(pageSize),
+  }).toString();
+  const data = !error && result?.key === currentKey ? result.data : null;
 
   return (
     <div className="vehicle-audit-history" aria-busy={loading}>
@@ -67,7 +75,7 @@ export function VehicleAuditHistory({ vehicleId }: { vehicleId: string }) {
       {loading && <p role="status">Pobieranie historii zmian…</p>}
       {error && (
         <div role="alert">
-          <p>{error}</p>
+          <p className="form-error">{error}</p>
           <button
             type="button"
             className="button button-secondary"
