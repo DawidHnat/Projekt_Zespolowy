@@ -75,7 +75,14 @@ test("SCRUM-188: custom vehicle order survives filters, sorting, reload and a se
     await page.getByRole("button", { name: "Wcześniej: Auto kierowcy 02", exact: true }).click();
   }
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");
-  await expect.poll(async () => (await (await page.request.get("/api/v1/preferences/vehicles")).json()).value?.order?.length).toBe(20);
+  const firstId = await tiles.first().getAttribute("data-vehicle-id");
+  const savedChoice = async () => {
+    const saved = await (await page.request.get("/api/v1/preferences/vehicles")).json();
+    return { first: saved.value?.order?.[0], sort: saved.value?.sort };
+  };
+  // An older write can already contain 20 IDs. Wait for this exact choice, not
+  // merely a populated array, before testing persistence across navigation.
+  await expect.poll(savedChoice).toEqual({ first: firstId, sort: "custom" });
   const search = page.getByRole("searchbox", { name: "Szukaj pojazdu", exact: true });
   await search.fill("Auto kierowcy 01");
   await expect(tiles).toHaveCount(1);
@@ -83,6 +90,7 @@ test("SCRUM-188: custom vehicle order survives filters, sorting, reload and a se
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");
   await sort.selectOption("name-desc"); await sort.selectOption("custom");
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");
+  await expect.poll(savedChoice).toEqual({ first: firstId, sort: "custom" });
   await page.reload();
   await expect(sort).toHaveValue("custom");
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");
