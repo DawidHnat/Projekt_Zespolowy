@@ -99,6 +99,17 @@ test("SCRUM-188: custom vehicle order survives filters, sorting, reload and a se
   await expect(dialog.getByRole("tab")).toHaveCount(5);
   const tabTops = await dialog.getByRole("tab").evaluateAll(tabs => tabs.map(tab => tab.getBoundingClientRect().top));
   expect(Math.max(...tabTops) - Math.min(...tabTops)).toBeLessThan(2);
+  for (const theme of ["light", "dark"]) {
+    for (const material of ["glass", "solid"]) {
+      await page.evaluate(({ theme, material }) => {
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.material = material;
+      }, { theme, material });
+      expect(await dialog.evaluate(el => getComputedStyle(el).backgroundColor))
+        .toBe(theme === "light" ? "rgb(255, 255, 255)" : "rgb(19, 30, 46)");
+    }
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.dataset.material = "glass"; });
   await page.screenshot({ path: test.info().outputPath("vehicle.png") });
   await noOverflow(page);
 });

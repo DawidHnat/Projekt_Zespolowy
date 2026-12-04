@@ -614,6 +614,9 @@ przenoszenia ostatniej pod pozostałe. Współdzielone zdjęcie i stan skanów
 pozostają niezależne od preferencji kolejności/rozmiaru. Informacja o blokadzie
 dodawania kierowcy podczas edycji jest stale w panelu, więc nie zmienia jego
 wysokości po rozpoczęciu edycji.
+Pełna karta ma nieprzezroczystą powierzchnię `--surface` w obu materiałach,
+również w WebKit. Reguła ma wyższy priorytet niż szkło zwykłych dialogów;
+tekst listy za kartą nie może przebijać przez jej nagłówek i treść.
 
 `vehicles.order` jest opcjonalną tablicą do 2000 unikatowych UUID w istniejących
 preferencjach konta z kontrolą wersji. Brak pola w starszym zapisie oznacza pusty
