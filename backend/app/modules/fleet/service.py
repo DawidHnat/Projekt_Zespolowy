@@ -432,6 +432,7 @@ def fleet_markers(
         select(
             Vehicle.id,
             Vehicle.name,
+            Vehicle.photo_version,
             Measurement.longitude,
             Measurement.latitude,
             Measurement.position_at,
@@ -459,6 +460,8 @@ def fleet_markers(
                 "is_stale": source_degraded
                 or (now - aware(row.position_at)).total_seconds() > stale_seconds,
                 "position_at": timestamp(row.position_at),
+                # Shared photo (SCRUM-57/59): the map asks for the same server version as the card.
+                "photo_version": row.photo_version,
             },
         }
         for row in rows

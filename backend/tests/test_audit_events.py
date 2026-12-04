@@ -436,7 +436,9 @@ def test_postgres_migration_0016_append_only_trigger_and_controlled_retention():
         ):
             with pytest.raises(DBAPIError, match=pattern):
                 with engine.begin() as conn:
-                    conn.execute(text(f"SET LOCAL ROLE {web_role}"))
+                    # SET ROLE is checked against session_user, so act as a real web login
+                    # (SESSION AUTHORIZATION) instead of the superuser that runs the test.
+                    conn.execute(text(f"SET LOCAL SESSION AUTHORIZATION {web_role}"))
                     conn.execute(text(forbidden_sql), {"id": event_uuid})
 
         with pytest.raises(DBAPIError, match="permission denied|append-only"):

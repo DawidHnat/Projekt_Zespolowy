@@ -11,6 +11,7 @@ import {
   OPERATION_LABELS,
   formatActorLabel,
   formatAuditTimestamp,
+  auditReadError,
   formatAuditValue,
 } from "./audit-labels";
 
@@ -28,21 +29,26 @@ export function AuditLogPage() {
   const [revision, setRevision] = useState(0);
 
   const [actors, setActors] = useState<Array<{ id: string; display_name: string }>>([]);
-  const [data, setData] = useState<AuditEventList | null>(null);
+  const [actorsError, setActorsError] = useState<string | null>(null);
+  const [actorsRevision, setActorsRevision] = useState(0);
+  // The result remembers its filters, so older entries never pose as the current filter.
+  const [result, setResult] = useState<{ key: string; data: AuditEventList } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
+    setActorsError(null);
     api<AuditActorList>("/audit/actors", { signal: controller.signal })
       .then((res) => {
         if (!controller.signal.aborted) setActors(res.items);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setActors([]);
+      .catch((err) => {
+        if (!controller.signal.aborted)
+          setActorsError(auditReadError("Nie można pobrać listy autorów. Pozostałe filtry działają.", err));
       });
     return () => controller.abort();
-  }, [revision]);
+  }, [actorsRevision]);
 
   useEffect(() => {
     if (fromDate && toDate && fromDate > toDate) {
@@ -62,14 +68,15 @@ export function AuditLogPage() {
     if (actorType) params.set("actor_type", actorType);
     if (fromDate) params.set("from", fromDate);
     if (toDate) params.set("to", toDate);
+    const key = params.toString();
 
     api<AuditEventList>(`/audit/events?${params}`, { signal: controller.signal })
       .then((res) => {
-        if (!controller.signal.aborted) setData(res);
+        if (!controller.signal.aborted) setResult({ key, data: res });
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          setError(err instanceof Error ? err.message : "Nie udało się pobrać dziennika zmian.");
+          setError(auditReadError("Nie można pobrać dziennika zmian.", err));
         }
       })
       .finally(() => {
@@ -77,6 +84,15 @@ export function AuditLogPage() {
       });
     return () => controller.abort();
   }, [entityType, actorId, actorType, fromDate, toDate, page, pageSize, revision]);
+
+  const currentParams = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+  if (entityType) currentParams.set("entity_type", entityType);
+  if (actorId) currentParams.set("actor_id", actorId);
+  if (actorType) currentParams.set("actor_type", actorType);
+  if (fromDate) currentParams.set("from", fromDate);
+  if (toDate) currentParams.set("to", toDate);
+  const data = result?.key === currentParams.toString() ? result.data : null;
+  const rangeInvalid = Boolean(fromDate && toDate && fromDate > toDate);
 
   const resetFilters = () => {
     setEntityType("");
@@ -100,7 +116,10 @@ export function AuditLogPage() {
             type="button"
             className="button button-secondary"
             disabled={loading}
-            onClick={() => setRevision((v) => v + 1)}
+            onClick={() => {
+              setRevision((v) => v + 1);
+              if (actorsError) setActorsRevision((v) => v + 1);
+            }}
           >
             Odśwież dziennik
           </button>
@@ -196,6 +215,7 @@ export function AuditLogPage() {
             <option value="">Wszystkie źródła</option>
             <option value="user">Ręczna zmiana użytkownika</option>
             <option value="import">Import WEBFLEET</option>
+            <option value="system">Proces systemowy</option>
           </select>
         </label>
       </div>
@@ -205,9 +225,24 @@ export function AuditLogPage() {
         numery kart oraz surowe współrzędne GPS nie są zapisywane.
       </p>
 
+      {actorsError && (
+        <div role="alert">
+          <p className="form-error">{actorsError}</p>
+          <button type="button" className="button button-secondary"
+            onClick={() => setActorsRevision((v) => v + 1)}>
+            Ponów listę autorów
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert">
           <p className="form-error">{error}</p>
+          {!rangeInvalid && (
+            <button type="button" className="button button-secondary"
+              onClick={() => setRevision((v) => v + 1)}>
+              Ponów odczyt dziennika
+            </button>
+          )}
         </div>
       )}
       {loading && <p role="status">Pobieranie wpisów dziennika…</p>}

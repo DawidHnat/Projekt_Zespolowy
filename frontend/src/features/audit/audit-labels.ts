@@ -1,3 +1,5 @@
+import { withErrorReference } from "../../shared/api/error-reference";
+
 export const ENTITY_LABELS: Record<string, string> = {
   vehicle: "Kartoteka pojazdu",
   vehicle_odometer: "Przebieg ręczny",
@@ -122,11 +124,27 @@ export function formatAuditTimestamp(value: string): string {
   }).format(new Date(value));
 }
 
+const VALUE_LABELS: Record<string, string> = {
+  clean: "sprawdzony",
+  quarantined: "w kwarantannie",
+  rejected: "odrzucony",
+  scanner_unavailable: "kontrola niedostępna",
+  vehicle_photo: "zdjęcie pojazdu",
+  inspection: "badanie techniczne",
+  insurance: "ubezpieczenie OC",
+};
+
 export function formatAuditValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "brak";
   if (typeof value === "boolean") return value ? "tak" : "nie";
-  if (Array.isArray(value)) return value.length ? value.join(", ") : "brak";
+  if (Array.isArray(value)) return value.length ? value.map(formatAuditValue).join(", ") : "brak";
+  if (typeof value === "string") return VALUE_LABELS[value] ?? value;
   return String(value);
+}
+
+/** Readable message for a failed read; a server failure gets its support reference. */
+export function auditReadError(text: string, error: unknown): string {
+  return withErrorReference(text, error);
 }
 
 export function formatActorLabel(
