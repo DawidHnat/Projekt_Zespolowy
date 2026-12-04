@@ -82,3 +82,44 @@ wdrożenia ani odbioru QA na podstawie samego lokalnego testu.
 
 To wyniki lokalne. Stan wymaganych CI, aktualny SHA i niezależny review
 pozostają w PR #261; nie są zastąpione powyższą listą.
+
+## Aktualizacja gałęzi po konflikcie — 04.12.2026
+
+Do gałęzi PR #261 dołączono `main` 4572057a90db4a9cff0fb8b32a4d9d441b303433.
+Konflikty obejmowały `vehicle-gallery.css` i `VehicleCardsPage.tsx`.
+Zachowano stały pasek i dialog opcji SCRUM-173 oraz własną kolejność,
+uchwyty przeciągania i zapis kolejności SCRUM-188. Jedyny wybór sortowania
+pozostaje w rzędzie filtrów i zawiera opcję Własna kolejność.
+Opis przestawiania jest stały również podczas edycji rozmiarów, aby jego
+zawijanie nie przesuwało galerii przy zmianie trybu.
+
+Nowy scenariusz w `vehicle-header.spec.ts` łączy własną kolejność z wejściem
+w edycję, dialogiem zakresu, resetem, anulowaniem i zapisem przy szerokościach
+360/390/768/1280/1440 px. Sprawdza też ukrycie uchwytów kolejności podczas
+edycji rozmiarów i zachowanie wybranego sortowania po zapisie.
+Przed pomiarem czeka na zakończenie odczytu listy, a po wyborze sortowania
+na jego automatyczny zapis. Nie miesza przejściowego komunikatu odświeżania
+listy z geometrią zakończonej operacji edycji.
+Test trwałości kolejności w `workspace-ui.spec.ts` czeka teraz na zapis
+konkretnego pierwszego ID, sortowania i wyczyszczonego filtra na koncie przed
+przeładowaniem strony. Wcześniej reload mógł wyprzedzić odroczony zapis filtra
+i ponownie zawęzić wynik do poprzedniego wyszukiwania.
+
+Weryfikacja lokalna po rozwiązaniu konfliktów:
+
+- `npm test`: 85/85; `npm run build`: PASS.
+- Chromium desktop/mobile: 40/40 scenariuszy nagłówka, zbiorowej edycji
+  i personalizacji. Osobny końcowy przebieg `workspace-ui.spec.ts`: 6/6 PASS,
+  w tym zapis, przeciąganie, filtrowanie, reload i drugie urządzenie.
+- WebKit: 12/12 scenariuszy nagłówka, obu motywów i materiałów, 503/retry
+  oraz własnej kolejności z edycją rozmiarów.
+- Nowa regresja własnej kolejności: dodatkowe trzy powtórzenia na każdy
+  profil Chromium desktop/mobile, 6/6 PASS.
+- Backend: `ruff check .` i `ruff format --check .` PASS;
+  `pytest`: 458 PASS, 1 pominięty.
+- Kontrola lokalnych linków: 93 pliki Markdown, PASS.
+
+Testy wykonano na odrębnych lokalnych bazach syntetycznych. Obejrzano zrzuty
+Chromium 390 i 1440 px. WebKit jest automatycznym testem silnika; nie wykonano
+ponownego ręcznego odbioru natywnego Safari. Aktualne wymagane CI i review
+pozostają warunkiem scalenia PR.

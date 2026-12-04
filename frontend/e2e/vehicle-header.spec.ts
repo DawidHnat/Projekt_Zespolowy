@@ -4,6 +4,8 @@ import { test, expect, type Page } from "@playwright/test";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 async function geometry(page: Page) {
+  await expect(page.getByRole("region", { name: "Kafelki pojazdów", exact: true }))
+    .toHaveAttribute("aria-busy", "false");
   return page.evaluate(() => {
     const rect = (selector: string) => {
       const r = document.querySelector(selector)!.getBoundingClientRect();
@@ -201,4 +203,41 @@ test("SCRUM-173: failed layout save preserves the draft and retry writes that dr
     height: 500,
   });
   await stable(page, before);
+});
+
+test("SCRUM-173/188: custom order keeps geometry stable while editing sizes", async ({ page }) => {
+  await page.goto("/#vehicles");
+  await page.getByLabel("Login", { exact: true }).fill("e2e-editor");
+  await page.getByLabel("Hasło", { exact: true }).fill("synthetic-e2e-password");
+  await button(page, "Zaloguj się").click();
+  const sort = page.getByRole("combobox", { name: "Sortowanie pojazdów", exact: true });
+  await sort.selectOption("custom");
+  await expect.poll(async () =>
+    (await (await page.request.get("/api/v1/preferences/vehicles")).json()).value?.sort,
+  ).toBe("custom");
+  await expect(button(page, "Przenieś: Pojazd E2E")).toBeVisible();
+  await page.evaluate(async () => { await document.fonts.ready; });
+  for (const width of [360, 390, 768, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const before = await geometry(page);
+    await button(page, "Edytuj układ").click();
+    await expect(button(page, "Przenieś: Pojazd E2E")).toHaveCount(0);
+    await stable(page, before);
+    await button(page, "Opcje kafelków").click();
+    const dialog = page.getByRole("dialog", { name: "Opcje kafelków", exact: true });
+    await dialog.getByRole("button", { name: "Wszystkie pojazdy", exact: true }).click();
+    await page.keyboard.press("Escape");
+    await stable(page, before);
+    await button(page, "Przywróć układ tego widoku").click();
+    await stable(page, before);
+    await button(page, "Anuluj").click();
+    await expect(button(page, "Przenieś: Pojazd E2E")).toBeVisible();
+    await stable(page, before);
+    await button(page, "Edytuj układ").click();
+    await button(page, "Zapisz układ").click();
+    await expect(button(page, "Edytuj układ")).toBeVisible();
+    await expect(sort).toHaveValue("custom");
+    await stable(page, before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });
