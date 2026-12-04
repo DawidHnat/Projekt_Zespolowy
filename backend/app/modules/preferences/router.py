@@ -25,7 +25,7 @@ MODULES = ("dashboard", "vehicles")
 WIDGETS = {"metrics", "map", "activity", "vehicles", "utilization", "trips"}
 PROFILES = {"desktop", "compact"}
 VEHICLE_ID = re.compile(r"^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$", re.I)
-CARD_SORTS = {"name-asc", "name-desc", "status", "odometer-asc", "odometer-desc"}
+CARD_SORTS = {"name-asc", "name-desc", "status", "odometer-asc", "odometer-desc", "custom"}
 VEHICLE_STATUSES = {"moving", "stopped", "offline", "unknown"}
 ARCHIVE_SCOPES = {"active", "archived", "all"}
 MAX_VALUE_BYTES = 128 * 1024
@@ -126,8 +126,17 @@ def _validate_dashboard(value: dict[str, Any]) -> None:
 
 
 def _validate_vehicles(value: dict[str, Any]) -> None:
-    if set(value) != {"layout", "sort", "filters", "pageSize"}:
+    required = {"layout", "sort", "filters", "pageSize"}
+    if not required.issubset(value) or set(value) - required - {"order"}:
         raise ValueError("Invalid vehicle preference fields")
+    order = value.get("order", [])
+    if (
+        not isinstance(order, list)
+        or len(order) > 2000
+        or any(not isinstance(item, str) or not VEHICLE_ID.fullmatch(item) for item in order)
+        or len({item.lower() for item in order}) != len(order)
+    ):
+        raise ValueError("Invalid vehicle order")
     if value["sort"] not in CARD_SORTS:
         raise ValueError("Invalid vehicle sort")
     if (

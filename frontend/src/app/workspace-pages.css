@@ -66,3 +66,16 @@
     min-height: 320px;
   }
 }
+
+/* Messages always have their own surface, including with a photograph as wallpaper. */
+.workspace-message {
+  margin: 0;
+  padding: 16px 20px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
