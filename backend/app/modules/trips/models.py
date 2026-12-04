@@ -5,6 +5,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -79,3 +80,30 @@ class TripHistorySource(Base):
     __tablename__ = "trip_history_sources"
     source_account: Mapped[str] = mapped_column(String(64), primary_key=True)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripDictionaryEntry(Base):
+    __tablename__ = "trip_dictionary_entries"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_account",
+            "kind",
+            "normalized_name",
+            name="uq_trip_dict_account_kind_name",
+        ),
+        CheckConstraint("kind IN ('place', 'purpose')", name="ck_trip_dict_kind"),
+        CheckConstraint("version >= 1", name="ck_trip_dict_version"),
+        Index("ix_trip_dict_account_kind_archived", "source_account", "kind", "archived"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    source_account: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(200))
+    normalized_name: Mapped[str] = mapped_column(String(200))
+    address: Mapped[str | None] = mapped_column(String(500))
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
