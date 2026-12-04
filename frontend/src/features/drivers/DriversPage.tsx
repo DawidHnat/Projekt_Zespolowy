@@ -168,13 +168,16 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           <p>Dodawaj osoby ręcznie i zarządzaj przypisaniami bez utraty historii.</p>
         </div>
         <button className="button button-primary" disabled={!canEdit || editing}
-          aria-describedby={!canEdit ? "driver-permission-note" : undefined}
+          aria-describedby={!canEdit ? "driver-permission-note" : "driver-layout-note"}
           onClick={() => open(null, "create")}>
           <UserPlus size={18} aria-hidden="true" /> Dodaj kierowcę
         </button>
         {!canEdit && <p className="driver-permission-note" id="driver-permission-note">
           <LockKeyhole size={16} aria-hidden="true" /> Masz dostęp tylko do odczytu.
           Dodawanie kierowców i przypisywanie pojazdów wymaga roli Administrator lub Kierownik floty.
+        </p>}
+        {canEdit && <p className="driver-permission-note" id="driver-layout-note">
+          Dodawanie kierowców jest dostępne poza edycją układu. Zapisz lub anuluj szkic, aby wrócić do dodawania.
         </p>}
       </section>
       <div className="driver-page-actions widget">

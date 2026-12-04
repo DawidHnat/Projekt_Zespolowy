@@ -30,6 +30,14 @@ async function png(page: Page) {
 async function archivedCardWithHistory(page: Page) {
   const vehicles = await (await page.request.get("/api/v1/fleet/vehicles?q=Pojazd%20E2E")).json();
   const vehicle = vehicles.items.find((item: { name: string }) => item.name === "Pojazd E2E");
+  // reset-case preserves card dates. Establish the same audit baseline for both
+  // browser profiles instead of inheriting the desktop run's inspection date.
+  const initial = await (await page.request.get(`/api/v1/fleet/vehicles/${vehicle.id}/documents`)).json();
+  const cleared = await page.request.patch(`/api/v1/fleet/vehicles/${vehicle.id}/documents/dates`, {
+    headers: origin,
+    data: { inspection_due_on: null, insurance_due_on: null, card_version: initial.card_version },
+  });
+  expect(cleared.ok()).toBeTruthy();
   const scan = await page.request.post(`/api/v1/fleet/vehicles/${vehicle.id}/documents`, {
     headers: origin,
     multipart: { kind: "inspection", file: { name: "badanie-syntetyczne.png", mimeType: "image/png", buffer: await png(page) } },

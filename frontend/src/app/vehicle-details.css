@@ -45,7 +45,7 @@
 }
 .vehicle-details-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 5px;
   margin: 0 24px;
