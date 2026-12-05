@@ -1,11 +1,11 @@
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { Search, X } from "lucide-react";
 import { ListPagination } from "../../../shared/components/ListPagination";
 import { useFleet } from "../model/FleetProvider";
 import type { VehicleArchiveScope } from "../model/VehiclePreferences";
 import { statusLabels, type VehicleStatus } from "../model/types";
 
-export function FleetFilters() {
+export function FleetFilters({ children }: { children?: ReactNode }) {
   const f = useFleet();
   const search = useRef<HTMLInputElement>(null);
   return (
@@ -46,6 +46,7 @@ export function FleetFilters() {
         <option value="archived">Archiwum</option>
         <option value="all">Bieżące i archiwalne</option>
       </select>
+      {children}
       {(f.q || f.status || f.archive !== "active") && (
         <button
           className="button button-secondary fleet-clear-filters"
