@@ -17,6 +17,7 @@ import {
   AppSettingsPage,
   type SettingsCategory,
 } from "./components/AppSettingsPage";
+import { GlobalSearch } from "./components/GlobalSearch";
 import { sections, sectionFromHash } from "./navigation";
 import { WorkspacePage } from "./WorkspacePage";
 import { Brand } from "../shared/components/Brand";
@@ -251,6 +252,7 @@ export function App() {
             )}
           </div>
           <div className="topbar-actions">
+            <GlobalSearch />
             <span className="preview-badge">
               <i />
               Połączono z API
