@@ -94,10 +94,10 @@ rollback() {
     if [[ $old_revision =~ ^[0-9a-f]{40}$ ]]; then
       FLEET_FLOW_BUILD_SHA="$old_revision" docker compose -p fleet-flow \
         --env-file "$FLEET_FLOW_ENV_FILE" -f "$previous/infra/deploy/compose.yml" \
-        up -d --wait --no-build api web || true
+        up -d --wait --no-build api worker web || true
     fi
   else
-    dc stop api web || true
+    dc stop api worker web || true
   fi
   printf 'Schemat bazy nie jest automatycznie cofany; kopia pozostaje w %s/backups.\n' "$shared" >&2
   exit "$result"
@@ -128,12 +128,14 @@ else
 fi
 
 dc run --rm --no-deps api python -m alembic upgrade head
-dc up -d --wait --no-build api web
+dc up -d --wait --no-build api worker web
 api_container=$(dc ps -q api)
-[[ -n $api_container ]]
+worker_container=$(dc ps -q worker)
+[[ -n $api_container && -n $worker_container ]]
 running_image=$(docker inspect --format '{{.Image}}' "$api_container")
-[[ $running_image == "$image_id" ]]
-printf 'Backend image %s uruchomiony dla %s.\n' "$image_id" "$revision"
+worker_image=$(docker inspect --format '{{.Image}}' "$worker_container")
+[[ $running_image == "$image_id" && $worker_image == "$image_id" ]]
+printf 'Backend image %s uruchomiony dla %s (api + worker).\n' "$image_id" "$revision"
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1/ \
   | grep -F "data-build-sha=\"$short_revision\""
 curl --fail --silent --show-error --retry 12 --retry-delay 5 --retry-all-errors \
