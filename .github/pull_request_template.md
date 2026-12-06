@@ -79,6 +79,10 @@ kontrolę, która rzeczywiście nie dotyczy zakresu PR; wymaga uzasadnienia
 i akceptacji osoby uprawnionej. Brak testu lub dowodu nie jest N/A.
 Szablon nie stanowi pełnego odbioru ASVS L2 ani nie zamyka SCRUM-120.
 
+Wybierz właściwe ID z [przeglądu SCRUM-120](../docs/security/SCRUM-120-ASVS-review.md)
+i [macierzy SCRUM-101](../docs/security/SCRUM-101-ASVS-5.0.0-L2.md)
+w zależności od rodzaju zmiany. Zapisz podstawę doboru zakresu.
+
 **Zakres i identyfikatory ASVS v5.0.0:**
 
 **SHA testowanej wersji, środowisko i wersja wdrożenia:**
@@ -91,6 +95,9 @@ Szablon nie stanowi pełnego odbioru ASVS L2 ani nie zamyka SCRUM-120.
 | CORS, allowlista i preflight | | | | | | |
 | Walidacja, negatywne 401/403/409/422 | | | | | | |
 | Cookie (Secure, HttpOnly, SameSite, prefiks) i timeout sesji | | | | | | |
+| Klasyfikacja danych (v5.0.0-14.1.1) | | | | | | |
+| Wymagania dla klas danych (v5.0.0-14.1.2) | | | | | | |
+| Ochrona danych według klasy (v5.0.0-14.2.4) | | | | | | |
 | Inne właściwe kontrole ASVS | | | | | | |
 
 Dopisz konkretne identyfikatory ASVS do właściwych scenariuszy.
