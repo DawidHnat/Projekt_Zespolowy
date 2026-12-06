@@ -60,6 +60,7 @@ export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type"
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
+export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -111,4 +112,5 @@ export type Responses = {
   "DELETE /fleet/vehicles/{id}/photo": VehiclePhotoDeleteResult;
   "GET /audit/actors": AuditActorList;
   "GET /audit/events": AuditEventList;
+  "GET /fleet/vehicle-order": VehicleOrder;
 };

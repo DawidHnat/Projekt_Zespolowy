@@ -593,3 +593,41 @@ Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koni
 cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
 dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
 To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
+
+### Czytelne przestrzenie i kolejność floty — SCRUM-188
+
+Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni
+`--surface`. Nagłówek wybranego auta w ewidencji jest kartą, a etykiety edytora
+kierowców mieszczą się wewnątrz panelu. Edytor kierowców trafia do stałego
+miejsca w `.page-heading`; przełączenie jego akcji nie zmienia wysokości nagłówka.
+
+Ewidencja i analityka używają zwartego `VehiclePicker`: wyszukiwanie, wiersze
+z ikoną i nazwą/rejestracją oraz mała nawigacja stron. Rejestracja zastępuje
+nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy danych
+źródłowych. Escape zamyka wybór i przywraca fokus, kliknięcie poza nim zamyka listę.
+
+Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
+pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
+tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+Pięć zakładek karty (z historią zmian) pozostaje w jednym wierszu, bez
+przenoszenia ostatniej pod pozostałe. Współdzielone zdjęcie i stan skanów
+pozostają niezależne od preferencji kolejności/rozmiaru. Informacja o blokadzie
+dodawania kierowcy podczas edycji jest stale w panelu, więc nie zmienia jego
+wysokości po rozpoczęciu edycji.
+Pełna karta ma nieprzezroczystą powierzchnię `--surface` w obu materiałach,
+również w WebKit. Reguła ma wyższy priorytet niż szkło zwykłych dialogów;
+tekst listy za kartą nie może przebijać przez jej nagłówek i treść.
+
+`vehicles.order` jest opcjonalną tablicą do 2000 unikatowych UUID w istniejących
+preferencjach konta z kontrolą wersji. Brak pola w starszym zapisie oznacza pusty
+porządek. `sort=custom` stosuje tę kolejność na serwerze przed paginacją.
+`GET /fleet/vehicle-order` zwraca pełny porządek aktywnych ID z bieżącego źródła;
+nowe auta trafiają po zapisanych, stabilnie A–Z. Usunięte auta nie pojawiają się.
+Po zmianie liczby wyników odświeżamy pełny porządek ID, aby nowo dodany pojazd
+można było przestawić od razu bez przełączania sortowania lub przeładowania.
+
+W sortowaniu „Własna kolejność” uchwyt na kafelku obsługuje przeciąganie wskaźnikiem
+(także dotykiem) i strzałki klawiatury; przyciski Wcześniej/Później działają również
+między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sortowania
+zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
+Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.

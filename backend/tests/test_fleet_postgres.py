@@ -23,7 +23,8 @@ def test_postgres_search_and_lightweight_queries():
         session = Session(bind=connection)
         vehicle = Vehicle(source_account=source, external_uid="fictional", name="ŁÓDŹ 100%_A")
         session.add(vehicle)
-        session.add(Vehicle(source_account=source, external_uid="unicode-casefold", name="Straße"))
+        other = Vehicle(source_account=source, external_uid="unicode-casefold", name="Straße")
+        session.add(other)
         session.flush()
         session.add(
             Measurement(
@@ -42,6 +43,11 @@ def test_postgres_search_and_lightweight_queries():
         assert fleet_page(session, source, 900, "łódź", None, 2, 25) == ([], 1)
         assert fleet_page(session, source, 900, "STRASSE", None, 1, 25)[1] == 1
         assert fleet_page(session, "another-source", 900, "", None, 1, 25) == ([], 0)
+        custom = [str(vehicle.id), str(other.id)]
+        rows, total = fleet_page(
+            session, source, 900, "", None, 2, 1, "custom", custom_order=custom
+        )
+        assert total == 2 and rows[0]["id"] == str(other.id)
         features, total = fleet_markers(session, source, 900, "łódź", "moving")
         assert total == 1 and features[0]["geometry"]["coordinates"] == [0.0, 0.0]
         assert fleet_summary(session, source, 900) == {
