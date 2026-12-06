@@ -113,6 +113,14 @@ uprawnieniach i danych. Nie stanowią zatwierdzenia
 kompletnej macierzy ASVS L2 ani potwierdzenia PASS
 bez wymaganych dowodów.
 
+Źródłem wyboru zakresu jest [przegląd SCRUM-120](docs/security/SCRUM-120-ASVS-review.md)
+oraz macierz SCRUM-101. Autor zaczyna od rodzaju zmiany, wybiera z macierzy
+właściwe ID i wskazuje dla każdego dowód albo uzasadnione wyłączenie.
+Zmiana kategorii, przepływu lub przechowywania danych wymaga jawnego
+rozliczenia klasyfikacji (v5.0.0-14.1.1), wymagań dla klas
+(v5.0.0-14.1.2) oraz dowodu ochrony według klasy (v5.0.0-14.2.4).
+Otwarte decyzje odnotowujemy jako BLOCKED, nie jako zatwierdzone.
+
 Pełny odbiór SCRUM-121 wymaga rozstrzygnięcia
 zależności od SCRUM-120 oraz potwierdzenia zakresu
 przez PO i niezależnego reviewera.
