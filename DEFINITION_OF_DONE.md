@@ -15,7 +15,7 @@ Sprint Review. Zasady odbioru sprintu opisuje
 | Obowiązkowe CI przeszło dla ostatniej wersji PR. | Wszystkie wymagane kontrole w sekcji Checks są zielone; zatwierdzenie starszego commita nie wystarcza. | **pipeline** — `Required CI` odrzuca failure/skipped zależności; **warunek odbioru** — reviewer sprawdza listę wymaganych kontekstów w aktualnych ustawieniach ochrony `main` i zapisuje dowód. |
 | Zmieniony frontend przechodzi testy i budowę. | `npm --prefix frontend test && npm --prefix frontend run build` kończy się kodem `0`. | **pipeline** — `Frontend build`, przy każdym PR i pushu do main: npm test, typecheck i build. |
 | Zmieniony backend przechodzi kontrole kodu i testy bez żywych integracji. | W aktywnym środowisku Pythona: `cd backend && ruff check . && ruff format --check . && pytest` kończy się kodem `0`; CI dostarcza osobną bazę testową. | **pipeline** — `Backend (3.12)`, `Backend (3.13)`, `Backend (3.15)` i `Lint`: pytest z izolowaną bazą, Ruff check i format --check; bez żywego WEBFLEET/SMTP. |
-| Frontend przechodzi automatyczną regresję przeglądarkową. | `Critical browser flows` albo oba joby `Critical browser flows (desktop)` i `Critical browser flows (mobile)` są zielone dla aktualnego SHA, zależnie od wersji workflow. | **pipeline** — oba profile muszą się wykonać. |
+| Frontend przechodzi automatyczną regresję przeglądarkową. | Cztery joby `Critical browser flows` (desktop i mobile, każdy shard 1/2 oraz 2/2) są zielone dla testowanego SHA; `Required CI` waliduje wszystkie cztery raporty. | **pipeline** — oba pełne profile muszą się wykonać. |
 | Repozytorium nie zawiera sekretów ani danych klientów. | Przegląd zakładki Files changed potwierdza brak prywatnych kluczy, haseł, rzeczywistych `.env` i danych floty; sekrety wdrożenia pozostają w GitHub Actions. | **człowiek** — niezależny reviewer (Dawid Hnat lub Jakub Nazarewicz) przed approval sprawdza Files changed; developer sprawdza zakres przed push. Nie jest to deklaracja automatycznego skanera sekretów. |
 | Dokumentacja odpowiada dostarczonej zmianie. | Zmienione instrukcje, zakres funkcji i kontrakty są aktualne. | **człowiek** — autor aktualizuje dokumentację, reviewer sprawdza ją razem z PR. |
 | Zmiana schematu lub wdrożenia ma sprawdzone odtworzenie. | W PR/Jirze jest wynik próby przywrócenia kopii albo powrotu do wcześniejszego wydania, odpowiednio do zmiany. | **człowiek** — Dawid Hnat przed wdrożeniem zmian schematu/infrastruktury zapisuje próbę restore/rollback; Marcel w odbiorze sprawdza dowód i ograniczenia. |
@@ -137,8 +137,20 @@ head SHA (oraz testowany merge SHA, jeżeli inny).
 Zgodnie z workflow CI zestaw obejmuje `Required CI`, `Lint`,
 `Backend (3.12)`, `Backend (3.13)`, `Backend (3.15)`, `Frontend build`, `Backend image`,
 `Dependency security`, `Source security`, `Secret security`,
-`Markdown links` oraz `Critical browser flows` dla obu profili
-(w jednym jobie lub osobnych jobach z nazwą profilu).
+`Markdown links` oraz cztery joby `Critical browser flows`:
+`(desktop, shard 1/2)`, `(desktop, shard 2/2)`,
+`(mobile, shard 1/2)` i `(mobile, shard 2/2)`.
+
+Każdy shard zapisuje `summary.json` w odrębnym artefakcie dla
+profilu, numeru shardu i testowanego SHA. `Required CI` pobiera cztery
+raporty i uruchamia [walidator dowodów](tools/validate_e2e_evidence.py):
+sprawdza zgodność SHA i profilu, obecność obu shardów, wynik success,
+spójność liczników, brak powtórzonych przypadków i nieoczekiwanych
+pominięć, minimum pełnego profilu, dokładną allowlistę pominięć oraz
+jeden raport udanej syntetycznej próby mapy dla każdego profilu.
+Pominięcie dozwolonego przypadku testowego nie oznacza, że można
+pominąć obowiązkowy job. Brak raportu lub jego odrzucenie blokuje merge.
+Historyczne przebiegi oceniamy według wersji workflow danego SHA.
 
 Nie oznaczamy obowiązkowych jobów N/A. Failure, skipped albo brak
 aktualnego dowodu blokują merge. Zmiana nazw jobów wymaga sprawdzenia
