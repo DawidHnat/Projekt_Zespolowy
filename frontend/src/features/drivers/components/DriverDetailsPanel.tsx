@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import {
   useCallback,
   useEffect,
@@ -123,10 +124,10 @@ export function DriverDetailsPanel({
         </button>
       </header>
       <div className="driver-panel-content">
-        {notice && <p role="status">{notice}</p>}
-        {loading && <p role="status">Pobieranie danych kierowcy…</p>}
+        {notice && <FeedbackMessage tone="success">{notice}</FeedbackMessage>}
+        {loading && <FeedbackMessage tone="info">Pobieranie danych kierowcy…</FeedbackMessage>}
         {error && (
-          <div role="alert">
+          <FeedbackMessage tone="error">
             <p><ErrorText message={error} /></p>
             <button
               className="button button-secondary"
@@ -134,7 +135,7 @@ export function DriverDetailsPanel({
             >
               Ponów kierowcę
             </button>
-          </div>
+          </FeedbackMessage>
         )}
         {((mode === "create" && !panel.id) || (mode === "edit" && profile)) &&
         canEdit ? (

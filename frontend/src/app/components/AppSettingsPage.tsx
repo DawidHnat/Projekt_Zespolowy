@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import {
   Check,
   Monitor,
@@ -132,9 +133,9 @@ export function AppSettingsPage({
         </header>
         <div className="panel-content settings-content">
           {backgroundMedia.error && (
-            <p role="alert" className="background-error">
+            <FeedbackMessage tone="error" className="background-error">
               <ErrorText message={backgroundMedia.error} />
-            </p>
+            </FeedbackMessage>
           )}
           {category === "appearance" && (
             <>

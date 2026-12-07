@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "./FeedbackMessage";
 import type { AccountPreference } from "../api/account-preferences";
 import { ErrorText } from "./ErrorText";
 
@@ -31,14 +32,14 @@ export function AccountPreferenceNotice<T>({
       {loading && <p role="status">Pobieranie zapisanych ustawień: {title}…</p>}
       {saving && <p role="status">Zapisywanie ustawień {title} na koncie…</p>}
       {error && (
-        <div role="alert">
+        <FeedbackMessage tone="error">
           <p><ErrorText message={error} /></p>
           {onRetry && !conflict && (
-            <button type="button" onClick={onRetry} disabled={saving}>
+            <button className="button button-secondary" type="button" onClick={onRetry} disabled={saving}>
               Ponów zapis
             </button>
           )}
-        </div>
+        </FeedbackMessage>
       )}
       {migrationAvailable && (
         <section aria-label={`Migracja ustawień: ${title}`}>
@@ -55,19 +56,19 @@ export function AccountPreferenceNotice<T>({
         </section>
       )}
       {conflict && (
-        <section role="alert">
+        <FeedbackMessage tone="error">
           <p>
             Ustawienia {title} zmieniły się na innym urządzeniu. Twoje zmiany
             są zachowane; wybierz, czy wczytać wersję {conflict.version}, czy
             zapisać swoje zmiany na jej podstawie.
           </p>
-          <button type="button" onClick={onReload} disabled={saving}>
+          <button className="button button-secondary" type="button" onClick={onReload} disabled={saving}>
             Wczytaj wersję z konta
           </button>
-          <button type="button" onClick={onOverwrite} disabled={saving}>
+          <button className="button button-secondary" type="button" onClick={onOverwrite} disabled={saving}>
             Zapisz moje zmiany
           </button>
-        </section>
+        </FeedbackMessage>
       )}
     </div>
   );

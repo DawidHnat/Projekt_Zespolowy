@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useRef } from "react";
 import { Camera, X, Trash2 } from "lucide-react";
 import type { Vehicle } from "../model/types";
@@ -78,9 +79,9 @@ export function VehiclePhotoDialog({
               </button>
             )}
             {p.photoError && (
-              <p role="alert" className="photo-error">
+              <FeedbackMessage tone="error" className="photo-error">
                 {p.photoError}
-              </p>
+              </FeedbackMessage>
             )}
             <small>
               JPG, PNG lub WebP · do 10 MB. Zdjęcie zapisuje się od razu.

@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { vehicleLabel } from "../model/vehicle-label";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CarFront, Users, Wrench, Route, X } from "lucide-react";
@@ -208,10 +209,10 @@ export function VehicleDetailsDialog() {
             </button>
           </header>
           {fleet.detailsError && (
-            <div className="fleet-notice vehicle-details-error" role="alert">
+            <FeedbackMessage tone="error" className="fleet-notice vehicle-details-error">
               <span><ErrorText message={fleet.detailsError} /></span>
               <button type="button" onClick={fleet.retryDetails}>Spróbuj ponownie</button>
-            </div>
+            </FeedbackMessage>
           )}
           {vehicle ? (
             <VehicleDetailsContent key={vehicle.id} vehicle={vehicle} unsaved={unsaved} onUnsaved={setUnsaved} mayLeave={mayLeave} />

@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api } from "../../../shared/api/client";
 import { annotationDraft, annotationError, annotationValidation, type Annotation, type Trip } from "../model/annotations";
@@ -71,8 +72,8 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
         onChange={e => { setDraft({ ...draft, description: e.target.value }); setNotice(null); }} />
       <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>
       {base.updated_at && <small>Ostatnia zmiana: {base.updated_by?.display_name ?? "Użytkownik"} · {modifiedTime(base.updated_at)}</small>}
-      {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
-      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
+      {notice && <FeedbackMessage tone="success" className="auth-notice">{notice}</FeedbackMessage>}
       {conflict && <section className="trip-conflict" aria-label="Konflikt edycji">
         <button className="button button-secondary" type="button" onClick={readLatest} disabled={busy}>Sprawdź bieżącą wersję</button>
         {latest && <>
