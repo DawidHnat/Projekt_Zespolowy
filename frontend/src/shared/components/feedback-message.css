@@ -70,10 +70,18 @@ span.form-error {
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
-:is(.fleet-update, .fleet-refresh-feedback, .map-preview-loading, .vehicle-layout-status) {
+:is(.fleet-update, .fleet-refresh-feedback, .map-preview-loading),
+.vehicle-layout-dialog .vehicle-layout-status {
   font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
+}
+.login-card .login-loading,
+.vehicle-details-loading,
+.app-error-fallback p {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
 }
 .account-preference-notice > p,
 .account-preference-notice section {
