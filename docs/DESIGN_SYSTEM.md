@@ -78,9 +78,11 @@ tło i ukrywa ilustrację; grafika nie ma animacji.
 
 `shared/components/FeedbackMessage` jest wspólną powierzchnią błędu,
 potwierdzenia, ostrzeżenia i informacji w formularzach, kartotekach, ustawieniach,
-ewidencji i analityce. Treść używa `--text` na pełnym `--surface`, także w szkle
-i nad tapetą; minimum 14 px i interlinia 1,6. Ikona oraz boczna krawędź korzystają
-z tokenów stanu. Znaczenie wynika też z tekstu, nie wyłącznie z koloru.
+ewidencji i analityce. Treść używa `--text` na pełnej powierzchni z delikatną
+domieszką tokenu stanu, także w szkle i nad tapetą; minimum 14 px i interlinia
+1,6. Mała ikona na tonalnym tle rozróżnia stany. Obramowanie jest neutralne,
+równe ze wszystkich stron, bez bocznych pasków. Znaczenie wynika też z tekstu,
+nie wyłącznie z koloru.
 Zachowuj `ErrorText` i kopiowanie ID błędu oraz istniejące akcje ponowienia.
 
 Błędy mają `role="alert"`, pozostałe komunikaty `role="status"`. Gdy nadrzędny

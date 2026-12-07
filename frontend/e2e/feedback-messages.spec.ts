@@ -123,7 +123,14 @@ for (const theme of ["light", "dark"])
       const messages = page.locator(".feedback-message");
       await expect(messages).toHaveCount(4);
       for (const message of await messages.all()) {
-        await expect(message).toHaveCSS("background-color", theme === "light" ? "rgb(255, 255, 255)" : "rgb(19, 30, 46)");
+        // Full opacity protects contrast on wallpaper; no side becomes a stripe.
+        const surface = await message.evaluate(element => {
+          const style = getComputedStyle(element);
+          return { background: style.backgroundColor, borders: [style.borderTopWidth, style.borderRightWidth, style.borderBottomWidth, style.borderLeftWidth] };
+        });
+        expect(surface.background).not.toBe("transparent");
+        expect(surface.background).not.toMatch(/rgba\([^)]*,\s*0(?:\.\d+)?\)$/);
+        expect(surface.borders).toEqual(["1px", "1px", "1px", "1px"]);
         await expect(message.locator(".feedback-message-content")).toHaveCSS("font-size", "14px");
         await expect(message.locator(".feedback-message-icon")).toHaveAttribute("aria-hidden", "true");
       }
@@ -135,6 +142,6 @@ for (const theme of ["light", "dark"])
       await page.screenshot({ path: test.info().outputPath(`messages-${theme}-${material}.png`), fullPage: true });
       await page.emulateMedia({ forcedColors: "active" });
       await expect(messages.first()).toHaveCSS("border-left-style", "solid");
-      await expect(messages.first()).toHaveCSS("border-left-width", "4px");
+      await expect(messages.first()).toHaveCSS("border-left-width", "1px");
     });
   }

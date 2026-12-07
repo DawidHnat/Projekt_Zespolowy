@@ -28,8 +28,9 @@ API. Neutralność backendu pozostaje objęta istniejącymi przypadkami
 ewidencję, analitykę, alerty oraz ustawienia. Zachowano treści, uprawnienia,
 walidację, `ErrorText`, ID zgłoszenia i akcje ponowienia.
 
-- Tekst 14 px na nieprzezroczystej powierzchni motywu; ikona i boczna krawędź
-  rozróżniają błąd, sukces, ostrzeżenie i informację.
+- Tekst 14 px na nieprzezroczystej, lekko tonalnej powierzchni motywu; mała
+  ikona rozróżnia błąd, sukces, ostrzeżenie i informację. Neutralny obrys ma
+  równą grubość ze wszystkich stron. Brak bocznych pasków.
 - Jasny/ciemny motyw oraz szkło/pełny materiał, także na kontrastowej tapecie
   i przy żółtym akcencie. Długie nazwy zawijają się od szerokości 320 px.
 - Testy axe obejmują WCAG 2 A/AA i 2.1 AA. Osobna próba włącza forced-colors.

@@ -1,5 +1,5 @@
-/* Feedback has an opaque surface even over wallpaper and glass. Text always
-   uses the theme's primary foreground; colour reinforces the icon and border. */
+/* A quiet tonal surface stays opaque over wallpaper and glass. State belongs
+   to the small icon tile; the outline has the same weight on every side. */
 .feedback-message {
   --feedback-tone: var(--muted);
   display: flex;
@@ -10,9 +10,10 @@
   margin: 0;
   padding: 14px 16px;
   border: 1px solid var(--border);
-  border-inline-start: 4px solid var(--feedback-tone);
-  border-radius: 12px;
+  border-radius: calc(var(--radius-card) + 4px);
   background: var(--surface);
+  background: color-mix(in srgb, var(--feedback-tone) 4%, var(--surface));
+  box-shadow: var(--shadow-card);
   color: var(--text);
   font-size: 14px;
   line-height: 1.6;
@@ -22,14 +23,24 @@
 .feedback-message-success { --feedback-tone: var(--success); }
 .feedback-message-warning { --feedback-tone: var(--warning); }
 .feedback-message-error { --feedback-tone: var(--danger); }
-.feedback-message-icon { color: var(--feedback-tone); margin-top: 2px; }
+.feedback-message-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 10px;
+  color: var(--feedback-tone);
+  background: color-mix(in srgb, var(--feedback-tone) 10%, var(--surface));
+}
 .feedback-message-content {
   min-width: 0;
   flex: 1;
   color: var(--text);
   font-size: 14px;
   line-height: 1.6;
+  padding-block: 3px;
 }
+.feedback-message-content > div > button { display: flex; width: fit-content; }
 .feedback-message-content > strong { display: block; margin-bottom: 4px; font-weight: 650; }
 .feedback-message .feedback-message-content :is(p, small) {
   color: inherit;
@@ -65,7 +76,8 @@ span.form-error {
 .fleet-notice:not(.feedback-message) {
   color: var(--text);
   background: var(--surface);
-  border-inline-start: 4px solid var(--warning);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   font-size: 14px;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -119,6 +131,6 @@ span.form-error {
   .feedback-message { gap: 10px; padding: 12px; }
 }
 @media (forced-colors: active) {
-  .feedback-message { border-color: CanvasText; background: Canvas; color: CanvasText; }
-  .feedback-message-icon { color: CanvasText; }
+  .feedback-message { border-color: CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
+  .feedback-message-icon { color: CanvasText; background: Canvas; }
 }

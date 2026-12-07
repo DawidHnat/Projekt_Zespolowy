@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { CircleCheck, CircleAlert, Info, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, Info, TriangleAlert } from "lucide-react";
 
 type Tone = "info" | "success" | "warning" | "error";
-const icons = { info: Info, success: CircleCheck, warning: TriangleAlert, error: CircleAlert };
+const icons = { info: Info, success: Check, warning: TriangleAlert, error: CircleAlert };
 
 /** Use announce=false when an existing live region owns the announcement. */
 export function FeedbackMessage({
@@ -21,7 +21,7 @@ export function FeedbackMessage({
       role={announce ? tone === "error" ? "alert" : "status" : undefined}
       aria-atomic={announce ? true : undefined}
     >
-      <Icon className="feedback-message-icon" size={20} aria-hidden="true" />
+      <Icon className="feedback-message-icon" size={18} strokeWidth={1.8} aria-hidden="true" />
       <div className="feedback-message-content">
         {title && <strong>{title}</strong>}
         <div>{children}</div>
