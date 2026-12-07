@@ -90,7 +90,10 @@ test("SCRUM-188: custom vehicle order survives filters, sorting, reload and a se
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");
   await sort.selectOption("name-desc"); await sort.selectOption("custom");
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");
-  await expect.poll(savedChoice).toEqual({ first: firstId, sort: "custom" });
+  await expect.poll(async () => {
+    const saved = (await (await page.request.get("/api/v1/preferences/vehicles")).json()).value;
+    return { sort: saved?.sort, firstId: saved?.order?.[0], query: saved?.filters?.q };
+  }).toEqual({ sort: "custom", firstId, query: "" });
   await page.reload();
   await expect(sort).toHaveValue("custom");
   await expect(tiles.first()).toHaveAttribute("aria-label", "Kafelek Auto kierowcy 02");

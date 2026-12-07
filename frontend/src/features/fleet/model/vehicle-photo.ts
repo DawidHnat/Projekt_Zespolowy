@@ -20,7 +20,7 @@ export function notePhotoVersions(
   let next = known;
   for (const { id, photo_version: version } of seen) {
     if (typeof version !== "number") continue;
-    const current = known[id];
+    const current = next[id];
     if (current && current.version >= version) continue;
     if (next === known) next = { ...known };
     next[id] = { version };

@@ -26,6 +26,16 @@ test("older list or map payloads never bring back a replaced or removed photo", 
   assert.deepEqual(notePhotoVersions({}, [{ id }, { id: "x", photo_version: 1 }]), { x: { version: 1 } });
 });
 
+test("a batch of list and map payloads keeps the newest photo version in either order", () => {
+  const known = { [id]: { version: 1 } };
+  for (const versions of [[3, 0, 2], [0, 2, 3]]) {
+    const seen = versions.map(photo_version => ({ id, photo_version }));
+    assert.deepEqual(notePhotoVersions({}, seen), { [id]: { version: 3 } });
+    assert.deepEqual(notePhotoVersions(known, seen), { [id]: { version: 3 } });
+  }
+  assert.deepEqual(known, { [id]: { version: 1 } });
+});
+
 test("photo states and refusals are explained without losing the previous photo", () => {
   assert.equal(photoStatusText(null), "");
   assert.equal(photoStatusText({ available: true, version: 1, status: "clean" }), "");

@@ -264,9 +264,30 @@ export function VehicleCardsPage() {
       aria-busy={f.loading}
     >
       <div className="vehicle-gallery-toolbar widget">
-        <FleetFilters />
-        {canEdit && !p.editing && (
+        <FleetFilters>
+          <label className="vehicle-sort">
+            Sortowanie
+            <select
+              aria-label="Sortowanie pojazdów"
+              value={p.sort}
+              disabled={p.cloud.loading}
+              onChange={(event) => {
+                p.updateSort(event.target.value as typeof p.sort);
+                f.setPage(1);
+              }}
+            >
+              <option value="custom">Własna kolejność</option>
+              <option value="name-asc">Nazwa rosnąco</option>
+              <option value="name-desc">Nazwa malejąco</option>
+              <option value="status">Status</option>
+              <option value="odometer-asc">Przebieg rosnąco</option>
+              <option value="odometer-desc">Przebieg malejąco</option>
+            </select>
+          </label>
+        </FleetFilters>
+        {canEdit && (
           <button
+            disabled={p.editing}
             type="button"
             className="button button-primary"
             onClick={() => setCreating(true)}
@@ -275,38 +296,17 @@ export function VehicleCardsPage() {
             Dodaj pojazd ręcznie
           </button>
         )}
-        <label className="vehicle-sort">
-          Sortowanie
-          <select
-            aria-label="Sortowanie pojazdów"
-            value={p.sort}
-            disabled={p.cloud.loading}
-            onChange={(event) => {
-              p.updateSort(event.target.value as typeof p.sort);
-              f.setPage(1);
-            }}
-          >
-            <option value="custom">Własna kolejność</option>
-            <option value="name-asc">Nazwa rosnąco</option>
-            <option value="name-desc">Nazwa malejąco</option>
-            <option value="status">Status</option>
-            <option value="odometer-asc">Przebieg rosnąco</option>
-            <option value="odometer-desc">Przebieg malejąco</option>
-          </select>
-        </label>
         <FleetNotice />
         {p.sort === "custom" && <p className="vehicle-order-note">
-          {p.editing ? "Zapisz lub anuluj edycję rozmiarów, aby przestawiać pojazdy."
-            : "Przeciągnij uchwyt na kafelku. Strzałki przy uchwycie zmieniają pozycję także między stronami. Kolejność zapisuje się na Twoim koncie."}
+          Poza edycją rozmiarów przeciągnij uchwyt na kafelku lub użyj strzałek.
+          Strzałki zmieniają pozycję także między stronami. Kolejność zapisuje się na Twoim koncie.
         </p>}
         {p.sort === "custom" && orderError && <p role="alert">{orderError} <button className="button button-secondary" onClick={() => setOrderRetry(value => value + 1)}>Ponów kolejność</button></p>}
         <span className="sr-only" role="status">{notice}</span>
         <div className="vehicle-gallery-hint">
           <span>
-            {f.list ? `${f.list.total} pojazdów` : "Lista floty"} ·{" "}
-            {p.editing
-              ? "Zaznacz kafelki i dopasuj je razem. Narożnik zmienia rozmiar wybranej grupy."
-              : "Twój widok floty. Każdy kafelek ma własny rozmiar."}
+            {f.list ? `${f.list.total} pojazdów` : "Lista floty"} · Edytuj
+            układ, aby zaznaczyć kafelki i wspólnie zmienić ich rozmiar.
           </span>
           <span>
             Zdjęcia są wspólne dla osób z dostępem do pojazdu. Układ i kolejność zapisujesz na swoim koncie.
