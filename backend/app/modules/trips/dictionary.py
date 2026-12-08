@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -123,6 +123,8 @@ def list_dictionary_entries(
     kind: DictionaryKind | None = None,
     q: Annotated[str, Query(max_length=100)] = "",
     include_archived: bool = False,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=500)] = 200,
 ):
     source = account_key(request.app.state.settings.webfleet_account)
     filters = [TripDictionaryEntry.source_account == source]
@@ -140,6 +142,7 @@ def list_dictionary_entries(
                 TripDictionaryEntry.address.ilike(pattern, escape="\\"),
             )
         )
+    total = session.scalar(select(func.count()).select_from(TripDictionaryEntry).where(*filters))
     entries = session.scalars(
         select(TripDictionaryEntry)
         .where(*filters)
@@ -148,9 +151,15 @@ def list_dictionary_entries(
             TripDictionaryEntry.normalized_name.asc(),
             TripDictionaryEntry.id.asc(),
         )
-        .limit(500)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
     ).all()
-    return {"items": [_serialize(entry) for entry in entries]}
+    return {
+        "items": [_serialize(entry) for entry in entries],
+        "page": page,
+        "page_size": page_size,
+        "total": int(total or 0),
+    }
 
 
 @router.post("", status_code=201)

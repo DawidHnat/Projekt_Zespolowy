@@ -95,9 +95,9 @@ def test_editor_can_crud_archive_and_validate_duplicates(logged_in):
     active_purposes = client.get("/api/v1/trips/dictionary?kind=purpose").json()["items"]
     assert active_purposes == []
 
-    all_purposes = client.get(
-        "/api/v1/trips/dictionary?kind=purpose&include_archived=true"
-    ).json()["items"]
+    all_purposes = client.get("/api/v1/trips/dictionary?kind=purpose&include_archived=true").json()[
+        "items"
+    ]
     assert len(all_purposes) == 1
     assert all_purposes[0]["archived"] is True
 
@@ -162,7 +162,7 @@ def test_viewer_can_read_dictionary_but_cannot_mutate(application):
 
     listed = client.get("/api/v1/trips/dictionary")
     assert listed.status_code == 200
-    assert listed.json() == {"items": []}
+    assert listed.json() == {"items": [], "page": 1, "page_size": 200, "total": 0}
 
     created = client.post(
         "/api/v1/trips/dictionary",
@@ -170,3 +170,35 @@ def test_viewer_can_read_dictionary_but_cannot_mutate(application):
         json={"kind": "purpose", "name": "Próba viewer"},
     )
     assert created.status_code == 403
+
+
+def test_dictionary_pagination_and_kind_isolation(logged_in):
+    _, client = logged_in
+    for idx in range(5):
+        res = client.post(
+            "/api/v1/trips/dictionary",
+            headers=ORIGIN,
+            json={"kind": "place", "name": f"A-Miejsce-{idx:02d}"},
+        )
+        assert res.status_code == 201
+
+    purpose = client.post(
+        "/api/v1/trips/dictionary",
+        headers=ORIGIN,
+        json={"kind": "purpose", "name": "Z-Cel-Ostatni"},
+    )
+    assert purpose.status_code == 201
+
+    page1 = client.get("/api/v1/trips/dictionary?kind=place&page=1&page_size=2").json()
+    assert page1["total"] == 5
+    assert page1["page"] == 1
+    assert page1["page_size"] == 2
+    assert [item["name"] for item in page1["items"]] == ["A-Miejsce-00", "A-Miejsce-01"]
+
+    page3 = client.get("/api/v1/trips/dictionary?kind=place&page=3&page_size=2").json()
+    assert page3["total"] == 5
+    assert [item["name"] for item in page3["items"]] == ["A-Miejsce-04"]
+
+    purposes = client.get("/api/v1/trips/dictionary?kind=purpose&page=1&page_size=2").json()
+    assert purposes["total"] == 1
+    assert [item["name"] for item in purposes["items"]] == ["Z-Cel-Ostatni"]

@@ -3,6 +3,7 @@ import { Archive, BookOpen, MapPin, Plus, RotateCcw, Tag } from "lucide-react";
 import { api } from "../../../shared/api/client";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { ErrorText } from "../../../shared/components/ErrorText";
+import { ListPagination } from "../../../shared/components/ListPagination";
 import {
   dictionaryError,
   dictionaryValidation,
@@ -21,6 +22,9 @@ export function TripDictionaryPanel({
   const [kind, setKind] = useState<DictionaryKind>("purpose");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [items, setItems] = useState<TripDictionaryEntry[]>([]);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,20 +40,48 @@ export function TripDictionaryPanel({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
-    const params = new URLSearchParams({ include_archived: "true" });
-    api<{ items: TripDictionaryEntry[] }>(`/trips/dictionary?${params}`, {
+    const params = new URLSearchParams({
+      kind,
+      include_archived: String(includeArchived),
+      page: String(page),
+      page_size: String(pageSize),
+    });
+    api<{ items: TripDictionaryEntry[]; total?: number }>(`/trips/dictionary?${params}`, {
       signal: controller.signal,
     })
       .then((res) => {
         if (controller.signal.aborted) return;
         setItems(res.items);
-        onPurposesChanged?.(res.items.filter((e) => e.kind === "purpose" && !e.archived));
+        setTotal(typeof res.total === "number" ? res.total : res.items.length);
       })
       .catch((err) => {
         if (!controller.signal.aborted) setError(dictionaryError(err));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [kind, includeArchived, page, pageSize, reloadTick]);
+
+  useEffect(() => {
+    if (!onPurposesChanged) return;
+    const controller = new AbortController();
+    const params = new URLSearchParams({
+      kind: "purpose",
+      include_archived: "false",
+      page: "1",
+      page_size: "200",
+    });
+    api<{ items: TripDictionaryEntry[] }>(`/trips/dictionary?${params}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          onPurposesChanged(res.items.filter((e) => e.kind === "purpose" && !e.archived));
+        }
+      })
+      .catch(() => {
+        // Non-blocking: list error is handled by the main effect.
       });
     return () => controller.abort();
   }, [reloadTick, onPurposesChanged]);
@@ -154,6 +186,7 @@ export function TripDictionaryPanel({
             className={`button ${kind === "purpose" ? "button-primary" : "button-secondary"}`}
             onClick={() => {
               setKind("purpose");
+              setPage(1);
               setEditingId(null);
               setError(null);
             }}
@@ -167,6 +200,7 @@ export function TripDictionaryPanel({
             className={`button ${kind === "place" ? "button-primary" : "button-secondary"}`}
             onClick={() => {
               setKind("place");
+              setPage(1);
               setEditingId(null);
               setError(null);
             }}
@@ -180,7 +214,10 @@ export function TripDictionaryPanel({
         <input
           type="checkbox"
           checked={includeArchived}
-          onChange={(e) => setIncludeArchived(e.target.checked)}
+          onChange={(e) => {
+            setIncludeArchived(e.target.checked);
+            setPage(1);
+          }}
         />
         Pokaż zarchiwizowane
       </label>
@@ -346,6 +383,20 @@ export function TripDictionaryPanel({
             </li>
           ))}
         </ul>
+      )}
+      {total > pageSize && (
+        <ListPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          loading={loading || busy}
+          label="Wpisy słownika"
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       )}
     </section>
   );

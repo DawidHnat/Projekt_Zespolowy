@@ -60,7 +60,14 @@ test("SCRUM-90: editor manages dictionary, picks purpose or custom text, and arc
           }],
           page: 1, page_size: 10, total: 1,
           summary: { known_km: 12.5, missing_purpose: 0, missing_distance: 0 },
-          coverage: { state: "complete", covered_days: 1, expected_days: 1 },
+          coverage: {
+            state: "complete",
+            basis: "utc_day",
+            requested_days: 1,
+            covered_days: ["2026-11-20"],
+            failed_days: [],
+            last_success_at: "2026-11-20T10:00:00Z",
+          },
         },
       });
     }
@@ -73,7 +80,16 @@ test("SCRUM-90: editor manages dictionary, picks purpose or custom text, and arc
       });
     }
     if (url.pathname.endsWith("/trips/dictionary") && method === "GET") {
-      return route.fulfill({ json: { items: entries } });
+      const kindParam = url.searchParams.get("kind");
+      const includeArchived = url.searchParams.get("include_archived") === "true";
+      const filtered = entries.filter(
+        (entry) =>
+          (!kindParam || entry.kind === kindParam) &&
+          (includeArchived || !entry.archived),
+      );
+      return route.fulfill({
+        json: { items: filtered, page: 1, page_size: 200, total: filtered.length },
+      });
     }
     if (url.pathname.endsWith("/trips/dictionary") && method === "POST") {
       const body = route.request().postDataJSON();
