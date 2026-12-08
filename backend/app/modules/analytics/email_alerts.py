@@ -11,8 +11,18 @@ from uuid import UUID, uuid4
 from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text
-from sqlalchemy import UniqueConstraint, select
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    select,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -20,7 +30,7 @@ from app.core.config import SmtpSettings
 from app.core.database import get_session
 from app.core.errors import ApiError
 from app.core.models import Base
-from app.integrations.mail.client import SmtpError, send_alert_email
+from app.integrations.mail.client import SmtpAmbiguousError, SmtpError, send_alert_email
 from app.modules.auth.models import User
 from app.modules.auth.service import current_user, editor, now_utc
 from app.modules.fleet.service import timestamp
@@ -119,21 +129,30 @@ def render_alert_email(
     severity: str,
     vehicle_label: str,
     app_url: str,
+    due_label: str | None = None,
+    generated_at: datetime | None = None,
 ) -> tuple[str, str, str]:
     subject = f"Fleet-Flow [{severity.upper()}] — {title}"[:200]
+    generated = timestamp(generated_at or now_utc()) or ""
+    due_text = f"Termin / okres: {due_label}\n" if due_label else ""
     text_body = (
         f"Fleet-Flow — powiadomienie alertowe\n\n"
         f"Sprawa: {title}\n"
         f"Poziom: {severity}\n"
         f"Pojazd: {vehicle_label}\n"
+        f"{due_text}"
+        f"Wygenerowano: {generated}\n"
         f"Szczegóły: {summary}\n\n"
-        f"Otwórz w aplikacji: {app_url}\n"
+        f"Otwórz w aplikacji: {app_url}\n\n"
+        f"Zarządzaj subskrypcjami powiadomień w ustawieniach Fleet-Flow.\n"
     )
     safe_title = html.escape(title)
     safe_summary = html.escape(summary)
     safe_severity = html.escape(severity)
     safe_vehicle = html.escape(vehicle_label)
     safe_url = html.escape(app_url, quote=True)
+    safe_generated = html.escape(generated)
+    due_html = f"<br><strong>Termin / okres:</strong> {html.escape(due_label)}" if due_label else ""
     html_body = (
         "<!doctype html><html lang='pl'><body style='margin:0;padding:16px;"
         "font-family:Inter,Arial,sans-serif;background:#f4f6f9;color:#111827;'>"
@@ -143,14 +162,68 @@ def render_alert_email(
         "text-transform:uppercase;color:#4b5563;'>Fleet-Flow · Centrum alertów</p>"
         f"<h1 style='margin:0 0 12px;font-size:18px;'>{safe_title}</h1>"
         f"<p style='margin:0 0 8px;'><strong>Poziom:</strong> {safe_severity}<br>"
-        f"<strong>Pojazd:</strong> {safe_vehicle}</p>"
+        f"<strong>Pojazd:</strong> {safe_vehicle}{due_html}<br>"
+        f"<strong>Wygenerowano:</strong> {safe_generated}</p>"
         f"<p style='margin:0 0 16px;'>{safe_summary}</p>"
-        f"<p style='margin:0;'><a href='{safe_url}' style='display:inline-block;"
+        f"<p style='margin:0 0 16px;'><a href='{safe_url}' style='display:inline-block;"
         "padding:10px 16px;background:#111827;color:#ffffff;text-decoration:none;"
         "border-radius:8px;'>Otwórz w Fleet-Flow</a></p>"
+        "<p style='margin:0;font-size:12px;color:#6b7280;'>"
+        "Zarządzaj subskrypcjami powiadomień w ustawieniach Fleet-Flow.</p>"
         "</td></tr></table></body></html>"
     )
     return subject, text_body, html_body
+
+
+def enqueue_for_active_subscriptions(
+    session: Session,
+    *,
+    source_account: str,
+    alert_id: UUID | None,
+    alert_type: str,
+    severity: str,
+    period_key: str,
+    title: str,
+    summary: str,
+    vehicle_label: str,
+    app_url: str,
+    due_label: str | None = None,
+    now: datetime | None = None,
+) -> int:
+    current = now or now_utc()
+    subs = session.scalars(
+        select(AlertEmailSubscription).where(
+            AlertEmailSubscription.source_account == source_account,
+            AlertEmailSubscription.active.is_(True),
+        )
+    ).all()
+    inserted_count = 0
+    for sub in subs:
+        types = {t.strip() for t in sub.alert_types.split(",") if t.strip()}
+        sevs = {s.strip() for s in sub.severities.split(",") if s.strip()}
+        if alert_type not in types or severity not in sevs:
+            continue
+        if sub.frequency == "immediate_urgent" and severity != "urgent":
+            continue
+        _, inserted = enqueue_alert_email(
+            session,
+            source_account=source_account,
+            recipient_email=sub.recipient_email,
+            alert_type=alert_type,
+            severity=severity,
+            period_key=period_key,
+            title=title,
+            summary=summary,
+            vehicle_label=vehicle_label,
+            app_url=app_url,
+            alert_id=alert_id,
+            subscription_id=sub.id,
+            due_label=due_label,
+            now=current,
+        )
+        if inserted:
+            inserted_count += 1
+    return inserted_count
 
 
 def enqueue_alert_email(
@@ -167,6 +240,7 @@ def enqueue_alert_email(
     app_url: str,
     alert_id: UUID | None = None,
     subscription_id: UUID | None = None,
+    due_label: str | None = None,
     now: datetime | None = None,
 ) -> tuple[AlertEmailOutbox, bool]:
     current = now or now_utc()
@@ -180,6 +254,8 @@ def enqueue_alert_email(
         severity=severity,
         vehicle_label=vehicle_label,
         app_url=app_url,
+        due_label=due_label,
+        generated_at=current,
     )
     item = AlertEmailOutbox(
         source_account=source_account,
@@ -241,17 +317,22 @@ def dispatch_pending_emails(
     sender_fn=send_alert_email,
 ) -> dict[str, int]:
     current = now or now_utc()
-    rows = session.scalars(
-        select(AlertEmailOutbox)
-        .where(
-            AlertEmailOutbox.status == "pending",
-            AlertEmailOutbox.next_attempt_at <= current,
-        )
-        .order_by(AlertEmailOutbox.next_attempt_at.asc(), AlertEmailOutbox.id.asc())
-        .limit(limit)
-    ).all()
     counts = {"sent": 0, "retried": 0, "failed": 0, "uncertain": 0}
-    for item in rows:
+    for _ in range(limit):
+        # Atomically lock and claim one pending item at a time so concurrent dispatchers
+        # cannot send duplicates and each sent outcome is durably persisted immediately.
+        item = session.scalar(
+            select(AlertEmailOutbox)
+            .where(
+                AlertEmailOutbox.status == "pending",
+                AlertEmailOutbox.next_attempt_at <= current,
+            )
+            .order_by(AlertEmailOutbox.next_attempt_at.asc(), AlertEmailOutbox.id.asc())
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
+        if item is None:
+            break
         item.attempts += 1
         item.updated_at = current
         try:
@@ -266,8 +347,8 @@ def dispatch_pending_emails(
             item.sent_at = current
             item.diagnostic_code = None
             counts["sent"] += 1
-        except TimeoutError:
-            # Ambiguous SMTP outcome: record diagnostic code rather than claiming exactly-once.
+        except (TimeoutError, SmtpAmbiguousError):
+            # Ambiguous SMTP outcome: record diagnostic code rather than retrying blindly.
             item.status = "uncertain"
             item.diagnostic_code = "SMTP_AMBIGUOUS_TIMEOUT"
             counts["uncertain"] += 1
@@ -280,7 +361,7 @@ def dispatch_pending_emails(
                 item.next_attempt_at = current + timedelta(minutes=5 * item.attempts)
                 item.diagnostic_code = "SMTP_RETRY_SCHEDULED"
                 counts["retried"] += 1
-    session.commit()
+        session.commit()
     return counts
 
 
@@ -433,10 +514,12 @@ def update_subscription(
 ):
     source = account_key(request.app.state.settings.webfleet_account)
     sub = session.scalar(
-        select(AlertEmailSubscription).where(
+        select(AlertEmailSubscription)
+        .where(
             AlertEmailSubscription.id == subscription_id,
             AlertEmailSubscription.source_account == source,
         )
+        .with_for_update()
     )
     if sub is None:
         raise ApiError(404, "NOT_FOUND", "Subskrypcja nie istnieje")
@@ -448,10 +531,22 @@ def update_subscription(
         sub.severities = ",".join(payload.severities)
     if payload.frequency is not None:
         sub.frequency = payload.frequency
+    now = now_utc()
     if payload.active is not None:
         sub.active = payload.active
+        if not payload.active:
+            pending_items = session.scalars(
+                select(AlertEmailOutbox).where(
+                    AlertEmailOutbox.subscription_id == sub.id,
+                    AlertEmailOutbox.status == "pending",
+                )
+            ).all()
+            for item in pending_items:
+                item.status = "cancelled"
+                item.diagnostic_code = "CANCELLED_SUBSCRIPTION_DISABLED"
+                item.updated_at = now
     sub.version += 1
-    sub.updated_at = now_utc()
+    sub.updated_at = now
     sub.updated_by = user.id
     session.commit()
     session.refresh(sub)
