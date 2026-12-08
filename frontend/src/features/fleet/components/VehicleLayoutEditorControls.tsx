@@ -93,7 +93,7 @@ export function VehicleLayoutEditorControls() {
             className="icon-button button-primary"
             aria-label="Edytuj układ"
             title="Edytuj układ"
-            disabled={p.cloud.loading}
+            disabled={p.cloud.loading || p.saving}
             onClick={p.start}
           >
             <Grip size={24} aria-hidden="true" />
