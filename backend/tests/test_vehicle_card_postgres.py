@@ -48,6 +48,9 @@ def test_migrated_card_ownership_and_concurrent_stale_update():
         assert result.returncode == 0, "Synthetic vehicle-card migration failed"
 
     try:
+        from tests.conftest import _purge_postgres_audit_events
+
+        _purge_postgres_audit_events()
         migrate("downgrade", "0010_manual_drivers")
         vehicles = Table("vehicles", MetaData(), autoload_with=engine)
         with engine.begin() as connection:
@@ -133,6 +136,9 @@ def test_migrated_card_ownership_and_concurrent_stale_update():
             assert legacy.number == "Nowy numer"
             assert legacy.license_plate is None and legacy.vehicle_type is None
 
+        from tests.conftest import _purge_postgres_audit_events
+
+        _purge_postgres_audit_events()
         migrate("downgrade", "0010_manual_drivers")
         with engine.connect() as connection:
             rolled_back = connection.execute(
