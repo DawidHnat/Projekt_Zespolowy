@@ -215,6 +215,8 @@ test("SCRUM-38: appearance persists, system theme responds and module search rec
   await page.getByRole("button", { name: "System", exact: true }).click();
   await page.getByRole("button", { name: "Klasyczny", exact: true }).click();
   await page.getByRole("button", { name: "Akcent: Turkus", exact: true }).click();
+  // Appearance is optimistic; wait for its queued account write before reloading.
+  await expect.poll(async () => (await preferences(page)).accent).toBe("#008b83");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");

@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
@@ -61,6 +62,8 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
   const previousSort = useRef<DriverSort>("name_asc");
   const sizeControls = useRef<HTMLElement>(null);
   const editing = !!p.draft;
+  const [controlsHost, setControlsHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => { setControlsHost(document.getElementById("drivers-layout-controls")); }, []);
   const geometry = useMemo(
     () => ({ ...normalizeLayouts(null), drivers: p.effective.layouts }),
     [p.effective.layouts],
@@ -174,11 +177,10 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           Dodawanie kierowców i przypisywanie pojazdów wymaga roli Administrator lub Kierownik floty.
         </p>}
       </section>
-      <div className="driver-page-actions">
-        <p>
-          Tylko na tym urządzeniu i w tej przeglądarce: widok, układ i rozmiary
-          kafelków.
-        </p>
+      <div className="driver-page-actions widget">
+        <p>Widok, układ i rozmiary kafelków zapisują się w tej przeglądarce na tym urządzeniu.</p>
+      </div>
+      {controlsHost && createPortal(
         <LayoutEditorControls
           title="Kierowcy"
           editing={editing}
@@ -207,17 +209,17 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
               "Przywrócono domyślny szkic. Zapisz układ, aby zachować zmianę.",
             );
           }}
-        />
-      </div>
+        />, controlsHost,
+      )}
       {!p.persistent && (
-        <p role="status">
+        <p className="workspace-message" role="status">
           Układ działa w tej sesji. Zapis przeglądarki jest niedostępny.
         </p>
       )}
-      {layoutNotice && <p role="status">{layoutNotice}</p>}
+      {layoutNotice && <p className="workspace-message" role="status">{layoutNotice}</p>}
       {editing && (
-        <fieldset className="driver-widget-choices">
-          <legend>Moduły przeglądu kierowców</legend>
+        <div className="driver-widget-choices" role="group" aria-labelledby="driver-modules-label">
+          <h3 id="driver-modules-label">Moduły przeglądu kierowców</h3>
           {DRIVER_WIDGET_IDS.map((id) => (
             <label key={id} className="driver-checkbox">
               <input
@@ -235,7 +237,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
               {widgetRegistry[id].title}
             </label>
           ))}
-        </fieldset>
+        </div>
       )}
       {p.effective.visible.length ? (
         <DashboardGrid
@@ -265,7 +267,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           }
         />
       ) : (
-        <p>
+        <p className="workspace-message">
           Moduły przeglądu są ukryte. Możesz je włączyć podczas edycji układu.
         </p>
       )}
@@ -400,7 +402,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           </p>
         )}
         {d.error && <p role="alert"><ErrorText message={d.error} /></p>}
-        {d.loading && !d.data && <p role="status">Pobieranie kierowców…</p>}
+        {d.loading && !d.data && <p className="workspace-message" role="status">Pobieranie kierowców…</p>}
         {d.data && (
           <>
             {!display.length ? (
