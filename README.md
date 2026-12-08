@@ -276,5 +276,8 @@ wymaga osobistego adresu przypisanego do konta oraz działającego SMTP. Zdalne 
 ## Inwentarz danych
 
 [SCRUM-112: dane, przepływy i rejestr decyzji](docs/privacy/SCRUM-112-inventory.md)
-opisuje stan kodu main oraz osobno oczekujące PR. Rejestr wskazuje wejście do
-zatwierdzeń SCRUM-113 i implementacji retencji/eksportu/usuwania SCRUM-109–111.
+opisuje datowane snapshoty kodu i rejestr decyzji.
+[SCRUM-113: krótkie zasady projektu](docs/privacy/SCRUM-113-project-rules.md)
+zbiera cel, dostęp, zasady materiałów i plan zakończenia. Pozostałe decyzje
+i konsultacje śledzi [SCRUM-198](https://fleet-flow.atlassian.net/browse/SCRUM-198);
+zamknięcie SCRUM-113 nie zatwierdza aktywacji procedur SCRUM-109–111.
