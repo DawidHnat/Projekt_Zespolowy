@@ -205,9 +205,27 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   await storedWidth(page, 11, 480);
   await page.getByRole("button", { name: "Anuluj", exact: true }).click();
   await expect(card(page, 11)).toHaveCSS("width", "320px");
-  await search(page).fill(name(26));
-  await expect(card(page, 26)).toBeVisible();
-  await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
+  // Hold the filter autosave: an enabled edit button must not silently ignore a click.
+  let releaseFilterWrite!: () => void;
+  const filterWriteGate = new Promise<void>(resolve => { releaseFilterWrite = resolve; });
+  const isFilterWrite = (request: import("@playwright/test").Request) =>
+    request.method() === "PUT" && request.url().endsWith("/api/v1/preferences/vehicles") &&
+    request.postDataJSON().value.filters.q === name(26);
+  await page.route("**/api/v1/preferences/vehicles", async route => {
+    if (isFilterWrite(route.request())) await filterWriteGate;
+    await route.fallback();
+  });
+  const filterWriteStarted = page.waitForRequest(isFilterWrite);
+  const editLayout = page.getByRole("button", { name: "Edytuj układ", exact: true });
+  try {
+    await search(page).fill(name(26));
+    await filterWriteStarted;
+    await expect(card(page, 26)).toBeVisible();
+    await expect(editLayout).toBeDisabled();
+  } finally {
+    releaseFilterWrite();
+  }
+  await editLayout.click();
   await allVehicles(page);
   await sizePicker(page).selectOption("Małe");
 
