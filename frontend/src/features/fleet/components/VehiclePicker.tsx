@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Car, ChevronDown } from "lucide-react";
+import { Car, ChevronDown, ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { vehicleLabel } from "../model/vehicle-label";
 import { api } from "../../../shared/api/client";
 import type { VehicleList } from "../../../shared/api/generated/contracts";
 import { ListPagination } from "../../../shared/components/ListPagination";
@@ -64,11 +65,22 @@ export function VehiclePicker({
       controller.abort();
     };
   }, [q, page, pageSize, revision]);
+  useEffect(() => {
+    if (!compact) return;
+    const close = (event: PointerEvent) => {
+      if (disclosure.current && !disclosure.current.contains(event.target as Node))
+        disclosure.current.open = false;
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [compact]);
   const options = <>
       {!compact && <p>Wybrany: {selected?.name || "Wybierz pojazd z listy"}</p>}
       <label>
         {searchLabel}
         <input
+          placeholder="Nazwa lub rejestracja…"
+          autoComplete="off"
           type="search"
           value={q}
           onChange={(e) => {
@@ -102,24 +114,30 @@ export function VehiclePicker({
                     name={group}
                     checked={selected?.id === vehicle.id}
                     onChange={() => {
-                      onSelect({ id: vehicle.id, name: vehicle.name });
+                      onSelect({ id: vehicle.id, name: vehicleLabel(vehicle).primary });
                       if (disclosure.current) {
                         disclosure.current.open = false;
                         disclosure.current.querySelector("summary")?.focus();
                       }
                     }}
                   />
-                  <span>
-                    {vehicle.name}
-                    {vehicle.license_plate ? ` · ${vehicle.license_plate}` : ""}
+                  {compact && <Car size={18} aria-hidden="true" />}
+                  <span className="vehicle-option-identity">
+                    <strong>{vehicleLabel(vehicle).primary}</strong>
+                    {vehicleLabel(vehicle).secondary && <small>{compact ? "" : " · "}{vehicleLabel(vehicle).secondary}</small>}
                   </span>
+                  {compact && selected?.id === vehicle.id && <Check size={17} aria-hidden="true" />}
                 </label>
               </li>
             ))}
           </ul>
         </>
       )}
-      {data && (
+      {data && compact ? <nav className="vehicle-picker-pagination" aria-label={`Strony: ${paginationLabel}`}>
+        <span aria-live="polite">{data.total ? (page - 1) * pageSize + 1 : 0}–{Math.min(page * pageSize, data.total)} z {data.total}</span>
+        <button type="button" className="icon-button" aria-label={`Poprzednia strona: ${paginationLabel}`} disabled={loading || page <= 1} onClick={() => setPage(value => value - 1)}><ChevronLeft size={17} /></button>
+        <button type="button" className="icon-button" aria-label={`Następna strona: ${paginationLabel}`} disabled={loading || page * pageSize >= data.total} onClick={() => setPage(value => value + 1)}><ChevronRight size={17} /></button>
+      </nav> : data && (
         <ListPagination
           page={page}
           pageSize={pageSize}

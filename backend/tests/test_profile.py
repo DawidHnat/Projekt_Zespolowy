@@ -284,7 +284,7 @@ def test_password_notification_contains_no_credential_or_reset_link(monkeypatch)
         mail.SmtpSettings("sender@example.com", "synthetic-mail-secret"), "owner@example.com"
     )
     assert len(sent) == 1
-    assert "zmienione" in sent[0].get_content()
+    assert "zmienione" in sent[0].get_body(preferencelist=("plain",)).get_content()
     assert "synthetic-mail-secret" not in str(sent[0])
     assert "token=" not in str(sent[0])
 
