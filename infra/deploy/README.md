@@ -12,6 +12,11 @@ Cykliczny szyfrowany backup poza VPS i izolowane sprawdzenie odtworzenia opisuje
 [SCRUM-84](../backup/README.md). Wymaga osobnej konfiguracji storage i aktywacji
 timerów; lokalny dump przy deployu nie zastępuje tej kopii.
 
+Klucze magazynu PIN kart mają osobny plik `root:root 0600`, niezależny od
+`runtime.env` i dumpu. Generowanie, kopię poza VPS, rotację, preflight i próbę
+odtworzenia opisuje [SCRUM-194](../../docs/qa/SCRUM-194.md).
+Sama obecność tego runbooka nie oznacza aktywacji PIN ani odbioru modułu kart.
+
 20 października 2026 przetestowano na VPS wydanie `e30cadd` z PR #23 pod
 `https://vps-9171bf52.vps.ovh.net/`. Przeszły także ponowne wdrożenie, kopia
 zmigrowanej bazy i próba jej odtworzenia. Trzy sekrety Actions są zapisane,

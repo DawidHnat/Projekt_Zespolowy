@@ -111,3 +111,40 @@
 .usage-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
 .usage-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
 .usage-table-wrap :is(th, td) { border-bottom: 1px solid var(--border); padding: 8px; }
+
+.usage-controls.widget { overflow: visible; position: relative; z-index: 2; padding: 24px; }
+.usage-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.usage-heading h2 { margin: 6px 0 8px; font-size: 20px; letter-spacing: -.025em; }
+.usage-heading p { color: var(--muted); margin: 0; font-size: 12px; line-height: 1.7; }
+.usage-heading > svg { color: var(--muted); flex-shrink: 0; }
+.usage-filter-grid { display: grid; grid-template-columns: minmax(240px, 1fr) auto; gap: 24px; align-items: end; }
+.usage-vehicle-add { display: flex; gap: 10px; align-items: end; min-width: 0; }
+.usage-vehicle-add > fieldset { flex: 1; }
+.usage-vehicle-add > button { flex-shrink: 0; min-height: 44px; }
+.usage-results.widget { padding: 24px; gap: 20px; }
+.usage-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.usage-metrics > div { background: var(--surface-muted); padding: 20px; border: 1px solid var(--border); border-radius: 12px; }
+.usage-metrics dt { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.usage-metrics dd { font-size: clamp(20px, 2vw, 30px); margin-top: 18px; letter-spacing: -.03em; }
+.usage-results > p { color: var(--muted); line-height: 1.7; font-size: 12px; }
+.usage-results > label { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.usage-results select { min-height: 40px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--surface); }
+.usage-table-wrap table { font-size: 12px; }
+.usage-table-wrap :is(th, td) { padding: 16px 12px; vertical-align: top; }
+.usage-table-wrap thead { color: var(--muted); background: var(--surface-muted); }
+.usage-table-wrap tbody tr:hover { background: var(--surface-hover); }
+.usage-empty .empty-state { min-height: 240px; height: auto; }
+@media (max-width: 1100px) { .usage-filter-grid { grid-template-columns: 1fr; gap: 18px; } }
+@media (max-width: 600px) {
+  .usage-controls.widget, .usage-results.widget { padding: 18px; }
+  .usage-vehicle-add { flex-wrap: wrap; }
+  .usage-vehicle-add > fieldset { flex-basis: 100%; }
+  .usage-metrics { grid-template-columns: 1fr; }
+  .usage-metrics > div { padding: 16px; }
+  .usage-metrics dd { margin-top: 8px; }
+  .usage-dates { gap: 8px; }
+  .usage-dates > div { min-width: 110px; flex: 1; }
+}
+
+.usage-dates > div { display: grid; gap: 8px; }
+.usage-dates > div > span { font-size: 12px; font-weight: 600; color: var(--muted); }

@@ -24,6 +24,10 @@ services:
       - path: ${FLEET_FLOW_SMTP_RAW_ENV_FILE:-/opt/fleet-flow/shared/smtp.raw.env}
         required: false
         format: raw
+      # Oddzielnie od runtime.env, artefaktów wydania i kopii bazy (SCRUM-194).
+      - path: ${FLEET_FLOW_FUEL_PIN_ENV_FILE:-/opt/fleet-flow/shared/fuel-pin.raw.env}
+        required: false
+        format: raw
     environment:
       COOKIE_SECURE: 'true'
       CORS_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN}

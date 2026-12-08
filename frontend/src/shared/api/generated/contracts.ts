@@ -51,6 +51,7 @@ export type VehiclePhotoState = { "available": boolean; "version": number; "stat
 export type VehicleDocumentItem = { "id": string; "vehicle_id": string; "kind": "inspection" | "insurance"; "name": string; "mime_type": "application/pdf" | "image/jpeg" | "image/png"; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "code": string | null; "version": number; "created_at": string; "updated_at": string; };
 export type VehicleDocumentsState = { "vehicle_id": string; "card_version": number; "inspection_due_on": string | null; "insurance_due_on": string | null; "limits": VehicleDocumentLimits; "photo": VehiclePhotoState; "items": Array<VehicleDocumentItem>; };
 export type VehiclePhotoDeleteResult = { "ok": true; "photo_version": number; };
+export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -99,4 +100,5 @@ export type Responses = {
   "DELETE /fleet/vehicles/{id}/documents/{document_id}": OkResponse;
   "PUT /fleet/vehicles/{id}/photo": VehiclePhotoState;
   "DELETE /fleet/vehicles/{id}/photo": VehiclePhotoDeleteResult;
+  "GET /fleet/vehicle-order": VehicleOrder;
 };
