@@ -249,10 +249,20 @@ Otwarcie rozmiaru lub narożnik niezaznaczonej karty wybiera wyłącznie tę kar
 zaznaczona karta zmienia wybraną grupę. Suwak i strzałka wyrównują jeden wymiar,
 presety i narożnik oba. Dialog opisuje zakres i mieszane rozmiary.
 Zapisz/Anuluj obejmują całość szkicu. Reset także wymaga zatwierdzenia.
-`VehicleLayoutEditorControls` komponuje wspólne przyciski Zapisz/Anuluj z zakresem
-edycji w nagłówku Pojazdów. Zaznaczanie i wybór rozmiaru pozostają w tym samym
-nagłówku; nie rozwijaj osobnego panelu w filtrach nad galerią. Lista rozmiarów
-oferuje presety oraz dialog własnego rozmiaru. Kontrolki zawijają się na telefonie.
+`VehicleLayoutEditorControls` ma stały slot akcji 200 × 44 px w nagłówku
+Pojazdów (SCRUM-173). Wejście w edycję zastępuje Grip przyciskami opcji,
+resetu, anulowania i zapisu; nie dodaje wierszy nad galerią. Każdy przycisk
+ma nazwę dostępną i podpowiedź oraz obszar dotykowy 44 × 44 px. Na telefonie
+slot zajmuje własny wiersz w obu trybach. Fokus wraca bez przewijania.
+Zakres, zaznaczanie widocznych i presety są w natywnym dialogu „Opcje kafelków”,
+otwieranym przyciskiem w nagłówku. Escape/Gotowe zamykają tylko dialog,
+pozostawiając szkic. Własny rozmiar otwiera istniejący dialog suwaków.
+Zapis układu jest kolejkowany również podczas automatycznego zapisu filtrów;
+blokada i opis „Zapisywanie” paska dotyczą jego własnego zatwierdzenia.
+Błędy i konflikty konta pozostają widoczne na osobnej powierzchni bez
+rozciągania nagłówka. Wyszukiwanie, status, archiwum i sortowanie dzielą
+jeden rząd na komputerze i zawijają się na małych ekranach. Stały opis galerii
+i zachowane miejsce przycisku dodawania zapobiegają przesuwaniu jej początku.
 
 ### Wspólna paginacja list — SCRUM-46
 
