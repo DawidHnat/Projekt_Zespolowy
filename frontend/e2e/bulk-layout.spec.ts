@@ -5,7 +5,25 @@ import type { Vehicle, VehicleList, FleetMap } from "../src/features/fleet/model
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const name = (n: number) => `Pojazd E2E ${String(n).padStart(2, "0")}`;
 const card = (page: Page, n: number) => page.getByRole("article", { name: `Kafelek ${name(n)}`, exact: true });
-const sizePicker = (page: Page) => page.getByRole("combobox", { name: "Rozmiar kafelków", exact: true });
+async function options(page: Page) {
+  await page.getByRole("button", { name: "Opcje kafelków", exact: true }).click();
+  return page.getByRole("dialog", { name: "Opcje kafelków", exact: true });
+}
+const sizePicker = (page: Page) => ({ selectOption: async (value: string) => {
+  const dialog = await options(page);
+  await dialog.getByRole("combobox", { name: "Rozmiar kafelków", exact: true }).selectOption(value);
+  if (value !== "custom") await dialog.getByRole("button", { name: "Gotowe", exact: true }).click();
+} });
+async function allVehicles(page: Page) {
+  const dialog = await options(page);
+  await dialog.getByRole("button", { name: "Wszystkie pojazdy", exact: true }).click();
+  await dialog.getByRole("button", { name: "Gotowe", exact: true }).click();
+}
+async function selectedTwo(page: Page) {
+  const dialog = await options(page);
+  await expect(dialog.getByRole("button", { name: "Zaznaczone 2", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await dialog.getByRole("button", { name: "Gotowe", exact: true }).click();
+}
 const pageSize = (page: Page) => page.getByRole("combobox", { name: "Elementów na stronę: pojazdy", exact: true });
 const next = (page: Page) => page.getByRole("button", { name: "Następna strona: pojazdy", exact: true });
 const previous = (page: Page) => page.getByRole("button", { name: "Poprzednia strona: pojazdy", exact: true });
@@ -112,7 +130,7 @@ test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heigh
   await next(page).click();
   await expect(card(page, 11)).toBeVisible();
   await card(page, 11).getByRole("heading", { name: name(11), exact: true }).click();
-  await expect(page.getByRole("button", { name: "Zaznaczone 2", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await selectedTwo(page);
   await sizePicker(page).selectOption("custom");
   const dialog = page.getByRole("dialog");
   const width = dialog.getByRole("slider", { name: "Szerokość kafelka", exact: true });
@@ -134,7 +152,7 @@ test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heigh
   await storedWidth(page, 11, 400);
   await search(page).fill(name(26));
   await expect(card(page, 26)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zaznaczone 2", exact: true })).toBeVisible();
+  await selectedTwo(page);
   await sizePicker(page).selectOption("Duże");
   await storedWidth(page, 26, 320);
   await page.getByRole("button", { name: "Zapisz układ", exact: true }).click();
@@ -159,7 +177,7 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   await search(page).fill(name(1));
   await expect(card(page, 1)).toBeVisible();
   await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
-  await page.getByRole("button", { name: "Wszystkie pojazdy", exact: true }).click();
+  await allVehicles(page);
   await sizePicker(page).selectOption("Duże");
   await search(page).fill("");
   await next(page).click();
@@ -169,7 +187,7 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   await search(page).fill(name(26));
   await expect(card(page, 26)).toBeVisible();
   await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
-  await page.getByRole("button", { name: "Wszystkie pojazdy", exact: true }).click();
+  await allVehicles(page);
   await sizePicker(page).selectOption("Małe");
 
   let releaseLayoutWrite!: () => void;

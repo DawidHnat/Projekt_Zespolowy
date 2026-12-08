@@ -56,6 +56,7 @@ export type OilChange = { "id": string; "performed_day": string; "odometer_km": 
 export type OilMutationResult = { "version": number; };
 export type OilServiceList = { "items": Array<OilService>; "total": number; "page": number; "page_size": number; };
 export type OilHistory = { "items": Array<OilChange>; "total": number; "page": number; "page_size": number; };
+export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -109,4 +110,5 @@ export type Responses = {
   "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
   "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
   "GET /maintenance/oil/{vehicle_id}": OilService;
+  "GET /fleet/vehicle-order": VehicleOrder;
 };

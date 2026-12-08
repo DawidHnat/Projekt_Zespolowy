@@ -213,7 +213,8 @@
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
-      }
+      },
+      "implementation_note": "SCRUM-188: sort=custom reads the signed-in account vehicles preference order; sorting precedes pagination. Unranked vehicles remain alphabetical."
     },
     {
       "method": "POST",
@@ -2177,6 +2178,35 @@
       },
       "response_schema": {
         "$ref": "#/$defs/OilService"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicle-order",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "editable": true
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-188: account-specific full active vehicle ID order, capped at 2000; custom sort is applied before fleet list filtering/pagination. Vehicles preferences accept an optional unique UUID order array. Unknown/new active vehicles follow saved IDs in stable alphabetical order.",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleOrder"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
       }
     }
   ],
@@ -5595,6 +5625,26 @@
         "page_size": {
           "type": "integer",
           "minimum": 1
+        }
+      }
+    },
+    "VehicleOrder": {
+      "type": "object",
+      "required": [
+        "ids",
+        "editable"
+      ],
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 2000
+        },
+        "editable": {
+          "type": "boolean"
         }
       }
     }
