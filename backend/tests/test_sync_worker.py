@@ -85,9 +85,7 @@ def test_run_worker_idle_mode_writes_heartbeat_and_stops_cleanly(tmp_path, caplo
     assert healthy is True
     assert mode == "idle"
     events = [
-        json.loads(r.message)["event"]
-        for r in caplog.records
-        if r.name == "fleet_flow.sync.worker"
+        json.loads(r.message)["event"] for r in caplog.records if r.name == "fleet_flow.sync.worker"
     ]
     assert events == ["webfleet_worker_idle", "webfleet_worker_stopped"]
 
@@ -129,9 +127,7 @@ def test_run_worker_active_mode_runs_cycle_updates_heartbeat_and_disposes_engine
     assert "synthetic-password-secret" not in caplog.text
     assert "synthetic-api-key-secret" not in caplog.text
     events = [
-        json.loads(r.message)["event"]
-        for r in caplog.records
-        if r.name == "fleet_flow.sync.worker"
+        json.loads(r.message)["event"] for r in caplog.records if r.name == "fleet_flow.sync.worker"
     ]
     assert events == ["webfleet_worker_started", "webfleet_worker_stopped"]
 
@@ -155,6 +151,43 @@ def test_check_worker_health_and_cli_detect_stopped_worker(tmp_path):
     worker_cli.write_heartbeat(heartbeat, "active")
     assert worker_cli.check_worker_health(heartbeat, max_age_seconds=180) == (True, "active")
     assert worker_cli.main(["--healthcheck", "--heartbeat-path", str(heartbeat)]) == 0
+
+
+def test_worker_sync_events_are_exported_to_api_observability_metrics(tmp_path, monkeypatch):
+    from app.core.observability import active_metrics, collect_metrics_snapshot, render_prometheus
+
+    heartbeat = tmp_path / "worker.hb"
+    metrics_file = tmp_path / "worker.metrics.json"
+
+    class FakeEngine:
+        def dispose(self):
+            pass
+
+    def fake_sync_once(engine, wf, *, sync_interval_seconds, stale_seconds):
+        active_metrics().record_sync_event("timeout")
+        return "timeout"
+
+    monkeypatch.setattr(sync, "sync_once", fake_sync_once)
+    monkeypatch.setattr(worker_cli, "make_engine", lambda _settings: FakeEngine())
+
+    code = asyncio.run(
+        worker_cli.run_worker(
+            settings=_test_settings(sync_enabled=True, interval=60),
+            webfleet=_fake_webfleet(),
+            heartbeat_path=heartbeat,
+            metrics_path=metrics_file,
+            once=True,
+        )
+    )
+    assert code == 0
+
+    engine = create_engine("sqlite:///:memory:")
+    app = create_app(_test_settings(sync_enabled=False), engine=engine)
+    app.state.worker_metrics_path = metrics_file
+    snapshot = collect_metrics_snapshot(app)
+    assert snapshot["sync"]["events_total"]["timeout"] == 1
+    prom = render_prometheus(snapshot)
+    assert 'fleet_flow_sync_events_total{code="timeout"} 1' in prom
 
 
 def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_drivers():
@@ -212,7 +245,12 @@ def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_
     with Session(engine) as session:
         session.query(SyncState).filter(SyncState.source_account == source).delete()
         session.query(Vehicle).filter(Vehicle.source_account == source).delete()
-        driver = Driver(first_name="Jan", last_name="Workerowy", active=True)
+        driver = Driver(
+            display_name="Jan Workerowy",
+            first_name="Jan",
+            last_name="Workerowy",
+            active=True,
+        )
         session.add(driver)
         session.commit()
         driver_id = driver.id

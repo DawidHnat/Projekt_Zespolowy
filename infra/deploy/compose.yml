@@ -33,6 +33,7 @@ services:
       CORS_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN}
       # SYNC_ENABLED comes from env_file; default false in runtime.env.example.
       FORWARDED_ALLOW_IPS: ${FLEET_FLOW_PROXY_IP:-172.30.96.3}
+      WORKER_METRICS_PATH: /var/run/fleet-flow/sync-worker-metrics.json
     depends_on:
       database:
         condition: service_healthy
@@ -40,6 +41,8 @@ services:
       default:
       proxy:
         aliases: [api-proxy]
+    volumes:
+      - worker_state:/var/run/fleet-flow:ro
     read_only: true
     tmpfs: [/tmp]
     healthcheck:
@@ -59,11 +62,14 @@ services:
       COOKIE_SECURE: 'true'
       CORS_ORIGINS: https://${APP_DOMAIN:?Set APP_DOMAIN}
       WORKER_HEARTBEAT_PATH: /tmp/fleet-flow-sync-worker.heartbeat
+      WORKER_METRICS_PATH: /var/run/fleet-flow/sync-worker-metrics.json
     depends_on:
       database:
         condition: service_healthy
     networks:
       default:
+    volumes:
+      - worker_state:/var/run/fleet-flow
     read_only: true
     tmpfs: [/tmp]
     healthcheck:
@@ -94,6 +100,7 @@ services:
 
 volumes:
   database:
+  worker_state:
   caddy_data:
   caddy_config:
 

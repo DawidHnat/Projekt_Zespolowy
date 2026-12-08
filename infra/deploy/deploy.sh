@@ -92,9 +92,23 @@ rollback() {
     cp "$shared/runtime.env.previous" "$FLEET_FLOW_ENV_FILE"
     old_revision=$(cat "$previous/commit")
     if [[ $old_revision =~ ^[0-9a-f]{40}$ ]]; then
-      FLEET_FLOW_BUILD_SHA="$old_revision" docker compose -p fleet-flow \
-        --env-file "$FLEET_FLOW_ENV_FILE" -f "$previous/infra/deploy/compose.yml" \
-        up -d --wait --no-build api worker web || true
+      prev_compose="$previous/infra/deploy/compose.yml"
+      prev_services=$(
+        FLEET_FLOW_BUILD_SHA="$old_revision" docker compose -p fleet-flow \
+          --env-file "$FLEET_FLOW_ENV_FILE" -f "$prev_compose" config --services 2>/dev/null || true
+      )
+      if printf '%s\n' "$prev_services" | grep -qx 'worker'; then
+        FLEET_FLOW_BUILD_SHA="$old_revision" docker compose -p fleet-flow \
+          --env-file "$FLEET_FLOW_ENV_FILE" -f "$prev_compose" \
+          up -d --wait --no-build api worker web || true
+      else
+        # Stop the newly started standalone worker before restoring an older release
+        # that does not define a worker service (embedded scheduler).
+        docker rm -f fleet-flow-worker-1 2>/dev/null || true
+        FLEET_FLOW_BUILD_SHA="$old_revision" docker compose -p fleet-flow \
+          --env-file "$FLEET_FLOW_ENV_FILE" -f "$prev_compose" \
+          up -d --wait --no-build --remove-orphans api web || true
+      fi
     fi
   else
     dc stop api worker web || true

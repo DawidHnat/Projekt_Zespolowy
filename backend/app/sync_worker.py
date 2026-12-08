@@ -16,7 +16,12 @@ from uuid import uuid4
 
 from app.core.config import ConfigurationError, WebfleetSettings, load_environment
 from app.core.database import make_engine
-from app.core.observability import MetricsRegistry, bind_correlation_id, current_correlation_id
+from app.core.observability import (
+    MetricsRegistry,
+    bind_correlation_id,
+    current_correlation_id,
+    write_worker_sync_events,
+)
 from app.core.settings import Settings
 from app.modules.fleet.sync import minimum_sync_interval, sync_worker
 
@@ -29,6 +34,12 @@ def heartbeat_path_from_env(values: dict[str, str] | None = None) -> Path:
     source = values if values is not None else os.environ
     raw = source.get("WORKER_HEARTBEAT_PATH", "").strip()
     return Path(raw) if raw else DEFAULT_HEARTBEAT_PATH
+
+
+def metrics_path_from_env(values: dict[str, str] | None = None) -> Path | None:
+    source = values if values is not None else os.environ
+    raw = source.get("WORKER_METRICS_PATH", "").strip()
+    return Path(raw) if raw else None
 
 
 def max_heartbeat_age_seconds(interval_seconds: int) -> int:
@@ -86,11 +97,13 @@ async def run_worker(
     engine=None,
     stop_event: asyncio.Event | None = None,
     heartbeat_path: Path | None = None,
+    metrics_path: Path | None = None,
     once: bool = False,
 ) -> int:
     env = load_environment()
     settings = settings or Settings.from_environment(env)
     hb_path = heartbeat_path or heartbeat_path_from_env(env)
+    resolved_metrics_path = metrics_path or metrics_path_from_env(env)
     stop = stop_event or asyncio.Event()
 
     with bind_correlation_id(None):
@@ -117,6 +130,20 @@ async def run_worker(
             interval_seconds=settings.sync_interval_seconds,
             once=once,
         )
+
+        def _flush_metrics() -> None:
+            if resolved_metrics_path is not None:
+                try:
+                    write_worker_sync_events(
+                        resolved_metrics_path, metrics.snapshot_counters()["sync_events"]
+                    )
+                except OSError:
+                    logger.warning("worker_metrics_write_failed")
+
+        def _on_heartbeat(mode: str) -> None:
+            write_heartbeat(hb_path, mode)
+            _flush_metrics()
+
         try:
             await sync_worker(
                 engine,
@@ -125,10 +152,11 @@ async def run_worker(
                 stale_seconds=settings.stale_seconds,
                 metrics=metrics,
                 stop_event=stop,
-                on_heartbeat=lambda mode: write_heartbeat(hb_path, mode),
+                on_heartbeat=_on_heartbeat,
                 max_cycles=1 if once else None,
             )
         finally:
+            _flush_metrics()
             if owns_engine:
                 engine.dispose()
             log_worker_event("webfleet_worker_stopped", mode="active")

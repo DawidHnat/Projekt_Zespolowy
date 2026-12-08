@@ -10,6 +10,7 @@ import base64
 import json
 import logging
 import math
+import os
 import re
 import shutil
 import threading
@@ -488,10 +489,12 @@ def inspect_db_pool(engine: Any) -> dict[str, Any]:
     return {
         "db_up": db_up,
         "pool_type": type(pool).__name__ if pool is not None else "unknown",
-        "size": int(pool.size()) if hasattr(pool, "size") else None,
-        "checked_in": int(pool.checkedin()) if hasattr(pool, "checkedin") else None,
-        "checked_out": int(pool.checkedout()) if hasattr(pool, "checkedout") else None,
-        "overflow": int(pool.overflow()) if hasattr(pool, "overflow") else None,
+        "size": int(pool.size()) if callable(getattr(pool, "size", None)) else None,
+        "checked_in": int(pool.checkedin()) if callable(getattr(pool, "checkedin", None)) else None,
+        "checked_out": int(pool.checkedout())
+        if callable(getattr(pool, "checkedout", None))
+        else None,
+        "overflow": int(pool.overflow()) if callable(getattr(pool, "overflow", None)) else None,
     }
 
 
@@ -564,13 +567,48 @@ def inspect_sync_state(app: Any, sync_events: dict[str, int], now: datetime) -> 
     }
 
 
+def write_worker_sync_events(path: Path, sync_events: dict[str, int]) -> None:
+    sanitized = {code: max(0, int(sync_events.get(code, 0))) for code in SYNC_EVENT_CODES}
+    payload = json.dumps({"sync_events": sanitized}, sort_keys=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    tmp_path.write_text(payload, encoding="utf-8")
+    os.replace(tmp_path, path)
+
+
+def read_worker_sync_events(path: Path | None) -> dict[str, int]:
+    if path is None or not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        raw = data.get("sync_events", {})
+        if not isinstance(raw, dict):
+            return {}
+        return {
+            code: max(0, int(raw[code]))
+            for code in SYNC_EVENT_CODES
+            if code in raw and isinstance(raw[code], (int, float))
+        }
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
 def collect_metrics_snapshot(app: Any, *, now: datetime | None = None) -> dict[str, Any]:
     now = now or datetime.now(UTC)
     settings = app.state.settings
     registry = active_metrics(app)
     counters = registry.snapshot_counters()
+    merged_sync_events = dict(counters["sync_events"])
+    metrics_path = getattr(app.state, "worker_metrics_path", None)
+    if metrics_path is None:
+        raw_path = os.environ.get("WORKER_METRICS_PATH", "").strip()
+        metrics_path = Path(raw_path) if raw_path else None
+    elif isinstance(metrics_path, str):
+        metrics_path = Path(metrics_path)
+    for code, count in read_worker_sync_events(metrics_path).items():
+        merged_sync_events[code] = merged_sync_events.get(code, 0) + count
     db_pool = inspect_db_pool(app.state.engine)
-    sync_info = inspect_sync_state(app, counters["sync_events"], now)
+    sync_info = inspect_sync_state(app, merged_sync_events, now)
     disk_info = inspect_disk_usage(settings.disk_path)
     backup_info = inspect_backup_and_restore(settings.backup_state_dir, now=now)
     tls_info = inspect_tls_certificate(
