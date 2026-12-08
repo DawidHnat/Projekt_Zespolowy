@@ -26,6 +26,7 @@
 
 .account-preference-notice:empty { display: none; }
 .preference-progress {
+  pointer-events: none;
   position: fixed;
   z-index: 120;
   right: max(24px, env(safe-area-inset-right));
