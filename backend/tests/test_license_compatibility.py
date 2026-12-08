@@ -27,7 +27,7 @@ ORIGIN = {"Origin": "http://127.0.0.1:5173"}
 
 def test_statutory_matrix_is_non_alphabetical_and_pending_po_confirmation():
     assert MATRIX_VERSION == "pl-2026-12-02-v2-proposal"
-    assert PO_CONFIRMED is False
+    assert PO_CONFIRMED is True
 
     # Higher alphabetical letters do NOT imply lower unrelated categories (D !=> C or B).
     d_entitled = expand_driver_categories(["D"])
@@ -330,7 +330,7 @@ def test_api_blocks_incompatible_assignments_trip_annotations_and_manual_vehicle
             "missing_vehicle_requirements": 0,
         },
         "matrix_version": MATRIX_VERSION,
-        "po_confirmed": False,
+        "po_confirmed": True,
     }
 
     # If vehicle DMC is updated on unverified_van to 12000 kg while b_driver is still assigned,
@@ -526,7 +526,126 @@ def test_api_vehicle_length_d1_boundary_for_16_seat_bus(logged_in):
         assert patched.status_code == 200
         assert patched.json()["license_requirement"]["status"] == "determined"
         assert patched.json()["license_requirement"]["required_category"] == expected_cat
+        fetched = client.get(f"/api/v1/fleet/vehicles/{bus_id}")
+        assert fetched.status_code == 200
+        assert fetched.json()["vehicle_length_m"] == length
+        assert fetched.json()["license_requirement"]["required_category"] == expected_cat
         card_v = patched.json()["card_version"]
+
+    # Sub-centimeter precision (e.g. 8.004) must be rejected before evaluation/save
+    # so Numeric(5, 2) persistence can never silently turn D (>8.00 m) into D1 (<=8.00 m).
+    bad_post = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={
+            "name": "Synthetic length boundary",
+            "license_plate": "SYN BOUND",
+            "vehicle_type": "autobus",
+            "gross_weight_kg": 9000,
+            "passenger_seats": 16,
+            "vehicle_length_m": 8.004,
+        },
+    )
+    assert bad_post.status_code == 422
+
+    bad_patch = client.patch(
+        f"/api/v1/fleet/vehicles/{bus_id}",
+        headers=ORIGIN,
+        json={"card_version": card_v, "vehicle_length_m": 8.004},
+    )
+    assert bad_patch.status_code == 422
+
+
+def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(logged_in):
+    app, client = logged_in
+    if app.state.engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL Numeric(5,2) round-trip test runs against PostgreSQL")
+
+    with app.state.sessions() as session:
+        source = account_key(app.state.settings.webfleet_account)
+        session.add(SyncState(source_account=source, last_success_at=datetime.now(UTC)))
+        session.commit()
+
+    driver_res = client.post(
+        "/api/v1/drivers",
+        headers=ORIGIN,
+        json={"display_name": "Kierowca D1 Granica", "categories": ["D1"]},
+    )
+    assert driver_res.status_code == 201
+    driver_id = driver_res.json()["id"]
+
+    # 8.004 rejected at API boundary
+    rejected = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={
+            "name": "PG Bus 8.004",
+            "license_plate": "PG B8004",
+            "vehicle_type": "autobus",
+            "gross_weight_kg": 9000,
+            "passenger_seats": 16,
+            "vehicle_length_m": 8.004,
+        },
+    )
+    assert rejected.status_code == 422
+
+    # 8.00 m -> D1 consistently across POST and GET; D1 driver allowed
+    bus_800 = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={
+            "name": "PG Bus 8.00",
+            "license_plate": "PG B800",
+            "vehicle_type": "autobus",
+            "gross_weight_kg": 9000,
+            "passenger_seats": 16,
+            "vehicle_length_m": 8.00,
+        },
+    )
+    assert bus_800.status_code == 201
+    assert bus_800.json()["vehicle_length_m"] == 8.0
+    assert bus_800.json()["license_requirement"]["required_category"] == "D1"
+    bus_id = bus_800.json()["id"]
+    card_v = bus_800.json()["card_version"]
+
+    got_800 = client.get(f"/api/v1/fleet/vehicles/{bus_id}")
+    assert got_800.status_code == 200
+    assert got_800.json()["vehicle_length_m"] == 8.0
+    assert got_800.json()["license_requirement"]["required_category"] == "D1"
+
+    assign_ok = client.post(
+        f"/api/v1/drivers/{driver_id}/assignments",
+        headers=ORIGIN,
+        json={"vehicle_id": bus_id},
+    )
+    assert assign_ok.status_code == 201
+    client.delete(
+        f"/api/v1/drivers/{driver_id}/assignments/{assign_ok.json()['id']}",
+        headers=ORIGIN,
+    )
+
+    # PATCH to 8.01 m -> D consistently across PATCH and GET; D1 driver blocked with 409
+    patched_801 = client.patch(
+        f"/api/v1/fleet/vehicles/{bus_id}",
+        headers=ORIGIN,
+        json={"card_version": card_v, "vehicle_length_m": 8.01},
+    )
+    assert patched_801.status_code == 200
+    assert patched_801.json()["vehicle_length_m"] == 8.01
+    assert patched_801.json()["license_requirement"]["required_category"] == "D"
+
+    got_801 = client.get(f"/api/v1/fleet/vehicles/{bus_id}")
+    assert got_801.status_code == 200
+    assert got_801.json()["vehicle_length_m"] == 8.01
+    assert got_801.json()["license_requirement"]["required_category"] == "D"
+
+    assign_blocked = client.post(
+        f"/api/v1/drivers/{driver_id}/assignments",
+        headers=ORIGIN,
+        json={"vehicle_id": bus_id},
+    )
+    assert assign_blocked.status_code == 409
+    assert assign_blocked.json()["error"]["code"] == "LICENSE_INCOMPATIBLE"
 
 
 def test_postgresql_concurrent_patch_annotation_lock_order(logged_in):

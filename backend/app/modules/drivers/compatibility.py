@@ -17,7 +17,7 @@ from app.core.models import Vehicle
 from app.modules.drivers.schemas import CATEGORIES
 
 MATRIX_VERSION = "pl-2026-12-02-v2-proposal"
-PO_CONFIRMED = False
+PO_CONFIRMED = True
 
 HISTORICAL_ASSIGNMENT_WARNING = (
     "Aktualne prawo jazdy i kartoteka pojazdu nie potwierdzają uprawnień "

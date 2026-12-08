@@ -80,6 +80,17 @@ def _validate_odometer_value(value: Decimal | None) -> Decimal | None:
     return quantized
 
 
+def _validate_vehicle_length_value(value: Decimal | None) -> Decimal | None:
+    if value is None:
+        return None
+    if not value.is_finite() or value <= 0 or value > Decimal("40.00"):
+        raise ValueError("Długość pojazdu musi mieścić się w zakresie 0,01–40,00 m")
+    quantized = value.quantize(Decimal("0.01"))
+    if quantized != value:
+        raise ValueError("Długość pojazdu dopuszcza maksymalnie dwa miejsca po przecinku")
+    return quantized
+
+
 def field_error_response(status: int, code: str, message: str, fields: dict[str, str]):
     return JSONResponse(
         {"error": {"code": code, "message": message, "fields": fields}},
@@ -146,6 +157,11 @@ class VehicleCardFieldsMixin(BaseModel):
     @classmethod
     def check_manual_odometer(cls, value: Decimal | None) -> Decimal | None:
         return _validate_odometer_value(value)
+
+    @field_validator("vehicle_length_m")
+    @classmethod
+    def check_vehicle_length(cls, value: Decimal | None) -> Decimal | None:
+        return _validate_vehicle_length_value(value)
 
 
 CARD_CONSISTENCY_FIELDS = (

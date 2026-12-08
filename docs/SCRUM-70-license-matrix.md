@@ -1,7 +1,7 @@
 # SCRUM-70 — macierz zgodności kategorii prawa jazdy z pojazdem
 
-**Wersja reguł w kodzie:** `pl-2026-12-02-v2-proposal`  
-**Status zatwierdzenia biznesowego:** **Oczekuje na potwierdzenie Product Ownera (`po_confirmed = false`)** — przed zamknięciem `SCRUM-70` PO akceptuje konkretną wersję i SHA.  
+**Wersja reguł w kodzie:** `pl-2026-12-02-v2-proposal`
+**Status zatwierdzenia biznesowego:** **Potwierdzona przez Product Ownera (`po_confirmed = true`, 08.12.2026, `SCRUM-70` komentarz `10820`)** — akceptacja zakresu aplikacji i udokumentowanych ograniczeń (bez samodzielnej oceny prawnych uprawnień konkretnej osoby).
 **Źródła urzędowe (RP):**
 - [gov.pl — Kategorie prawa jazdy](https://www.gov.pl/web/infrastruktura/kategorie-prawa-jazdy)
 - [Ustawa z dnia 5 stycznia 2011 r. o kierujących pojazdami — tekst jednolity Dz.U. 2025 poz. 1226 (ELI)](https://eli.gov.pl/api/acts/DU/2025/1226/text/U/D20251226Lj.pdf) — art. 6 (zakres uprawnień kategorii prawa jazdy na terytorium RP; przed finalną akceptacją zweryfikować aktualny stan zmian i wejścia w życie).
