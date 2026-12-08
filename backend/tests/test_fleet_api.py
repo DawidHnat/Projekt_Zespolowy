@@ -85,6 +85,8 @@ def test_lists_filters_missing_gps_map_and_private_fields(logged_in):
     geo = client.get("/api/v1/fleet/map").json()
     assert geo["total"] == 3 and geo["located"] == 2
     assert geo["features"][0]["geometry"]["coordinates"] == [21.0, 52.0]
+    # The marker carries the same shared photo version as the vehicle card (SCRUM-57/59).
+    assert all(feature["properties"]["photo_version"] == 0 for feature in geo["features"])
     assert client.get("/api/v1/fleet/map?status=unknown").json()["features"] == []
     filtered_list = client.get("/api/v1/fleet/vehicles?q=TEST%200&status=moving").json()
     filtered_map = client.get("/api/v1/fleet/map?q=TEST%200&status=moving").json()
