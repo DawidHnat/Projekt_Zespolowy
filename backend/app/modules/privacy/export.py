@@ -10,15 +10,16 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.errors import ApiError
-from app.core.models import Driver, DriverAssignment, Vehicle
+from app.core.models import Driver, Vehicle
 from app.core.observability import current_correlation_id
 from app.modules.auth.models import User
 from app.modules.auth.service import administrator, aware, now_utc
+from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet.service import timestamp
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip, TripAnnotation
@@ -107,7 +108,6 @@ def export_subject_data(
             "email": user.email,
             "role": user.role,
             "status": user.status,
-            "created_at": timestamp(user.created_at),
         }
         counts = {"account_records": 1}
         _audit_export(
@@ -134,18 +134,33 @@ def export_subject_data(
             "data": {"account": subject_data},
         }
 
-    driver = session.get(Driver, payload.subject_id)
+    driver = session.scalar(
+        select(Driver).where(
+            Driver.id == payload.subject_id,
+            Driver.source_account == source,
+        )
+    )
     if driver is None:
         raise ApiError(404, "NOT_FOUND", "Kierowca nie istnieje")
+
+    assignment_filters = [
+        DriverAssignment.driver_id == driver.id,
+        Vehicle.source_account == source,
+    ]
+    if payload.from_at is not None and payload.to_at is not None:
+        lower, upper = aware(payload.from_at), aware(payload.to_at)
+        assignment_filters.append(
+            or_(DriverAssignment.started_at.is_(None), DriverAssignment.started_at <= upper)
+        )
+        assignment_filters.append(
+            or_(DriverAssignment.ended_at.is_(None), DriverAssignment.ended_at >= lower)
+        )
 
     assignments_raw = session.execute(
         select(DriverAssignment, Vehicle.name, Vehicle.license_plate)
         .join(Vehicle, Vehicle.id == DriverAssignment.vehicle_id)
-        .where(
-            DriverAssignment.driver_id == driver.id,
-            Vehicle.source_account == source,
-        )
-        .order_by(DriverAssignment.starts_at.desc(), DriverAssignment.id.asc())
+        .where(*assignment_filters)
+        .order_by(DriverAssignment.started_at.desc(), DriverAssignment.id.asc())
         .limit(MAX_ASSIGNMENTS + 1)
     ).all()
     assignments_truncated = len(assignments_raw) > MAX_ASSIGNMENTS
@@ -155,8 +170,8 @@ def export_subject_data(
             "vehicle_id": str(a.vehicle_id),
             "vehicle_name": v_name,
             "license_plate": plate,
-            "starts_at": timestamp(a.starts_at),
-            "ends_at": timestamp(a.ends_at),
+            "started_at": timestamp(a.started_at),
+            "ended_at": timestamp(a.ended_at),
             "active": a.active,
         }
         for a, v_name, plate in assignments_raw[:MAX_ASSIGNMENTS]

@@ -4,8 +4,9 @@ import json
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from app.core.models import Driver, DriverAssignment, Vehicle
+from app.core.models import Driver, Vehicle
 from app.modules.auth.models import User
+from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip
 
@@ -25,20 +26,50 @@ def test_driver_export_isolates_two_people_on_same_vehicle_and_includes_manifest
             license_plate="GD 11001",
             active=True,
         )
-        d1 = Driver(first_name="Anna", last_name="Pierwsza", active=True)
-        d2 = Driver(first_name="Piotr", last_name="Drugi", active=True)
-        session.add_all([vehicle, d1, d2])
+        d1 = Driver(
+            source_account=source,
+            display_name="Anna Pierwsza",
+            first_name="Anna",
+            last_name="Pierwsza",
+            active=True,
+        )
+        d2 = Driver(
+            source_account=source,
+            display_name="Piotr Drugi",
+            first_name="Piotr",
+            last_name="Drugi",
+            active=True,
+        )
+        d_foreign = Driver(
+            source_account=account_key("other-source"),
+            display_name="Obcy Kierowca",
+            first_name="Obcy",
+            last_name="Kierowca",
+            active=True,
+        )
+        session.add_all([vehicle, d1, d2, d_foreign])
         session.flush()
         session.add_all(
             [
                 DriverAssignment(
-                    driver_id=d1.id, vehicle_id=vehicle.id, starts_at=t0, ends_at=None, active=True
+                    driver_id=d1.id,
+                    vehicle_id=vehicle.id,
+                    started_at=t0,
+                    ended_at=None,
+                    active=True,
+                ),
+                DriverAssignment(
+                    driver_id=d1.id,
+                    vehicle_id=vehicle.id,
+                    started_at=t0 - timedelta(days=60),
+                    ended_at=t0 - timedelta(days=30),
+                    active=False,
                 ),
                 DriverAssignment(
                     driver_id=d2.id,
                     vehicle_id=vehicle.id,
-                    starts_at=t0 - timedelta(days=5),
-                    ends_at=t0 - timedelta(days=1),
+                    started_at=t0 - timedelta(days=5),
+                    ended_at=t0 - timedelta(days=1),
                     active=False,
                 ),
                 Trip(
@@ -61,6 +92,7 @@ def test_driver_export_isolates_two_people_on_same_vehicle_and_includes_manifest
         )
         session.commit()
         d1_id = str(d1.id)
+        d_foreign_id = str(d_foreign.id)
 
     with caplog.at_level("INFO", logger="fleet_flow.privacy.export"):
         res = client.post(
@@ -86,6 +118,18 @@ def test_driver_export_isolates_two_people_on_same_vehicle_and_includes_manifest
     # Strict isolation: second driver's name and trip never appear
     assert "Drugi" not in json.dumps(body)
     assert "Pierwsza" not in caplog.text
+
+    # Foreign-source driver must not be disclosed
+    foreign_res = client.post(
+        "/api/v1/privacy/export",
+        headers=ORIGIN,
+        json={
+            "subject_type": "driver",
+            "subject_id": d_foreign_id,
+            "approved_reference": "SCRUM-113-REQ-FOREIGN",
+        },
+    )
+    assert foreign_res.status_code == 404
 
 
 def test_user_export_never_exposes_password_hash(logged_in):
