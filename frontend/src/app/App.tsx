@@ -328,6 +328,7 @@ export function App() {
             {section === "vehicles" && (
               <VehicleLayoutEditorControls />
             )}
+            {section === "drivers" && <div id="drivers-layout-controls" className="driver-layout-controls" />}
           </div>
           {isDashboard ? (
             <>
