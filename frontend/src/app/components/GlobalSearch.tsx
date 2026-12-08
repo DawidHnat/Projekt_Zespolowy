@@ -11,7 +11,11 @@ import {
 } from "../../shared/api/global-search";
 import { ErrorText } from "../../shared/components/ErrorText";
 
-export function GlobalSearch() {
+export function GlobalSearch({
+  onSelectHit,
+}: {
+  onSelectHit?: (hit: FlatSearchHit) => void;
+} = {}) {
   const [rawQuery, setRawQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -60,7 +64,11 @@ export function GlobalSearch() {
   const hits: FlatSearchHit[] = result ? flattenSearchHits(result) : [];
 
   const selectHit = (hit: FlatSearchHit) => {
-    window.location.hash = hit.href;
+    if (onSelectHit) {
+      onSelectHit(hit);
+    } else {
+      window.location.hash = hit.href;
+    }
     setOpen(false);
   };
 
@@ -97,7 +105,6 @@ export function GlobalSearch() {
           onKeyDown={onKeyDown}
           placeholder="Szukaj pojazdu, kierowcy…"
           aria-label="Wyszukiwanie globalne"
-          aria-expanded={open && Boolean(query)}
         />
       </label>
       {open && query && (

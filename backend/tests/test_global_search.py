@@ -35,8 +35,27 @@ def test_global_search_groups_vehicles_and_drivers_with_bounds(logged_in):
                     license_plate="WA 99999",
                     active=True,
                 ),
-                Driver(first_name="Jan", last_name="Kowalski", active=True),
-                Driver(first_name="Janina", last_name="Kowalczyk", active=True),
+                Driver(
+                    source_account=source,
+                    display_name="Jan Kowalski",
+                    first_name="Jan",
+                    last_name="Kowalski",
+                    active=True,
+                ),
+                Driver(
+                    source_account=source,
+                    display_name="Janina Kowalczyk",
+                    first_name="Janina",
+                    last_name="Kowalczyk",
+                    active=True,
+                ),
+                Driver(
+                    source_account=account_key("other-account"),
+                    display_name="Obcy Kowalski",
+                    first_name="Obcy",
+                    last_name="Kowalski",
+                    active=True,
+                ),
             ]
         )
         session.commit()

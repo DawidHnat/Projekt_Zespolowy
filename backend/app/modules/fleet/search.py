@@ -76,10 +76,12 @@ def global_search(
     drivers = session.scalars(
         select(Driver)
         .where(
+            Driver.source_account == source,
             or_(
                 Driver.first_name.ilike(pattern, escape="\\"),
                 Driver.last_name.ilike(pattern, escape="\\"),
-            )
+                Driver.display_name.ilike(pattern, escape="\\"),
+            ),
         )
         .order_by(Driver.last_name.asc(), Driver.first_name.asc(), Driver.id.asc())
         .limit(limit)

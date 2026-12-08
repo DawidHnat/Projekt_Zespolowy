@@ -39,6 +39,7 @@ import { AccountPreferenceNotice } from "../shared/components/AccountPreferenceN
 import { AlertsPage } from "../features/analytics/components/AlertsPage";
 import { AnalyticsPage } from "../features/analytics/components/AnalyticsPage";
 import { DriversPage } from "../features/drivers/DriversPage";
+import { useFleet } from "../features/fleet/model/FleetProvider";
 import { useVehiclePreferences } from "../features/fleet/model/VehiclePreferences";
 import { MileagePage } from "../features/trips/components/MileagePage";
 import { EmptyState } from "../shared/components/EmptyState";
@@ -51,7 +52,9 @@ export function App() {
   const managesAccounts = auth.user?.role === "admin";
   const [logoutError, setLogoutError] = useState(false);
   const settings = useDashboardPreferences();
+  const fleet = useFleet();
   const vehicles = useVehiclePreferences();
+  const [requestedDriverId, setRequestedDriverId] = useState<string | null>(null);
   const backgroundMedia = useBackgroundImage(
     auth.user?.id,
     settings.preferences.background.kind === "custom"
@@ -252,7 +255,19 @@ export function App() {
             )}
           </div>
           <div className="topbar-actions">
-            <GlobalSearch />
+            <GlobalSearch
+              onSelectHit={(hit) => {
+                if (hit.group === "vehicles") {
+                  window.location.hash = "#vehicles";
+                  fleet.inspect(hit.id);
+                } else if (hit.group === "drivers") {
+                  setRequestedDriverId(hit.id);
+                  window.location.hash = "#drivers";
+                } else {
+                  window.location.hash = hit.href;
+                }
+              }}
+            />
             <span className="preview-badge">
               <i />
               Połączono z API
@@ -395,7 +410,10 @@ export function App() {
           ) : section === "mileage" ? (
             <MileagePage />
           ) : section === "drivers" ? (
-            <DriversPage />
+            <DriversPage
+              requestedDriverId={requestedDriverId}
+              onDriverRequestHandled={() => setRequestedDriverId(null)}
+            />
           ) : section === "settings" ? (
             <AppSettingsPage
               category={settingsCategory}
