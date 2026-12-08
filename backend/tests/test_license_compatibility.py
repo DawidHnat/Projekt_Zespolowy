@@ -556,10 +556,9 @@ def test_api_vehicle_length_d1_boundary_for_16_seat_bus(logged_in):
     assert bad_patch.status_code == 422
 
 
-def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(logged_in):
-    app, client = logged_in
-    if app.state.engine.dialect.name != "postgresql":
-        pytest.skip("PostgreSQL Numeric(5,2) round-trip test runs against PostgreSQL")
+def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(postgres_logged_in):
+    app, client = postgres_logged_in
+    assert app.state.engine.dialect.name == "postgresql"
 
     with app.state.sessions() as session:
         source = account_key(app.state.settings.webfleet_account)
@@ -569,7 +568,12 @@ def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(logge
     driver_res = client.post(
         "/api/v1/drivers",
         headers=ORIGIN,
-        json={"display_name": "Kierowca D1 Granica", "categories": ["D1"]},
+        json={
+            "first_name": "Synthetic",
+            "last_name": "Boundary",
+            "identifier": "synthetic-d1",
+            "categories": ["D1"],
+        },
     )
     assert driver_res.status_code == 201
     driver_id = driver_res.json()["id"]
@@ -616,13 +620,17 @@ def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(logge
     assign_ok = client.post(
         f"/api/v1/drivers/{driver_id}/assignments",
         headers=ORIGIN,
-        json={"vehicle_id": bus_id},
+        json={"vehicle_id": bus_id, "version": driver_res.json()["version"]},
     )
     assert assign_ok.status_code == 201
-    client.delete(
-        f"/api/v1/drivers/{driver_id}/assignments/{assign_ok.json()['id']}",
+    assignment = assign_ok.json()
+    closed = client.patch(
+        f"/api/v1/drivers/{driver_id}/assignments/{assignment['assignment']['id']}/close",
         headers=ORIGIN,
+        json={"version": assignment["driver_version"]},
     )
+    assert closed.status_code == 200
+    card_v = client.get(f"/api/v1/fleet/vehicles/{bus_id}").json()["card_version"]
 
     # PATCH to 8.01 m -> D consistently across PATCH and GET; D1 driver blocked with 409
     patched_801 = client.patch(
@@ -642,7 +650,7 @@ def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(logge
     assign_blocked = client.post(
         f"/api/v1/drivers/{driver_id}/assignments",
         headers=ORIGIN,
-        json={"vehicle_id": bus_id},
+        json={"vehicle_id": bus_id, "version": closed.json()["driver_version"]},
     )
     assert assign_blocked.status_code == 409
     assert assign_blocked.json()["error"]["code"] == "LICENSE_INCOMPATIBLE"

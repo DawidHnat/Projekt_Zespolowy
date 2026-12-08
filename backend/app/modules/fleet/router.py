@@ -1049,6 +1049,22 @@ def link_manual_vehicle_to_source(
             "Pojazd źródłowy nie pasuje znormalizowaną rejestracją ani numerem VIN",
         )
 
+    # Validate the combined card before moving any history/files or modifying either row.
+    proposed = {
+        field: getattr(vehicle, field)
+        if getattr(vehicle, field) is not None
+        else getattr(source_vehicle, field)
+        for field in CARD_CONSISTENCY_FIELDS
+    }
+    errors = card_consistency_errors(proposed)
+    if errors:
+        return field_error_response(
+            409,
+            "LINK_CONFLICT",
+            "Popraw niespójne dane obu kartotek przed połączeniem pojazdów",
+            errors,
+        )
+
     before_link = vehicle_card_snapshot(vehicle)
 
     # Canonical lock order: Vehicle (already locked) -> Driver -> DriverAssignment.
