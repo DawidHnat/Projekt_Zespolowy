@@ -1,3 +1,5 @@
+import { BarChart3, Route, CalendarDays, Gauge } from "lucide-react";
+import { EmptyState } from "../../../shared/components/EmptyState";
 import { useEffect, useState } from "react";
 import { api } from "../../../shared/api/client";
 import type { UsagePeriod, VehicleUsage } from "../../../shared/api/generated/contracts";
@@ -52,24 +54,28 @@ export function AnalyticsPage() {
   const canAdd = choice && vehicles.length < limit && !vehicles.some(vehicle => vehicle.id === choice.id);
 
   return <div className="usage-page">
-    <div className="usage-controls">
+    <div className="usage-controls widget">
+      <header className="usage-heading"><div><span className="eyebrow">WYKORZYSTANIE FLOTY</span><h2>Porównaj pojazdy</h2><p>Wybierz okres i dodaj do 10 pojazdów. Wyniki obejmują zapisaną historię.</p></div><BarChart3 size={24} aria-hidden="true" /></header>
+      <div className="usage-filter-grid"><div className="usage-vehicle-add">
+      <VehiclePicker compact selected={choice} onSelect={setChoice} disabled={vehicles.length >= limit}
+        legend="Pojazdy do porównania" />
+      <button type="button" className="button button-secondary" disabled={!canAdd}
+        onClick={() => {
+          if (choice && canAdd) { setData(null); setVehicles(existing => [...existing, choice]); setChoice(null); }
+        }}>Dodaj do porównania</button>
+      </div>
       <div className="usage-dates">
-        <DatePicker label="Od dnia" value={from} maxDate={through} required
-          onChange={day => { if (day && day !== from) { setData(null); setFrom(day); } }} />
-        <DatePicker label="Do dnia" value={through} minDate={from} maxDate={today} required
-          onChange={day => { if (day && day !== through) { setData(null); setThrough(day); } }} />
+        <div><span>Od dnia</span><DatePicker label="Od dnia" value={from} maxDate={through} required
+          onChange={day => { if (day && day !== from) { setData(null); setFrom(day); } }} /></div>
+        <div><span>Do dnia</span><DatePicker label="Do dnia" value={through} minDate={from} maxDate={today} required
+          onChange={day => { if (day && day !== through) { setData(null); setThrough(day); } }} /></div>
         <button type="button" className="button button-secondary" onClick={() => {
           const day = previousDay(today);
           if (from === day && through === day) return;
           setData(null); setFrom(day); setThrough(day);
         }}>Wczoraj</button>
       </div>
-      <VehiclePicker selected={choice} onSelect={setChoice} disabled={vehicles.length >= limit}
-        legend="Pojazdy do porównania" />
-      <button type="button" className="button button-secondary" disabled={!canAdd}
-        onClick={() => {
-          if (choice && canAdd) { setData(null); setVehicles(existing => [...existing, choice]); }
-        }}>Dodaj do porównania</button>
+      </div>
       {vehicles.length > 0 && <ul aria-label="Wybrane pojazdy" className="usage-selection">
         {vehicles.map(vehicle => <li key={vehicle.id}>
           <button type="button" className="button button-secondary"
@@ -81,19 +87,19 @@ export function AnalyticsPage() {
       </ul>}
     </div>
 
-    {!vehicles.length ? <p>Dodaj pojazd, aby zobaczyć wykorzystanie w okresie.</p> : error ? (
-      <div role="alert">
+    {!vehicles.length ? <section className="widget usage-empty"><EmptyState icon={BarChart3} title="Zacznij od wyboru pojazdów" description="Dodaj pojazd, aby zobaczyć wykorzystanie w okresie." /></section> : error ? (
+      <div className="workspace-message" role="alert">
         <p><ErrorText message={error} /></p>
         <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)}>
           Ponów odczyt
         </button>
       </div>
-    ) : !data ? <p role="status">Pobieranie porównania…</p> : (
-      <section aria-label="Wykorzystanie pojazdów" className="usage-results">
+    ) : !data ? <p className="workspace-message" role="status">Pobieranie porównania…</p> : (
+      <section aria-label="Wykorzystanie pojazdów" className="usage-results widget">
         <dl className="usage-metrics">
-          <div><dt>Zapisany dystans</dt><dd>{display(data.summary.distance_km, " km")}</dd></div>
-          <div><dt>Zapisane przejazdy</dt><dd>{display(data.summary.trip_count)}</dd></div>
-          <div><dt>Dni z przejazdem</dt><dd>{display(data.summary.active_days)}</dd></div>
+          <div><dt><Gauge size={17} aria-hidden="true" /> Zapisany dystans</dt><dd>{display(data.summary.distance_km, " km")}</dd></div>
+          <div><dt><Route size={17} aria-hidden="true" /> Zapisane przejazdy</dt><dd>{display(data.summary.trip_count)}</dd></div>
+          <div><dt><CalendarDays size={17} aria-hidden="true" /> Dni z przejazdem</dt><dd>{display(data.summary.active_days)}</dd></div>
         </dl>
         <p>Dane z historii WEBFLEET. Przejazd liczy się według dnia rozpoczęcia w Europe/Warsaw.</p>
         {!data.summary.coverage_complete && <p>Pokrycie lub dystans części przejazdów są niepełne.</p>}
