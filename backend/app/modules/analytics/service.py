@@ -172,7 +172,7 @@ def evaluate_distance_rules(
                     alert_type="daily_distance",
                     severity="urgent",
                     period_key=str(distance.event_day),
-                    title=f"Przekroczony limit dzienny ({rule.name})",
+                    title=f"Przekroczony limit dzienny ({rule.threshold_km} km)",
                     summary=(
                         f"Pojazd {vehicle_label} przejechał {value} km "
                         f"(próg {rule.threshold_km} km)."
