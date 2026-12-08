@@ -1,0 +1,24 @@
+{
+  "status": "pass",
+  "scenarios": [
+    "missing_key_and_registry",
+    "admin_only_origin_no_store",
+    "source_isolation",
+    "audit_and_ordinary_responses",
+    "idempotent_write",
+    "pg_dump_pg_restore_separate_key",
+    "restored_retry",
+    "wrong_key_fail_closed",
+    "rotation_old_cipher_and_retry",
+    "new_primary_write",
+    "logs_without_pin_or_key"
+  ],
+  "customer_data": false,
+  "live_integrations": false,
+  "operational_activation": false,
+  "date": "2026-12-03",
+  "backend_sha": "5db8dbb2464db43c83a93ab2a3b051497b40b29f",
+  "postgresql_server": "17 (isolated localhost:55804)",
+  "postgresql_clients": "18.3",
+  "cryptography": "51.0.0"
+}
