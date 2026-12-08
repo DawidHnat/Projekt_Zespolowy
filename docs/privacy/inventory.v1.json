@@ -1,6 +1,6 @@
 {
   "document": "SCRUM-112",
-  "version": 3,
+  "version": 4,
   "recorded_on": "2026-10-29",
   "author": "Jakub Czaja (przygotowanie techniczne)",
   "scope": "Inwentarz kodu i rejestr brakujących decyzji. Nie jest inwentaryzacją rekordów ani dowodem wdrożenia VPS.",
@@ -2600,7 +2600,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Nazwa podmiotu/rola każdej usługi, osoba zatwierdzająca, umowy, lokalizacje, podwykonawcy i zakres uprawnień. Nie wywodzić ich z hosta lub nazwy produktu.",
-      "followup": "SCRUM-113",
+      "followup": "SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2622,7 +2622,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Wiersze D01–D22; uzasadnione minimalne pola i zakazane dodatkowe użycia. Inwentarz techniczny nie wybiera podstawy ani nie ustanawia zgody.",
-      "followup": "SCRUM-113",
+      "followup": "SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2643,7 +2643,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Role biznesowe, admin IT, zakres pojazdów/historii/dokumentów/eksportu oraz odcięcie sesji; mapowanie do obecnych admin/editor/viewer.",
-      "followup": "SCRUM-113 / SCRUM-48",
+      "followup": "SCRUM-198 / SCRUM-48",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2664,7 +2664,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Osobno baza, kopie, pliki, logi i przeglądarka; okres/zdarzenie wygaśnięcia, blokada, wyjątki i dowód zatwierdzenia. Brak liczby nie uruchamia usuwania.",
-      "followup": "SCRUM-113 → SCRUM-109",
+      "followup": "SCRUM-198 → SCRUM-109",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2685,7 +2685,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Weryfikacja zgłaszającego, autoryzujący, okres/identyfikatory, niejednoznaczne przypisania i wyłączenie danych innych osób; bez sekretów.",
-      "followup": "SCRUM-113 → SCRUM-110",
+      "followup": "SCRUM-198 → SCRUM-110",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2701,7 +2701,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Rozróżnić archiwizację/wyczyszczenie pola/usunięcie, wyjątki i pliki; trwały minimalny ślad oraz sposób ponownego zastosowania po restore.",
-      "followup": "SCRUM-113 → SCRUM-109/111/84",
+      "followup": "SCRUM-198 → SCRUM-109/111/84",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2722,7 +2722,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Hash konta WEBFLEET nie przypisuje User do organizacji. Wymagania izolacji, operatorzy i użycie wspólnej przeglądarki przed rozszerzeniem.",
-      "followup": "SCRUM-113 / SCRUM-48",
+      "followup": "SCRUM-198 / SCRUM-48",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2743,7 +2743,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Godziny/cel/odbiorcy prywatnych przejazdów, brakujące dane i niejednoznaczność wielu kierowców. Bez automatycznego przypisania osoby lub uniwersalnej zgody.",
-      "followup": "SCRUM-113",
+      "followup": "SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2759,7 +2759,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Osoby/kategorie/odbiorcy, aktualizacja informacji i instrukcja ograniczenia treści nazw, adnotacji, plików i kontaktu do zatwierdzonego celu.",
-      "followup": "SCRUM-113",
+      "followup": "SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2775,7 +2775,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Zakres GPS, historii, skali, dostępu i zastosowań; uzasadniony wynik screeningu i dalsze działania. Ten dokument nie rozstrzyga wyniku.",
-      "followup": "SCRUM-113",
+      "followup": "SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2796,7 +2796,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Kontakt i odpowiedzialność, zabezpieczenie dowodów, zakres logów, ograniczenie dostępu, decyzje i właściwe dalsze powiadomienia. Nie wysyłano zgłoszeń.",
-      "followup": "SCRUM-113 / SCRUM-99",
+      "followup": "SCRUM-198 / SCRUM-99",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2812,7 +2812,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Kamera dopasowuje się do pozycji floty. Ustalić rzeczywiste żądania i ewentualną telemetrię wersji SDK, ustawienia tokenu, umowy i transfery. Bez założenia, że cały GeoJSON jest uploadowany lub że SDK nic nie wysyła.",
-      "followup": "SCRUM-113",
+      "followup": "SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2828,7 +2828,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Niezależność konta/dostawcy, koszt, klucz poza VPS, retencja, RPO/RTO, restore poza VPS i dowody. Użytkownik odłożył wybór storage.",
-      "followup": "SCRUM-84 / SCRUM-113",
+      "followup": "SCRUM-84 / SCRUM-198",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "operational_scope_status": "DEFERRED → SCRUM-84 / końcowy S5; bez ponawiania decyzji storage/RPO/RTO"
@@ -2845,7 +2845,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "ASGI/proxy/journal/logdriver/SMTP/provider/Mapbox; query z nazwą/kontaktem, traceback, bezpieczne kody i brak sekretów. Nie kopiować rzeczywistych logów do publicznego PR.",
-      "followup": "SCRUM-113 / SCRUM-99",
+      "followup": "SCRUM-198 / SCRUM-99",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2861,7 +2861,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Klucze i zakres konta, wspólne tło, zachowane nazwy plików i bitmapy, instrukcja usunięcia danych witryny; logout nie jest wymazaniem urządzenia.",
-      "followup": "SCRUM-113 / SCRUM-91",
+      "followup": "SCRUM-198 / SCRUM-91",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym",
       "updated_on": "2026-11-19",
@@ -2882,7 +2882,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Dokumenty auta kontra dokumenty osoby, pola metadanych, aktualny owner/retencja, storage/weryfikacja, minimalny audit bez treści GPS/PII.",
-      "followup": "SCRUM-113 / SCRUM-57/87",
+      "followup": "SCRUM-198 / SCRUM-57/87",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2898,7 +2898,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "Osoba otrzymująca, autoryzacja pobrania, limity, manifest braków, czas życia, anulowanie oraz usunięcie wszystkich kopii; DSAR odrębny od CSV biznesowego.",
-      "followup": "SCRUM-113 / SCRUM-110/50",
+      "followup": "SCRUM-198 / SCRUM-110/50",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     },
@@ -2914,7 +2914,7 @@
       "approved_by": null,
       "approved_at": null,
       "evidence_needed": "GitHub/Atlassian/runner/registry: dane zespołu, logi, artefakty, sekrety, uprawnienia. 7 dni dotyczy wybranych artefaktów workflow, nie wszystkich logów i danych usług.",
-      "followup": "SCRUM-113 / SCRUM-95/100",
+      "followup": "SCRUM-198 / SCRUM-95/100",
       "decision_due_on": null,
       "due_status": "BLOCKED — termin ustali koordynator z właściwym zatwierdzającym"
     }
@@ -2949,7 +2949,7 @@
     }
   ],
   "technical_inventory_status": "PREPARED_FOR_REVIEW",
-  "updated_on": "2026-11-19",
+  "updated_on": "2026-12-04",
   "technical_refresh": {
     "executor": "agent Codex na polecenie Jakuba Czai (jczaja51)",
     "date": "2026-11-19",
@@ -3053,5 +3053,22 @@
       "P15"
     ],
     "result": "PASS zapisu przekazanych ustaleń; BLOCKED pełnego odbioru 94/113"
+  },
+  "project_rules_update": {
+    "recorded_on": "2026-12-04",
+    "documentation_issue": "SCRUM-113",
+    "document_path": "docs/privacy/SCRUM-113-project-rules.md",
+    "remaining_decisions_issue": "SCRUM-198",
+    "scope": "SCRUM-113: krótka karta zasad projektu. Pozostałe decyzje P01–P18, konsultacje i screening: SCRUM-198 poza S3. Zamknięcie dokumentacji nie zatwierdza aktywacji procedur SCRUM-109–111.",
+    "historical_references": "Datowane snapshoty i pola sprzed 04.12.2026 zachowują historyczne wskazania SCRUM-113; ich pozostałe decyzje rozlicza SCRUM-198.",
+    "confirmed_by": "Jakub Czaja / PO, rozmowa 04.12.2026",
+    "use_until": "2027-02-28",
+    "end_of_project_plan": {
+      "coordinator": "Jakub Czaja: koordynacja i zebranie potwierdzeń",
+      "server_and_project_copies": "Dawid Hnat: przygotowanie usunięcia z VPS i kopii projektu",
+      "local_copies": "Każdy członek zespołu: usunięcie własnych lokalnych eksportów/kopii i potwierdzenie Jakubowi",
+      "execution_status": "PLAN; nie wykonano usunięcia w tym przyroście"
+    },
+    "technical_review_status": "PENDING — Dawid Hnat w PR"
   }
 }
