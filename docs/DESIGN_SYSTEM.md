@@ -59,16 +59,20 @@ Nowy wariant komponentu dopisuj wspólnie, zamiast kopiować style do modułu.
 ## Ekran logowania
 
 `AuthGate` korzysta ze wspólnego `Brand` i tokenów kolorów. Kompozycja łączy
-kartę formularza z nieprzezroczystym tłem i statyczną ilustrację trasy w SVG;
-gradienty używają tokenów marki/motywu, bez tapet konta ani zdalnych obrazów.
+kartę formularza z nieprzezroczystym tłem i publiczną ilustrację mapy tras
+przekazaną przez PO (SCRUM-195), lokalnie w `public/images/login-route-map.png`.
+Dekoracyjne tło jest przygaszone w ciemnym motywie i nie używa tapety konta
+ani zdalnych obrazów. Przycisk `login-submit` ma jednolitą powierzchnię
+z tokenów `--text` / `--surface`, także w materiale szkła; subtelny hover
+i fokus pozostają widoczne bez połysku.
 Na małych ekranach treść układa się pionowo w kolejności: znak marki, karta
-logowania, opis, ilustracja. Pierwsze pole jest widoczne bez przewijania
+logowania, opis. Pierwsze pole jest widoczne bez przewijania
 (sprawdzone od 320×400 i 568×320), a na niskich ekranach karta ukrywa ozdobną
 ikonę i powtórzony opis. Kolejność w DOM się nie zmienia, więc Tab prowadzi
 od znaku marki prosto do pól. Treść pozostaje przewijalna przy otwartej
 klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
-z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast zastępuje gradient jednolitym
-tłem i ukrywa ilustrację; grafika nie ma animacji.
+z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
+tło i ukrywa ilustrację; grafika nie ma animacji.
 
 ## Komponenty i rejestr
 
@@ -245,10 +249,20 @@ Otwarcie rozmiaru lub narożnik niezaznaczonej karty wybiera wyłącznie tę kar
 zaznaczona karta zmienia wybraną grupę. Suwak i strzałka wyrównują jeden wymiar,
 presety i narożnik oba. Dialog opisuje zakres i mieszane rozmiary.
 Zapisz/Anuluj obejmują całość szkicu. Reset także wymaga zatwierdzenia.
-`VehicleLayoutEditorControls` komponuje wspólne przyciski Zapisz/Anuluj z zakresem
-edycji w nagłówku Pojazdów. Zaznaczanie i wybór rozmiaru pozostają w tym samym
-nagłówku; nie rozwijaj osobnego panelu w filtrach nad galerią. Lista rozmiarów
-oferuje presety oraz dialog własnego rozmiaru. Kontrolki zawijają się na telefonie.
+`VehicleLayoutEditorControls` ma stały slot akcji 200 × 44 px w nagłówku
+Pojazdów (SCRUM-173). Wejście w edycję zastępuje Grip przyciskami opcji,
+resetu, anulowania i zapisu; nie dodaje wierszy nad galerią. Każdy przycisk
+ma nazwę dostępną i podpowiedź oraz obszar dotykowy 44 × 44 px. Na telefonie
+slot zajmuje własny wiersz w obu trybach. Fokus wraca bez przewijania.
+Zakres, zaznaczanie widocznych i presety są w natywnym dialogu „Opcje kafelków”,
+otwieranym przyciskiem w nagłówku. Escape/Gotowe zamykają tylko dialog,
+pozostawiając szkic. Własny rozmiar otwiera istniejący dialog suwaków.
+Zapis układu jest kolejkowany również podczas automatycznego zapisu filtrów;
+blokada i opis „Zapisywanie” paska dotyczą jego własnego zatwierdzenia.
+Błędy i konflikty konta pozostają widoczne na osobnej powierzchni bez
+rozciągania nagłówka. Wyszukiwanie, status, archiwum i sortowanie dzielą
+jeden rząd na komputerze i zawijają się na małych ekranach. Stały opis galerii
+i zachowane miejsce przycisku dodawania zapobiegają przesuwaniu jej początku.
 
 ### Wspólna paginacja list — SCRUM-46
 
@@ -382,6 +396,31 @@ URL obiektowy jest zwalniany po zmianie obrazu lub odmontowaniu. Brak blobu
 pozostawia czytelny stan błędu i możliwość ponownego dodania obrazu. Reset
 zmienia preferencję; przycisk usuwania osobno kasuje zapisany blob.
 
+### Granice przewijania — SCRUM-149
+
+Na granicach przewijania tło, powłoka i nieruchome elementy nie mogą się
+rozciągać ani odskakiwać. Zasady są w `styles.css` i `glass.css`:
+
+- `html` ma kolor `--background`, `overscroll-behavior-y: none` (bez gumki
+  i bez pull-to-refresh w Chrome na Androidzie) oraz `scrollbar-gutter: stable`.
+  Poziomy gest wstecz przeglądarki pozostaje dostępny.
+- Dekoracja szkła leży na nieruchomej warstwie `body::before`. Nie używaj
+  `background-attachment: fixed`: WebKit na iOS go ignoruje, a tło rozciąga się
+  wtedy z dokumentem.
+- Otwarty modalny `dialog` blokuje przewijanie strony (`html:has(dialog:modal)`).
+  Stały margines paska przewijania sprawia, że powłoka się nie przesuwa,
+  a pozycja czytania wraca po zamknięciu dialogu.
+- Każda reguła z `overflow: auto|scroll` jawnie deklaruje `overscroll-behavior`
+  (sprawdza to `tests/scroll-boundaries.test.mjs`). `contain` stosuj tylko do
+  ograniczonych list, dialogów i popoverów: listy pojazdów w kafelku i na
+  mapie, treści dialogów, kalendarza i podglądów mapy. Ramy kafelków
+  (`.widget-content`), boczna nawigacja i karty dopasowane do treści mają `auto`.
+  Chromium stosuje `contain` także wtedy, gdy nic się nie przelewa, więc strona
+  nie przewijałaby się kółkiem nad takim kafelkiem. Tabele na pełną wysokość
+  strony mają tylko `overscroll-behavior-x: contain`.
+- Nowy przewijany kontener ma być mniejszy od ekranu telefonu, żeby obok niego
+  zawsze dało się przewinąć stronę.
+
 ### Szkło i czytelność
 
 `data-material` przełącza `glass` / `solid`. Arkusz `app/glass.css` stosuje
@@ -408,6 +447,15 @@ natywnego `dialog` z obsługą Escape i ograniczeniem fokusu. Zachowuj
 wykonaj `npm test`; testy sprawdzają migrację, granice układu, kolizje i
 zapis z ukrytymi modułami. Po zmianie UI wykonaj build i sprawdzenie
 przeglądarki na dużym i małym ekranie.
+
+### Identyfikator błędu — SCRUM-115
+
+Tekst błędu z API pokazujemy przez `ErrorText` wewnątrz istniejącego
+`role="alert"`. Dla błędu serwera komponent dodaje ID zgłoszenia i przycisk
+„Kopiuj ID”; brak lub niepoprawny ID zostawia sam tekst. Ekran z własnym
+tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adresów,
+treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
+zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
 
 ### Panel pojazdu i wybór dnia
 
@@ -481,6 +529,12 @@ kartoteka jest podłączona w SCRUM-53; nawigacja nie oznacza już jej jako Plan
 
 ### Ręczna kartoteka kierowców — SCRUM-53
 
+SCRUM-186 utrzymuje główne dodawanie kierowcy nad konfigurowalnymi modułami.
+Konto viewer widzi nieaktywną akcję i wyjaśnienie wymaganej roli;
+nie zmieniamy uprawnień. Lista i kafelki mają bezpośrednią akcję Pojazdy,
+a zapisany profil prowadzi do przypisania z zachowaniem historii i wersji.
+Pusty wynik oferuje wyczyszczenie filtrów oraz dodawanie dla uprawnionego konta.
+
 `DriversPage` używa API SCRUM-52 przez wspólny klient i POST search z kontaktem w body.
 Cztery moduły mają trwałe ID `driver-active`, `driver-unassigned`, `driver-missing`,
 `driver-checks` w rejestrze oraz osobną grupę `drivers`. Nie są automatycznie
@@ -503,3 +557,46 @@ Rozmiary korzystają ze wspólnego `shared/model/card-layout` i hooka
 Suwak i strzałki są alternatywą dla przeciągania; różne rozmiary są opisane.
 Dialog chroni niezapisany formularz/wybór auta przy zamknięciu, a Escape
 i powrót fokusu są objęte E2E. Odbiór Safari i niezależny QA należą do SCRUM-54.
+
+### Ewidencja przebiegu — SCRUM-186
+
+Filtry są jednym kompaktowym panelem: zwijany VehiclePicker z wyszukiwaniem
+i paginacją, wspólny DatePicker i skrót Wczoraj. Wybór zamyka listę pojazdów,
+Escape wraca do przycisku, a niezapisany szkic blokuje zmianę zakresu/pojazdu.
+Pozostałe zastosowania VehiclePicker zachowują dotychczasowy wariant listy.
+
+Cztery podsumowania korzystają z istniejących powierzchni, tokenów i ikon:
+przejazdy, suma znanych kilometrów, brak celu i brak dystansu. Przy niepobranym
+okresie bez rekordów liczniki pokazują kreskę, a dystans Brak danych.
+Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koniec,
+cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
+dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
+To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
+
+### Czytelne przestrzenie i kolejność floty — SCRUM-188
+
+Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni
+`--surface`. Nagłówek wybranego auta w ewidencji jest kartą, a etykiety edytora
+kierowców mieszczą się wewnątrz panelu. Edytor kierowców trafia do stałego
+miejsca w `.page-heading`; przełączenie jego akcji nie zmienia wysokości nagłówka.
+
+Ewidencja i analityka używają zwartego `VehiclePicker`: wyszukiwanie, wiersze
+z ikoną i nazwą/rejestracją oraz mała nawigacja stron. Rejestracja zastępuje
+nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy danych
+źródłowych. Escape zamyka wybór i przywraca fokus, kliknięcie poza nim zamyka listę.
+
+Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
+pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
+tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+
+`vehicles.order` jest opcjonalną tablicą do 2000 unikatowych UUID w istniejących
+preferencjach konta z kontrolą wersji. Brak pola w starszym zapisie oznacza pusty
+porządek. `sort=custom` stosuje tę kolejność na serwerze przed paginacją.
+`GET /fleet/vehicle-order` zwraca pełny porządek aktywnych ID z bieżącego źródła;
+nowe auta trafiają po zapisanych, stabilnie A–Z. Usunięte auta nie pojawiają się.
+
+W sortowaniu „Własna kolejność” uchwyt na kafelku obsługuje przeciąganie wskaźnikiem
+(także dotykiem) i strzałki klawiatury; przyciski Wcześniej/Później działają również
+między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sortowania
+zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
+Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.

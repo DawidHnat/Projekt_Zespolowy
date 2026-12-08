@@ -55,7 +55,13 @@ def period_usage(session, source, vehicle_ids, from_day, through):
             func.count(Trip.distance_km).label("known_distances"),
             func.sum(Trip.distance_km).label("distance"),
         )
-        .where(Trip.vehicle_id.in_(ids), Trip.start_at >= lower, Trip.start_at < upper)
+        .where(
+            Trip.vehicle_id.in_(ids),
+            Trip.start_at >= lower,
+            Trip.start_at < upper,
+            # Same active set as /trips/mileage (SCRUM-62, 28.11).
+            Trip.withdrawn_at.is_(None),
+        )
         .group_by(Trip.vehicle_id, day)
     ).all()
     for row in rows:

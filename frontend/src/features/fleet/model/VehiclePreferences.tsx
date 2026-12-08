@@ -25,11 +25,13 @@ import {
   type VehicleLayoutConfig,
 } from "./vehicle-layout";
 
-type VehicleSort = "name-asc" | "name-desc" | "status" | "odometer-asc" | "odometer-desc";
+export type VehicleArchiveScope = "active" | "archived" | "all";
+type VehicleSort = "name-asc" | "name-desc" | "status" | "odometer-asc" | "odometer-desc" | "custom";
 type VehicleModulePreferences = {
   layout: VehicleLayoutConfig;
   sort: VehicleSort;
-  filters: { q: string; status: string };
+  order: string[];
+  filters: { q: string; status: string; archive?: VehicleArchiveScope };
   pageSize: number;
 };
 type VehicleCloudState = {
@@ -39,14 +41,24 @@ type VehicleCloudState = {
   conflict: AccountPreference<VehicleModulePreferences> | null;
 };
 const pageSizes = [10, 25, 50, 100];
-const sorts: VehicleSort[] = ["name-asc", "name-desc", "status", "odometer-asc", "odometer-desc"];
+const sorts: VehicleSort[] = ["name-asc", "name-desc", "status", "odometer-asc", "odometer-desc", "custom"];
 const statuses = ["moving", "stopped", "offline", "unknown"];
+const archiveScopes: VehicleArchiveScope[] = ["active", "archived", "all"];
+
+function serializeModulePreferences(prefs: VehicleModulePreferences): VehicleModulePreferences {
+  const { q, status, archive } = prefs.filters;
+  return {
+    ...prefs,
+    filters: archive && archive !== "active" ? { q, status, archive } : { q, status },
+  };
+}
 
 function defaults(): VehicleModulePreferences {
   return {
     layout: normalizeLayoutConfig(null),
     sort: "name-asc",
-    filters: { q: "", status: "" },
+    order: [],
+    filters: { q: "", status: "", archive: "active" },
     pageSize: 25,
   };
 }
@@ -61,12 +73,16 @@ function normalizeModulePreferences(value: unknown): VehicleModulePreferences {
     : {};
   return {
     layout: normalizeLayoutConfig(item.layout),
+    order: Array.isArray(item.order) ? [...new Set(item.order.filter(validVehicleId))].slice(0, 2000) : [],
     sort: sorts.includes(item.sort as VehicleSort)
       ? item.sort as VehicleSort
       : "name-asc",
     filters: {
       q: typeof filters.q === "string" ? filters.q.slice(0, 100) : "",
       status: statuses.includes(filters.status ?? "") ? filters.status! : "",
+      archive: archiveScopes.includes(filters.archive as VehicleArchiveScope)
+        ? filters.archive as VehicleArchiveScope
+        : "active",
     },
     pageSize: pageSizes.includes(item.pageSize ?? 0) ? item.pageSize! : 25,
   };
@@ -123,6 +139,7 @@ function usePreferences(scope: string) {
     conflict: null,
   });
   const [saving, setSaving] = useState(false);
+  const [orderRevision, setOrderRevision] = useState(0);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [photosLoading, setPhotosLoading] = useState(true);
   const [photoError, setPhotoError] = useState("");
@@ -192,9 +209,10 @@ function usePreferences(scope: string) {
         const result = await writeAccountPreference(
           "vehicles",
           expectedVersion ?? revision.current,
-          getValue(),
+          serializeModulePreferences(getValue()),
         );
         revision.current = result.version;
+        setOrderRevision(value => value + 1);
         conflictRef.current = null;
         markMigrationCompleted(scope);
         setCloud({ loading: false, error: null, migrationAvailable: false, conflict: null });
@@ -265,6 +283,7 @@ function usePreferences(scope: string) {
       savedRef.current = latest;
       setSaved(latest);
       setDraft(null);
+      setOrderRevision(value => value + 1);
       conflictRef.current = null;
       setCloud({ loading: false, error: null, migrationAvailable: false, conflict: null });
       return;
@@ -375,6 +394,9 @@ function usePreferences(scope: string) {
     saving,
     retrySave: () => writeValue(() => savedRef.current),
     sort: saved.sort,
+    order: saved.order,
+    orderRevision,
+    updateOrder: (order: string[]) => updateSettings({ order: [...new Set(order.filter(validVehicleId))].slice(0, 2000), sort: "custom" }),
     filters: saved.filters,
     pageSize: saved.pageSize,
     updateFilters: (filters: VehicleModulePreferences["filters"]) => updateSettings({ filters }),

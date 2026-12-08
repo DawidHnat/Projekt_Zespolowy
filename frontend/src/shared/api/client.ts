@@ -1,3 +1,5 @@
+import { withErrorReference } from "./error-reference.ts";
+
 const CORRELATION_ID = /^[A-Za-z0-9._-]{8,64}$/;
 
 export function validCorrelationId(value: unknown): string | null {
@@ -7,16 +9,19 @@ export function validCorrelationId(value: unknown): string | null {
 export class ApiError extends Error {
   status: number;
   code: string;
+  fields: Record<string, string>;
   correlationId: string | null;
   constructor(
     status: number,
     code: string,
     message: string,
+    fields: Record<string, string> = {},
     correlationId: string | null = null,
   ) {
     super(message);
     this.status = status;
     this.code = code;
+    this.fields = fields;
     this.correlationId = correlationId;
   }
 }
@@ -58,10 +63,13 @@ export async function apiResponse(
     )
       expiredListeners.forEach((listener) => listener());
     let code = "UNAVAILABLE";
+    let fields: Record<string, string> = {};
     let bodyCorrelationId: string | null = null;
     try {
       const payload = await response.json();
       code = payload.error?.code || code;
+      if (payload.error?.fields && typeof payload.error.fields === "object")
+        fields = payload.error.fields as Record<string, string>;
       bodyCorrelationId = validCorrelationId(payload.error?.correlation_id);
     } catch {
       /* Non-JSON proxy failure. */
@@ -96,13 +104,19 @@ export async function apiResponse(
       UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
       INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
       IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
+      VEHICLE_ARCHIVED: "Pojazd jest zarchiwizowany. Przywróć go przed wykonaniem tej operacji.",
+      ALREADY_ARCHIVED: "Pojazd znajduje się już w archiwum.",
+      NOT_ARCHIVED: "Pojazd nie znajduje się w archiwum.",
+      DUPLICATE_VEHICLE_IDENTITY: "Numer rejestracyjny lub VIN jest już przypisany do innego pojazdu w kartotece.",
+      SOURCE_VEHICLE_EXISTS: "Wykryto istniejący pojazd WEBFLEET o tej samej rejestracji lub VIN.",
+      ALREADY_LINKED: "Pojazd jest już powiązany ze źródłem WEBFLEET.",
+      NOT_SOURCE_VEHICLE: "Wskazany rekord nie jest pojazdem WEBFLEET.",
+      IDENTITY_MISMATCH: "Wskazany pojazd WEBFLEET ma niezgodną rejestrację lub sprzeczny numer VIN.",
+      LINK_CONFLICT: "Nie udało się bezpiecznie połączyć historii wybranego pojazdu.",
     };
     const baseMessage = messages[code] || "Nie udało się pobrać danych. Spróbuj ponownie.";
-    const displayMessage =
-      response.status >= 500 && code !== "SOURCE_UNAVAILABLE" && correlationId
-        ? `${baseMessage} (ID zgłoszenia: ${correlationId})`
-        : baseMessage;
-    throw new ApiError(response.status, code, displayMessage, correlationId);
+    const displayMessage = withErrorReference(baseMessage, { status: response.status, code, correlationId });
+    throw new ApiError(response.status, code, displayMessage, fields, correlationId);
   }
   return response;
 }

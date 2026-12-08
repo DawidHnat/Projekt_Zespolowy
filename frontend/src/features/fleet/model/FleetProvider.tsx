@@ -11,7 +11,7 @@ import { browserPollingEnvironment, startPolling } from "../../../shared/api/pol
 import { useAuth } from "../../auth/AuthProvider";
 import { normalizePageSize } from "../../../shared/components/pagination-model";
 import { fleetPollInterval } from "./types";
-import { useVehiclePreferences } from "./VehiclePreferences";
+import { useVehiclePreferences, type VehicleArchiveScope } from "./VehiclePreferences";
 import { useSourceRefresh } from "./useSourceRefresh";
 import type {
   FleetMap,
@@ -38,6 +38,7 @@ type FleetState = {
   summaryError: string | null;
   q: string;
   status: VehicleStatus | "";
+  archive: VehicleArchiveScope;
   page: number;
   pageSize: number;
   preferencesLoading: boolean;
@@ -48,6 +49,7 @@ type FleetState = {
   detailsOpen: boolean;
   setQ: (q: string) => void;
   setStatus: (status: VehicleStatus | "") => void;
+  setArchive: (archive: VehicleArchiveScope) => void;
   clearFilters: () => void;
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
@@ -127,6 +129,7 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
   const q = preferences.filters.q;
   const [debouncedQ, setDebouncedQ] = useState("");
   const status = preferences.filters.status as VehicleStatus | "";
+  const archive = preferences.filters.archive ?? "active";
   const sort = preferences.sort;
   const [page, setPage] = useState(1);
   const pageSize = preferences.pageSize;
@@ -144,17 +147,28 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
   selectedIdRef.current = selectedId;
   const termPending = debouncedQ !== q.trim();
   const enabled = !preferences.cloud.loading;
-  const filter = new URLSearchParams({ q: debouncedQ, ...(status ? { status } : {}) });
+  const filter = new URLSearchParams({
+    q: debouncedQ,
+    ...(status ? { status } : {}),
+    ...(archive !== "active" ? { archive } : {}),
+  });
   const listQuery = new URLSearchParams(filter);
   listQuery.set("sort", sort);
+  if (sort === "custom") listQuery.set("order_version", String(preferences.orderRevision));
   listQuery.set("page", String(page));
   listQuery.set("page_size", String(pageSize));
-  const listRead = useFleetRead<VehicleList>(`/fleet/vehicles?${listQuery}`, filter.toString(), enabled);
+  const listScope = new URLSearchParams(listQuery);
+  listScope.delete("order_version");
+  const listRead = useFleetRead<VehicleList>(`/fleet/vehicles?${listQuery}`, listScope.toString(), enabled);
   const mapRead = useFleetRead<FleetMap>(`/fleet/map?${filter}`, filter.toString(), enabled);
   const summaryRead = useFleetRead<Summary>("/fleet/summary", "summary", enabled);
-  const list = termPending ? null : listRead.value;
+  // Keep the known result count across page requests (also when a page fails).
+  // Rows may only be reused for the same page/sort while an order save refreshes it.
+  const knownTotal = useRef<{ filter: string; total: number } | null>(null);
+  if (listRead.value) knownTotal.current = { filter: filter.toString(), total: listRead.value.total };
+  const list = termPending ? null : listRead.value ?? listRead.cached;
   const map = termPending ? null : mapRead.value;
-  const total = termPending ? 0 : listRead.cached?.total ?? 0;
+  const total = termPending ? 0 : knownTotal.current?.filter === filter.toString() ? knownTotal.current.total : 0;
   const refresh = () => {
     listRead.refresh();
     mapRead.refresh();
@@ -248,6 +262,11 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
     setPage(1);
     chooseVehicle(null, false);
   };
+  const setArchive = (value: VehicleArchiveScope) => {
+    preferences.updateFilters({ ...preferences.filters, archive: value });
+    setPage(1);
+    chooseVehicle(null, false);
+  };
   return (
     <Context
       value={{
@@ -263,6 +282,7 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
         summaryError: summaryRead.error,
         q,
         status,
+        archive,
         page,
         pageSize,
         preferencesLoading: preferences.cloud.loading,
@@ -273,8 +293,9 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
         detailsOpen,
         setQ,
         setStatus,
+        setArchive,
         clearFilters: () => {
-          preferences.updateFilters({ q: "", status: "" });
+          preferences.updateFilters({ q: "", status: "", archive: "active" });
           setDebouncedQ("");
           setPage(1);
           chooseVehicle(null, false);

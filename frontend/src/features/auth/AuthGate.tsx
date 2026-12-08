@@ -7,6 +7,8 @@ import { PasswordResetForm } from "./PasswordResetForm";
 import { EmailChangeConfirmation } from "./EmailChangeConfirmation";
 import { activationTokenFromHash, emailTokenFromHash, resetTokenFromHash } from "./reset-model";
 import { api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -88,6 +90,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
         onCancel={leaveReset}
         onDone={() => {
           leaveReset();
+          setForgot(false);
+          setError(null);
           setNotice("Hasło zostało zmienione. Zaloguj się nowym hasłem.");
         }}
       />
@@ -134,9 +138,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
         );
       } else await auth.login(username, password);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Logowanie nie powiodło się.",
-      );
+      setError(authErrorMessage(err, {
+        VALIDATION_ERROR: forgot ? "Sprawdź wpisany login." : "Sprawdź login i hasło.",
+      }));
     } finally {
       setPassword("");
       setBusy(false);
@@ -155,94 +159,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
               przejrzystym miejscu.
             </p>
           </div>
-          <svg
-            className="login-art"
-            viewBox="0 0 640 320"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <defs>
-              <pattern
-                id="login-grid"
-                width="28"
-                height="28"
-                patternUnits="userSpaceOnUse"
-              >
-                <path
-                  d="M28 0H0V28"
-                  stroke="var(--border)"
-                  strokeOpacity=".7"
-                />
-              </pattern>
-              <linearGradient
-                id="login-route"
-                gradientUnits="userSpaceOnUse"
-                x1="120"
-                y1="250"
-                x2="526"
-                y2="70"
-              >
-                <stop stopColor="var(--accent)" stopOpacity=".4" />
-                <stop offset="1" stopColor="var(--brand-wordmark)" />
-              </linearGradient>
-            </defs>
-            <rect
-              x="1"
-              y="1"
-              width="638"
-              height="318"
-              rx="24"
-              fill="var(--surface)"
-              stroke="var(--border)"
-            />
-            <rect
-              x="1"
-              y="1"
-              width="638"
-              height="318"
-              rx="24"
-              fill="url(#login-grid)"
-            />
-            <path
-              d="M74 247C139 247 148 193 213 193S292 249 350 201 426 111 482 133 531 94 570 74"
-              stroke="var(--border)"
-              strokeWidth="18"
-              strokeLinecap="round"
-            />
-            <path
-              d="M74 247C139 247 148 193 213 193S292 249 350 201 426 111 482 133 531 94 570 74"
-              stroke="url(#login-route)"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeDasharray="1 11"
-            />
-            <circle
-              cx="74"
-              cy="247"
-              r="13"
-              fill="var(--surface)"
-              stroke="var(--accent)"
-              strokeWidth="4"
-            />
-            <circle
-              cx="350"
-              cy="201"
-              r="13"
-              fill="var(--surface)"
-              stroke="var(--brand-wordmark)"
-              strokeWidth="4"
-            />
-            <circle
-              cx="570"
-              cy="74"
-              r="13"
-              fill="var(--surface)"
-              stroke="var(--accent)"
-              strokeWidth="4"
-            />
-            <circle cx="570" cy="74" r="4" fill="var(--accent)" />
-          </svg>
         </div>
         <section className="login-card">
           <span className="login-symbol">
@@ -299,12 +215,12 @@ export function AuthGate({ children }: { children: ReactNode }) {
               )}
               {(error || auth.error) && (
                 <p className="form-error" role="alert">
-                  {error || auth.error}
+                  <ErrorText message={error || auth.error || ""} />
                 </p>
               )}
-              <button className="button button-primary" disabled={busy}>
+              <button className="button login-submit" disabled={busy}>
                 {busy ? "Proszę czekać…" : forgot ? "Wyślij link" : "Zaloguj się"}
-                <ArrowRight size={18} />
+                <ArrowRight size={18} aria-hidden="true" />
               </button>
               <button
                 type="button"

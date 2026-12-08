@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Plus, Users } from "lucide-react";
 import { api } from "../../shared/api/client";
+import { authErrorMessage } from "./auth-error";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ListPagination } from "../../shared/components/ListPagination";
 import { AccountDialog } from "./AccountDialog";
 import { accountRoles, accountStatuses, type Account, type AccountsPage } from "./accounts-model";
+import { ErrorText } from "../../shared/components/ErrorText";
 
 export function UsersPage() {
   const [data, setData] = useState<AccountsPage | null>(null);
@@ -29,7 +31,7 @@ export function UsersPage() {
       .then((result) => { if (!controller.signal.aborted) setData(result); })
       .catch((err: unknown) => {
         if (!controller.signal.aborted)
-          setError(err instanceof Error ? err.message : "Nie można pobrać listy kont.");
+          setError(authErrorMessage(err));
       })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
@@ -46,7 +48,7 @@ export function UsersPage() {
       {loading && <p role="status">Pobieranie kont…</p>}
       {error && (
         <div role="alert" className="accounts-error">
-          <p>{error}</p>
+          <p><ErrorText message={error} /></p>
           <button className="button button-secondary" onClick={reload}>Spróbuj ponownie</button>
         </div>
       )}

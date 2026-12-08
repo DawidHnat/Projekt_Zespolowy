@@ -1,3 +1,4 @@
+import { vehicleLabel } from "../model/vehicle-label";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CarFront, Users, Wrench, Route, X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
@@ -8,6 +9,7 @@ import { VehiclePhoto } from "./VehiclePhoto";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { VehicleTrips } from "../../trips/components/VehicleTrips";
 import { useTripDay } from "../../trips/model/useTripDay";
+import { ErrorText } from "../../../shared/components/ErrorText";
 
 const tabs = [
   {
@@ -168,7 +170,7 @@ export function VehicleDetailsDialog() {
             )}
             <div className="vehicle-details-identity">
               <span className="eyebrow">TWOJA FLOTA</span>
-              <h2 id={titleId}>{vehicle?.name || "Ładowanie pojazdu…"}</h2>
+              <h2 id={titleId}>{vehicle ? vehicleLabel(vehicle).primary : "Ładowanie pojazdu…"}</h2>
               {vehicle && (
                 <div>
                   <span>
@@ -177,6 +179,21 @@ export function VehicleDetailsDialog() {
                   <span className={`vehicle-status status-${vehicle.status}`}>
                     {statusLabels[vehicle.status]}
                   </span>
+                  {vehicle.origin === "manual" && (
+                    <span className="vehicle-status status-unknown">
+                      Ręczny
+                    </span>
+                  )}
+                  {vehicle.archived && (
+                    <span className="vehicle-status status-offline">
+                      Archiwalny
+                    </span>
+                  )}
+                  {!vehicle.archived && vehicle.source_active === false && (
+                    <span className="vehicle-status status-offline">
+                      Poza raportem WEBFLEET
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -192,7 +209,7 @@ export function VehicleDetailsDialog() {
           </header>
           {fleet.detailsError && (
             <div className="fleet-notice vehicle-details-error" role="alert">
-              <span>{fleet.detailsError}</span>
+              <span><ErrorText message={fleet.detailsError} /></span>
               <button type="button" onClick={fleet.retryDetails}>Spróbuj ponownie</button>
             </div>
           )}

@@ -110,6 +110,37 @@ limit prób i neutralna odpowiedź dla nieistniejących kont. Konfiguracja konta
 oraz ograniczenia dostawy są opisane w sekcji SCRUM-44 poniżej.
 Diagnostyka nie udostępnia publicznego endpointu wysyłania e-maili.
 
+### Brevo SMTP — SCRUM-182
+
+W lokalnym `.env` albo chronionym pliku `smtp.raw.env` na serwerze ustaw:
+
+```dotenv
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=465
+SMTP_USERNAME=LOGIN_SMTP_Z_PANELU_BREVO
+SMTP_PASSWORD=KLUCZ_SMTP_POZA_REPO
+SMTP_FROM=kontakt@fleet-flow.pl
+SMTP_TIMEOUT_SECONDS=20
+```
+
+`SMTP_USERNAME` jest loginem technicznym z panelu Brevo. `SMTP_PASSWORD`
+jest kluczem SMTP. `SMTP_FROM` wskazuje zweryfikowanego nadawcę i jest
+używany w nagłówku From oraz kopercie SMTP wszystkich wiadomości kont.
+Domena `fleet-flow.pl` wymaga uwierzytelnienia w Brevo przez rekordy DNS
+wskazane w panelu. Nadawcę i aktywację poczty transakcyjnej potwierdź przed
+próbą doręczenia. Port 465 korzysta z weryfikowanego TLS.
+
+Diagnostyka `python -m app.diagnostics smtp` wykonuje logowanie i NOOP.
+Próbę rzeczywistej dostawy wykonaj po wskazaniu skrzynki testowej i zgodzie
+na wysyłkę, korzystając z istniejących formularzy aktywacji, resetu hasła
+i zmiany adresu na syntetycznym koncie. Sprawdź też powiadomienie o zmianie
+hasła. Zapisz czas, SHA, typ wiadomości i wynik doręczenia, zachowując tokeny
+oraz adres odbiorcy poza publiczną dokumentacją. Testy CI używają atrap SMTP.
+
+Konfiguracja OVH zachowuje dotychczasowy adres nadawcy z `SMTP_USERNAME`,
+gdy `SMTP_FROM` jest pominięty. Dokumentacja dostawcy:
+[Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP).
+
 ## Inny katalog pliku .env i weryfikacja kodu
 
 ```bash
@@ -236,8 +267,42 @@ postój ma czasy, czas trwania w sekundach i dostępny opis miejsca. Odczyt
 `/trips/stops` domyślnie obejmuje postoje od 300 s, parametr
 `min_duration_seconds=0` pozwala zobaczyć także krótsze. Zakres operacji i
 jednostki opisuje [dokumentacja WEBFLEET](https://media.webfleet.com/fl_attachment/media/doc/documentations/webfleet.connect-doc-1.74.0.pdf#page=244).
-Rollback aplikacji zachowuje nowe kolumny i tabele. Przed cofnięciem DDL zachowaj
-kopię, ponieważ downgrade usuwa pokrycie, postoje i dodatkowe fakty przejazdu.
+Ponowny import zakończonego dnia traktuje raport jako kompletny. Przejazd lub postój,
+którego nowy raport nie zawiera, nie jest usuwany: zostaje z tym samym ID, adnotacją
+i kierowcą, oznaczony `withdrawn_at` (migracja `0016_trip_withdrawn`, w UI „Wycofany
+z raportu źródła”). Kolejny taki import zachowuje pierwszą datę wycofania, a powrót
+pozycji czyści oznaczenie bez duplikatu. Wycofane przejazdy nie wchodzą do sumy znanych
+kilometrów, liczby bez celu ani analityki użycia; pokrycie raportami się nie zmienia.
+Downgrade `0016` odmawia, gdy istnieją wycofane rekordy.
+Rollback samej aplikacji do wersji sprzed `0016_trip_withdrawn` jest zgodny ze schematem,
+ale **nie z danymi, gdy istnieją wycofane rekordy**: tamta wersja ignoruje `withdrawn_at`,
+więc `/trips/mileage` i `/analytics/usage` liczą wycofane przejazdy, a jej importer nie
+czyści oznaczenia po powrocie pozycji. Przed takim cofnięciem zatrzymaj importer historii
+(`trip_history_control`), zaczekaj na koniec trwającej próby i sprawdź:
+
+```sql
+SELECT (SELECT count(*) FROM trips WHERE withdrawn_at IS NOT NULL)
+     + (SELECT count(*) FROM trip_stops WHERE withdrawn_at IS NOT NULL);
+```
+
+- `0`: można cofnąć aplikację; importer pozostaje zatrzymany do powrotu nowej wersji.
+- więcej niż `0`: nie uruchamiaj wersji sprzed `0016`. Wróć do wydania, które ma tę
+  migrację i filtruje `withdrawn_at`, albo napraw bieżące. Gdy takiego wydania nie ma,
+  zatrzymaj backend i importer do czasu poprawki (raporty są wtedy niedostępne, a nie
+  zawyżone). Nie zeruj `withdrawn_at`.
+
+Downgrade poniżej `0012_trip_history` jest
+blokowany, gdy istnieją zaimportowane postoje, pokrycie raportów, adresy lub
+kierowcy przejazdów, bo usunąłby te dane. Przy wycofaniu zachowaj schemat
+i cofnij aplikację tylko w granicy opisanej wyżej; DDL cofaj wyłącznie na bazie bez
+zaimportowanej historii.
+Przed downgrade zatrzymaj worker importu historii. Migracja i tak pobiera blokady
+`ACCESS EXCLUSIVE` na tabelach historii przed sprawdzeniem, więc równoległy import
+czeka i nie może zapisać danych pomiędzy kontrolą a usunięciem tabel.
+`0012_trip_history` leży na równoległej gałęzi grafu (scalonej w `0015`), więc jej
+cofnięcie wymaga dwóch kroków: `alembic downgrade 0014_merge_account_links`
+(usuwa `0016`, `0012_account_background_images` i `0015`; każda odmawia przy własnych danych), a potem `alembic downgrade 0012_trip_history@-1`.
+Samo `downgrade 0014_merge_account_links` nie cofa historii przejazdów.
 
 ## API floty — SCRUM-19
 
@@ -288,6 +353,60 @@ syntetycznych pojazdów. Pierwszy raport porównuje SQL historycznego i obecnego
 odczytu w tym samym procesie. Drugi mierzy p95 oraz bajty JSON osobno dla listy
 25 pojazdów, mapy i podsumowania, z prawdziwym HTTP na loopback. Do porównania
 na hostingu trzeba dodać kompresję, profil sieci i współbieżność użytkowników.
+
+### Archiwizacja i przywracanie pojazdów — SCRUM-88
+
+`POST /api/v1/fleet/vehicles/{UUID}/archive` oraz `POST /api/v1/fleet/vehicles/{UUID}/restore`
+wymagają roli `admin`/`editor`, poprawnego `Origin` oraz aktualnego `card_version`.
+Archiwizacja zapisuje `archived=true`, czas UTC, autora oraz opcjonalny powód (do 500 znaków)
+w migracji `0012_vehicle_archive`. Domyślne listy i mapa (`archive=active`) pomijają archiwum;
+filtr `archive=archived` lub `archive=all` pozwala odnaleźć wycofane pojazdy oraz odczytać ich
+historię przejazdów i przypisań. Archiwizacja kończy bieżące przypisania kierowców z zachowaniem
+historii i blokuje nowe przypisania oraz nowe reguły alertów (`409 VEHICLE_ARCHIVED`).
+Stan `archived` jest odrębny od `active` ze źródła WEBFLEET — kolejna synchronizacja nie
+przywraca zarchiwizowanego auta ani nie usuwa historii. Downgrade migracji `0012` blokuje
+utratę zapisanych stanów archiwum.
+
+### Ręczne dodawanie pojazdów bez lokalizatora — SCRUM-85
+
+`POST /api/v1/fleet/vehicles` tworzy pojazd ręczny (`origin: "manual"`, `external_uid = null`,
+stabilne UUID aplikacji) z wymaganą nazwą i numerem rejestracyjnym, polami kartoteki
+(marka, model, rok, VIN, typ, paliwo, dane leasingu), datami badania technicznego/OC oraz
+datowanym przebiegiem ręcznym (`PUT /api/v1/fleet/vehicles/{UUID}/odometer`) i opcjonalnym
+przypisaniem kierowcy. Pojazd ręczny nie otrzymuje fikcyjnego identyfikatora WEBFLEET, GPS
+ani żywej telemetrii. Synchronizacja pomija rekordy `is_manual=true` i nie scala ich
+automatycznie. Powtórzona rejestracja/VIN w obrębie pojazdów ręcznych jest blokowana na poziomie
+ograniczeń bazy (`uq_vehicles_manual_plate_key`, `uq_vehicles_manual_vin_key`) oraz blokady
+transakcyjnej i zwraca czytelny konflikt `409` (z zachowaniem wyjątku dla pary ręczny–WEBFLEET
+do czasu jawnego połączenia). Jawne połączenie z wykrytym pojazdem źródłowym realizuje
+`POST /api/v1/fleet/vehicles/{UUID}/link-source`, weryfikując zgodność znormalizowanej rejestracji
+lub VIN (`409 IDENTITY_MISMATCH` przy braku dopasowania lub sprzecznym VIN) i bezpiecznie scalając
+alerty po `(rule_id, vehicle_id, event_day)` wraz z potwierdzeniami odczytu `alert_receipts`.
+Migracja `0013_manual_vehicles` chroni dane przed stratnym downgrade'em; ponieważ wydania sprzed
+`SCRUM-85` nie miały filtra `is_manual` w `sync.py` (aktywny rekord z `external_uid IS NULL`
+wywołałby `INCOMPLETE_REPORT`), przy aktywnych pojazdach ręcznych obowiązuje naprawa w przód
+(**forward fix**) na schemacie `0013+` zgodnie z [instrukcją wdrożenia](../infra/deploy/README.md).
+
+### Dokumenty pojazdu, skany i wspólne zdjęcie — SCRUM-58
+
+- Terminy `inspection_due_on` i `insurance_due_on` w `vehicles` stanowią jedyne źródło
+  dat badania technicznego oraz polisy OC (`PATCH /api/v1/fleet/vehicles/{UUID}/documents/dates`
+  oraz `PATCH /api/v1/fleet/vehicles/{UUID}`) i nie są nadpisywane przez synchronizację WEBFLEET.
+- Wspólny prywatny magazyn (`FLEET_FLOW_UPLOAD_DIR`, poza webrootem i repozytorium,
+  losowe klucze w `quarantine/` i `clean/`, migracja `0014_vehicle_documents`) obsługuje:
+  - skany `inspection` i `insurance` (`POST/PUT/DELETE /vehicles/{UUID}/documents...`,
+    `GET .../content`, formaty `PDF`/`JPG`/`PNG`, limit `UPLOAD_MAX_FILES_PER_KIND=3`
+    i `UPLOAD_MAX_FILE_BYTES=10 MB`, odrzucenie aktywnych elementów PDF),
+  - wspólne zdjęcie pojazdu (`PUT/DELETE /vehicles/{UUID}/photo`, `GET .../photo/content`,
+    formaty `JPG`/`PNG`/`WebP` do `10 MB`, `40 MP` i maksymalnego boku
+    `UPLOAD_PHOTO_MAX_EDGE_PX=1024`, wycinanie metadanych EXIF/XMP/IPTC/komentarzy
+    oraz wersjonowanie `photo_version`).
+- Kontrola malware działa w trybie **fail-closed**: domyślny adapter `UnconfiguredMalwareScanner`
+  utrzymuje status `scanner_unavailable` i blokuje pobranie (`409 FILE_NOT_AVAILABLE`)
+  do czasu zatwierdzenia silnika skanowania i jego kosztu przez właściciela.
+  Błąd walidacji lub skanera podczas podmiany zachowuje wcześniejszy opublikowany plik.
+- Model zagrożeń, wymagania kopii (`SCRUM-84`) i prywatności (`SCRUM-94`):
+  [SCRUM-58 upload threat model](../docs/security/SCRUM-58-upload-threat-model.md).
 
 ## Ręczne odświeżanie floty — SCRUM-150
 
