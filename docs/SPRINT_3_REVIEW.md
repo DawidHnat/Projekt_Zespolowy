@@ -1,5 +1,7 @@
 # Przegląd Sprintu 3 · stan dowodów 29.11.2026
 
+**Aktualizacja08.12.2026:** [wydanie po kroku04, aktualna mapa48, jawne odroczenia i oba istniejące pomiary](evidence/S3-step04-scope-2026-12-08.md). Starsze sekcje poniżej zachowują datowany stan historyczny; demo/omówienie dopiero06.
+
 **Aktualizacja 30.11.2026:** [pięć otwartych kart Jakuba, mapa AC profilu
 i gotowe prompty zespołu](evidence/SCRUM-S3-closeout-2026-11-30.md).
 Ręczne QA decyzją PO jest zbiorcze w SCRUM-152; nie wymagamy osobnego
