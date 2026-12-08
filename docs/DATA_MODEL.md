@@ -218,3 +218,23 @@ rozmiarem, wymiarem obrazu, wersją oraz statusem skanowania (`quarantined`,
 pod losowymi kluczami i udostępniane wyłącznie po uwierzytelnieniu, weryfikacji
 `source_account` i pozytywnym statusie `clean`.
 [Model zagrożeń i zakres kopii SCRUM-84](security/SCRUM-58-upload-threat-model.md).
+
+## Zgodność kategorii prawa jazdy z pojazdem — SCRUM-70
+
+Migracja `0015_license_compatibility` rozszerza `vehicles` o `gross_weight_kg` (DMC),
+`passenger_seats`, `vehicle_length_m`, `tows_heavy_trailer` i `required_category_override`, a `trip_annotations`
+o opcjonalne `driver_id`. Ocena zgodności rozróżnia `compatible`, `incompatible`
+i `unverified`, blokując nowe niezgodne przypisania oraz zmianę kierowcy w ewidencji
+przy zachowaniu historycznych rekordów z jawnym ostrzeżeniem.
+[Macierz reguł SCRUM-70](SCRUM-70-license-matrix.md).
+
+## Wspólny dziennik zmian — SCRUM-87
+
+Migracja `0016_audit_events` (scalona w grafie przez `0019_merge_audit_and_full_card`) wprowadza
+tabelę `audit_events` z wyzwalaczem `append-only` (`trg_audit_events_append_only`) chroniącym
+rekordy przed `UPDATE` i `DELETE` z poziomu aplikacji. Wpisy powstają w jednej transakcji ze
+zmianą biznesową i przechowują autora, `actor_type` (`user` / `import` / `system`), czas UTC,
+obiekt (`entity_type`, wewnętrzny UUID `entity_id`, opcjonalny `vehicle_id`), `operation`,
+`outcome`, `correlation_id` oraz zmianę wyłącznie dozwolonych pól (`changes`) bez haseł,
+tokenów, PIN, numerów kart ani GPS.
+[Polityka bezpieczeństwa i retencji dziennika](security/SCRUM-87-audit-log.md).

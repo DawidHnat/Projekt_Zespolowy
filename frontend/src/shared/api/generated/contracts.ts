@@ -12,7 +12,7 @@ export type Source = { "status": "ok" | "degraded"; "last_success_at": string | 
 export type VehicleArchiveInfo = { "archived_at": string; "archived_by": Author | null; "reason": string | null; };
 export type VehicleLinkCandidate = { "id": string; "name": string; "number": string | null; "license_plate": string | null; "vin": string | null; "matched_by": Array<"license_plate" | "vin">; };
 export type Vehicle = { "id": string; "origin"?: "webfleet" | "manual"; "name": string; "number": string | null; "license_plate": string | null; "vehicle_type": string | null; "status": VehicleStatus; "driver": Driver | null; "latitude": number | null; "longitude": number | null; "position_at": string | null; "received_at": string | null; "is_stale": boolean; "odometer_km": number | null; "speed_kmh": number | null; "ignition_on": boolean | null; "standing_still": boolean | null; "make"?: string | null; "model"?: string | null; "vin"?: string | null; "fuel_type"?: string | null; "leasing_company"?: string | null; "leasing_contract_no"?: string | null; "leasing_end_on"?: string | null; "inspection_due_on"?: string | null; "insurance_due_on"?: string | null; "manual_odometer_km"?: number | null; "manual_odometer_date"?: string | null; "link_candidates"?: Array<VehicleLinkCandidate>; "position_address"?: string | null; "year"?: number | null; "driver_count"?: number; "driver_preview"?: Array<Driver>; "card_version"?: number; "source_active"?: boolean; "archived"?: boolean; "archive"?: VehicleArchiveInfo | null; "photo_version"?: number; "gross_weight_kg"?: number | null; "passenger_seats"?: number | null; "tows_heavy_trailer"?: boolean; "required_category_override"?: string | null; "ownership_category"?: "Firmowe" | "Prywatne" | "Leasing" | null; "leasing_buyout_on"?: string | null; "first_registration_on"?: string | null; "first_registration_pl_on"?: string | null; "engine_capacity_cc"?: number | null; "power_kw"?: number | null; "curb_weight_kg"?: number | null; "payload_kg"?: number | null; "axles"?: number | null; "license_requirement"?: VehicleLicenseRequirement; "vehicle_length_m"?: number | null; };
-export type FleetFeature = { "type": "Feature"; "geometry": { "type": "Point"; "coordinates": [number, number]; }; "properties": { "id": string; "name": string; "status": VehicleStatus; "is_stale": boolean; "position_at": string | null; }; };
+export type FleetFeature = { "type": "Feature"; "geometry": { "type": "Point"; "coordinates": [number, number]; }; "properties": { "id": string; "name": string; "status": VehicleStatus; "is_stale": boolean; "position_at": string | null; "photo_version"?: number; }; };
 export type FleetMap = { "type": "FeatureCollection"; "features": Array<FleetFeature>; "located": number; "total": number; "source": Source; };
 export type Summary = { "total": number; "moving": number; "stopped": number; "offline": number; "unknown": number; "source": Source; };
 export type Annotation = { "purpose": string | null; "description": string | null; "driver_id": string | null; "driver": AnnotationDriver | null; "version": number; "updated_at": string | null; "updated_by": Author | null; };
@@ -54,6 +54,12 @@ export type VehiclePhotoDeleteResult = { "ok": true; "photo_version": number; };
 export type VehicleLicenseRequirement = { "status": "determined" | "unverified"; "required_category": string | null; "accepted_categories": Array<string>; "reason": string | null; "source": "override" | "vehicle_type" | "passenger_seats" | "dmc" | "missing"; };
 export type AnnotationDriver = { "id": string; "display_name": string; "historical_warning"?: string | null; };
 export type AssignmentCompatibility = { "status": "compatible" | "incompatible" | "unverified"; "reason": string; "reasons": Array<string>; "required_category": string | null; "accepted_categories": Array<string>; "message": string; "historical_warning": string | null; };
+export type AuditActorList = { "items": Array<Author>; };
+export type AuditVehicleRef = { "id": string; "name": string; "license_plate": string | null; };
+export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type": "user" | "import" | "system"; "actor": Author | null; "entity_type": "vehicle" | "vehicle_odometer" | "vehicle_document" | "driver" | "driver_assignment" | "trip_annotation" | "user_account" | "user_session"; "entity_id": string; "vehicle_id": string | null; "vehicle": AuditVehicleRef | null; "operation": string; "outcome": "succeeded" | "denied" | "failed"; "correlation_id": string; "changes": {  }; };
+export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
+export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
+export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 
 export type Responses = {
@@ -97,11 +103,14 @@ export type Responses = {
   "GET /analytics/usage": UsagePeriod;
   "GET /observability/metrics": ObservabilityMetrics;
   "GET /fleet/vehicles/{id}/documents": VehicleDocumentsState;
+  "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "PATCH /fleet/vehicles/{id}/documents/dates": VehicleDocumentsState;
   "POST /fleet/vehicles/{id}/documents": VehicleDocumentItem;
   "PUT /fleet/vehicles/{id}/documents/{document_id}": VehicleDocumentItem;
   "DELETE /fleet/vehicles/{id}/documents/{document_id}": OkResponse;
   "PUT /fleet/vehicles/{id}/photo": VehiclePhotoState;
   "DELETE /fleet/vehicles/{id}/photo": VehiclePhotoDeleteResult;
+  "GET /audit/actors": AuditActorList;
+  "GET /audit/events": AuditEventList;
   "GET /fleet/vehicle-order": VehicleOrder;
 };

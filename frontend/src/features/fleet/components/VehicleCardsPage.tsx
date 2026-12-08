@@ -238,7 +238,7 @@ export function VehicleCardsPage() {
       if (!controller.signal.aborted) setOrderError("Nie udało się pobrać kolejności. Spróbuj ponownie.");
     });
     return () => controller.abort();
-  }, [p.sort, orderRetry]);
+  }, [p.sort, orderRetry, f.list?.total]);
   const fullOrder = orderIds ? [...new Set([...p.order.filter(id => orderIds.includes(id)), ...orderIds])] : [];
   const move = (id: string, target: string) => {
     if (id === target || !fullOrder.includes(id) || !fullOrder.includes(target)) return;
@@ -309,8 +309,7 @@ export function VehicleCardsPage() {
             układ, aby zaznaczyć kafelki i wspólnie zmienić ich rozmiar.
           </span>
           <span>
-            Zdjęcia: tylko na tym urządzeniu i w tej przeglądarce. Układ
-            zapisujesz na swoim koncie.
+            Zdjęcia są wspólne dla osób z dostępem do pojazdu. Układ i kolejność zapisujesz na swoim koncie.
           </span>
         </div>
       </div>
