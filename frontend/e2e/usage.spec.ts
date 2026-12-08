@@ -23,9 +23,11 @@ test("usage compares known and missing history for selected vehicles and sorts r
     await page.getByRole("button", { name: "Wczoraj", exact: true }).click();
     const search = page.getByRole("searchbox", { name: "Szukaj pojazdu" });
     const add = page.getByRole("button", { name: "Dodaj do porównania", exact: true });
+    await page.getByRole("button", { name: "Pojazdy do porównania: Wybierz pojazd", exact: true }).click();
     await search.fill("Pojazd E2E");
     await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
     await add.click();
+    await page.getByRole("button", { name: "Pojazdy do porównania: Wybierz pojazd", exact: true }).click();
     await search.fill("Auto kierowcy 01");
     await page.getByRole("radio", { name: /Auto kierowcy 01/ }).check();
     await add.click();
