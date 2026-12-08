@@ -1,0 +1,659 @@
+[
+  {
+    "variant": "activation",
+    "width": 320,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 238,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 195.078125,
+        "height": 36
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 320,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 288,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 230,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 195.078125,
+        "height": 36
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 320,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 238,
+        "height": 130
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 154.578125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 390,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 308,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 390,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 358,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 300,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 390,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 308,
+        "height": 82
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 154.578125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 800,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 542,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 800,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 542,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "activation",
+    "width": 800,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 542,
+        "height": 82
+      },
+      {
+        "href": "https://app.example.invalid/#activate-account?token=synthetic-preview-only",
+        "width": 390.125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 320,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 238,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 195.078125,
+        "height": 36
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 320,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 288,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 230,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 195.078125,
+        "height": 36
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 320,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 238,
+        "height": 130
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 154.578125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 390,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 308,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 390,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 358,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 300,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 390,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 308,
+        "height": 82
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 154.578125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 800,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 542,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 800,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 542,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "password-reset",
+    "width": 800,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 542,
+        "height": 82
+      },
+      {
+        "href": "https://app.example.invalid/#reset-password?token=synthetic-preview-only",
+        "width": 390.125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 320,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 238,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 195.078125,
+        "height": 36
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 320,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 288,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 230,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 195.078125,
+        "height": 36
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 320,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 238,
+        "height": 130
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 154.578125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 390,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 308,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 390,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 358,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 300,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 390,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 308,
+        "height": 130
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 154.578125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 800,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 542,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 800,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 542,
+        "height": 58
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 156.0625,
+        "height": 15
+      }
+    ]
+  },
+  {
+    "variant": "email-confirmation",
+    "width": 800,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": [
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 542,
+        "height": 82
+      },
+      {
+        "href": "https://app.example.invalid/#confirm-email?token=synthetic-preview-only",
+        "width": 390.125,
+        "height": 72
+      }
+    ]
+  },
+  {
+    "variant": "password-changed",
+    "width": 320,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 320,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 288,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 320,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 320,
+    "scroll": 320,
+    "card": 296,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 390,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 390,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 358,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 390,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 390,
+    "scroll": 390,
+    "card": 366,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 800,
+    "mode": "full",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 800,
+    "mode": "inline-only",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": []
+  },
+  {
+    "variant": "password-changed",
+    "width": 800,
+    "mode": "large-text",
+    "result": "PASS",
+    "viewport": 800,
+    "scroll": 800,
+    "card": 600,
+    "links": []
+  }
+]

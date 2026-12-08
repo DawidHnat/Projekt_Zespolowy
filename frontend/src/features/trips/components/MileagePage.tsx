@@ -111,14 +111,14 @@ export function MileagePage() {
         description="Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy." />
       <p>Przejazdy pozostają zapisane w historii. Tutaj uzupełniasz ich cel i opis.</p>
     </section>}
-    {loading && !rangeError && <p className="mileage-feedback" role="status">Pobieranie ewidencji…</p>}
+    {loading && !rangeError && <p className="workspace-message mileage-feedback" role="status">Pobieranie ewidencji…</p>}
     {error && <div className="widget mileage-feedback" role="alert"><p><ErrorText message={error} /></p>
       <button className="button button-secondary" type="button" onClick={() => setRecheck(value => value + 1)}>
         <RefreshCw size={15} aria-hidden="true" /> Ponów odczyt
       </button>
     </div>}
     {data && <section aria-label="Podsumowanie ewidencji" className="mileage-results" aria-busy={loading}>
-      <div className="mileage-section-heading">
+      <div className="widget mileage-section-heading mileage-selected-heading">
         <div><span className="eyebrow">WYBRANY POJAZD</span><h2>{vehicle?.name}</h2></div>
         <span className="mileage-tag">{canEdit ? "Cele i opisy do edycji" : "Tylko odczyt"}</span>
       </div>

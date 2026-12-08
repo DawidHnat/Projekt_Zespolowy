@@ -207,7 +207,9 @@ def test_smtp_delivery_uses_tls_and_only_the_account_recipient(monkeypatch):
         "owner@example.com",
         "https://app.example/#reset-password?token=synthetic",
     )
-    assert len(sent) == 1 and "20 minut" in sent[0].get_content()
+    assert (
+        len(sent) == 1 and "20 minut" in sent[0].get_body(preferencelist=("plain",)).get_content()
+    )
 
 
 def test_postgres_login_with_old_password_cannot_outlive_reset(monkeypatch):
