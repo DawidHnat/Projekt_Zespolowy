@@ -2,8 +2,10 @@
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from uuid import UUID
 
-from app.core.models import Driver, DriverAssignment, Vehicle
+from app.core.models import Driver, Vehicle
+from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip
 
@@ -23,15 +25,39 @@ def test_erasure_preview_execute_idempotency_and_isolation(logged_in, caplog):
             license_plate="GD 11101",
             active=True,
         )
-        d1 = Driver(first_name="Marek", last_name="Usuwany", active=True)
-        d2 = Driver(first_name="Ewa", last_name="Pozostaje", active=True)
-        session.add_all([vehicle, d1, d2])
+        d1 = Driver(
+            source_account=source,
+            display_name="Marek Usuwany",
+            first_name="Marek",
+            last_name="Usuwany",
+            identifier="EMP-111",
+            active=True,
+        )
+        d2 = Driver(
+            source_account=source,
+            display_name="Ewa Pozostaje",
+            first_name="Ewa",
+            last_name="Pozostaje",
+            active=True,
+        )
+        d_foreign = Driver(
+            source_account=account_key("other-source"),
+            display_name="Obcy Usuwany",
+            first_name="Obcy",
+            last_name="Usuwany",
+            active=True,
+        )
+        session.add_all([vehicle, d1, d2, d_foreign])
         session.flush()
         vehicle.driver_id = d1.id
         session.add_all(
             [
                 DriverAssignment(
-                    driver_id=d1.id, vehicle_id=vehicle.id, starts_at=t0, ends_at=None, active=True
+                    driver_id=d1.id,
+                    vehicle_id=vehicle.id,
+                    started_at=t0,
+                    ended_at=None,
+                    active=True,
                 ),
                 Trip(
                     vehicle_id=vehicle.id,
@@ -44,7 +70,7 @@ def test_erasure_preview_execute_idempotency_and_isolation(logged_in, caplog):
             ]
         )
         session.commit()
-        d1_id, d2_id = str(d1.id), str(d2.id)
+        d1_id, d2_id, d_foreign_id = str(d1.id), str(d2.id), str(d_foreign.id)
 
     # 1. Legal hold preview & execute -> refused without mutating data
     held_preview = client.post(
@@ -114,9 +140,45 @@ def test_erasure_preview_execute_idempotency_and_isolation(logged_in, caplog):
     assert "Usuwany" not in caplog.text
     assert "Marek" not in caplog.text
 
-    # 4. Second driver untouched and trip fact retained without driver link
+    # 4. Idempotent retry with the same preview hash returns 200 already_anonymized
+    retry = client.post(
+        "/api/v1/privacy/erasure/execute",
+        headers=ORIGIN,
+        json={
+            "driver_id": d1_id,
+            "mode": "anonymize_and_detach_trips",
+            "legal_hold": False,
+            "approved_reference": "SCRUM-113-ERASE-1",
+            "confirm_preview_hash": plan["preview_hash"],
+        },
+    )
+    assert retry.status_code == 200
+    assert retry.json()["status"] == "already_anonymized"
+
+    # 5. Foreign-source driver cannot be previewed or erased
+    foreign = client.post(
+        "/api/v1/privacy/erasure/preview",
+        headers=ORIGIN,
+        json={"driver_id": d_foreign_id, "mode": "anonymize", "legal_hold": False},
+    )
+    assert foreign.status_code == 404
+
+    # 6. Anonymized driver has zero remaining PII, assignment ended_at persisted,
+    #    second driver untouched and trip fact retained without driver link
     with app.state.sessions() as session:
-        other = session.get(Driver, d2_id)
+        erased = session.get(Driver, UUID(d1_id))
+        assert erased is not None
+        assert erased.display_name == "Zanonimizowany Kierowca"
+        assert erased.identifier is None
+        assert "Marek" not in (erased.search_text or "")
+        assert "Usuwany" not in (erased.search_text or "")
+        assignment = (
+            session.query(DriverAssignment).filter(DriverAssignment.driver_id == UUID(d1_id)).one()
+        )
+        assert assignment.active is False
+        assert assignment.ended_at is not None
+
+        other = session.get(Driver, UUID(d2_id))
         assert other is not None and other.last_name == "Pozostaje"
         trip = session.query(Trip).filter(Trip.external_uid == "er-t1").one()
         assert trip.driver_id is None

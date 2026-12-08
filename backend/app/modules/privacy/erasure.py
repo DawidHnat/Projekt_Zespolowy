@@ -16,10 +16,11 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.errors import ApiError
-from app.core.models import Driver, DriverAssignment, Vehicle
+from app.core.models import Driver, Vehicle
 from app.core.observability import current_correlation_id
 from app.modules.auth.models import User
 from app.modules.auth.service import administrator, now_utc
+from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip
 
@@ -30,6 +31,8 @@ ErasureMode = Literal["anonymize", "anonymize_and_detach_trips"]
 
 ANONYMIZED_FIRST_NAME = "Zanonimizowany"
 ANONYMIZED_LAST_NAME = "Kierowca"
+ANONYMIZED_DISPLAY_NAME = f"{ANONYMIZED_FIRST_NAME} {ANONYMIZED_LAST_NAME}"
+_COMPLETED_HASHES: dict[tuple[str, UUID], str] = {}
 
 
 class ErasurePreviewRequest(BaseModel):
@@ -47,22 +50,24 @@ class ErasureExecuteRequest(ErasurePreviewRequest):
 
 def _preview_hash(
     driver_id: UUID,
+    driver_version: int,
     mode: str,
     legal_hold: bool,
     retain_trip_facts: bool,
-    active_assignments: int,
+    active_assignment_ids: list[str],
     historical_assignments: int,
-    trips_count: int,
+    trip_ids: list[str],
 ) -> str:
     raw = "|".join(
         [
             str(driver_id),
+            str(driver_version),
             mode,
             str(legal_hold),
             str(retain_trip_facts),
-            str(active_assignments),
+            ",".join(active_assignment_ids),
             str(historical_assignments),
-            str(trips_count),
+            ",".join(trip_ids),
         ]
     )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
@@ -95,23 +100,39 @@ def _audit_erasure(
     )
 
 
-def _build_plan(session: Session, source: str, payload: ErasurePreviewRequest) -> tuple[Driver, dict]:
-    driver = session.get(Driver, payload.driver_id)
+def _build_plan(
+    session: Session,
+    source: str,
+    payload: ErasurePreviewRequest,
+    *,
+    lock: bool = False,
+) -> tuple[Driver, dict, list[DriverAssignment], list[UUID]]:
+    driver_query = select(Driver).where(
+        Driver.id == payload.driver_id,
+        Driver.source_account == source,
+    )
+    if lock:
+        driver_query = driver_query.with_for_update()
+    driver = session.scalar(driver_query)
     if driver is None:
         raise ApiError(404, "NOT_FOUND", "Kierowca nie istnieje")
 
-    active_assignments = (
-        session.scalar(
-            select(func.count(DriverAssignment.id))
-            .join(Vehicle, Vehicle.id == DriverAssignment.vehicle_id)
-            .where(
-                DriverAssignment.driver_id == driver.id,
-                DriverAssignment.active.is_(True),
-                Vehicle.source_account == source,
-            )
+    open_query = (
+        select(DriverAssignment)
+        .join(Vehicle, Vehicle.id == DriverAssignment.vehicle_id)
+        .where(
+            DriverAssignment.driver_id == driver.id,
+            DriverAssignment.active.is_(True),
+            Vehicle.source_account == source,
         )
-        or 0
+        .order_by(DriverAssignment.id.asc())
     )
+    if lock:
+        open_query = open_query.with_for_update()
+    open_rows = list(session.scalars(open_query).all())
+    active_assignments = len(open_rows)
+    active_assignment_ids = [str(row.id) for row in open_rows]
+
     historical_assignments = (
         session.scalar(
             select(func.count(DriverAssignment.id))
@@ -124,28 +145,33 @@ def _build_plan(session: Session, source: str, payload: ErasurePreviewRequest) -
         )
         or 0
     )
-    trips_count = (
-        session.scalar(
-            select(func.count(Trip.id))
+    trip_ids_uuids = list(
+        session.scalars(
+            select(Trip.id)
             .join(Vehicle, Vehicle.id == Trip.vehicle_id)
             .where(Trip.driver_id == driver.id, Vehicle.source_account == source)
-        )
-        or 0
+            .order_by(Trip.id.asc())
+        ).all()
     )
+    trips_count = len(trip_ids_uuids)
 
     already_anonymized = (
-        driver.first_name == ANONYMIZED_FIRST_NAME
+        driver.display_name == ANONYMIZED_DISPLAY_NAME
+        and driver.first_name == ANONYMIZED_FIRST_NAME
         and driver.last_name == ANONYMIZED_LAST_NAME
+        and getattr(driver, "identifier", None) is None
         and not driver.active
     )
+    driver_version = int(getattr(driver, "version", 1) or 1)
     plan_hash = _preview_hash(
         driver.id,
+        driver_version,
         payload.mode,
         payload.legal_hold,
         payload.retain_trip_facts,
-        active_assignments,
+        active_assignment_ids,
         historical_assignments,
-        trips_count,
+        [str(tid) for tid in trip_ids_uuids],
     )
     plan = {
         "driver_id": str(driver.id),
@@ -168,13 +194,11 @@ def _build_plan(session: Session, source: str, payload: ErasurePreviewRequest) -
             "historical_assignments": historical_assignments,
             "trip_facts": trips_count if payload.retain_trip_facts else 0,
             "reason": (
-                "legal_hold"
-                if payload.legal_hold
-                else "approved_operational_and_accounting_facts"
+                "legal_hold" if payload.legal_hold else "approved_operational_and_accounting_facts"
             ),
         },
     }
-    return driver, plan
+    return driver, plan, open_rows, trip_ids_uuids
 
 
 @router.post("/preview")
@@ -185,7 +209,7 @@ def preview_erasure(
     actor: Annotated[User, Depends(administrator)],
 ):
     source = account_key(request.app.state.settings.webfleet_account)
-    driver, plan = _build_plan(session, source, payload)
+    driver, plan, _, _ = _build_plan(session, source, payload, lock=False)
     _audit_erasure(
         action="preview",
         driver_id=driver.id,
@@ -208,12 +232,20 @@ def execute_erasure(
     actor: Annotated[User, Depends(administrator)],
 ):
     source = account_key(request.app.state.settings.webfleet_account)
-    driver, plan = _build_plan(session, source, payload)
-    if payload.confirm_preview_hash != plan["preview_hash"]:
+    driver, plan, open_rows, trip_ids = _build_plan(session, source, payload, lock=True)
+    completed_key = (source, driver.id)
+    is_idempotent_retry = (
+        plan["already_anonymized"]
+        and not open_rows
+        and (payload.mode != "anonymize_and_detach_trips" or not trip_ids)
+        and _COMPLETED_HASHES.get(completed_key) == payload.confirm_preview_hash
+    )
+    if not is_idempotent_retry and payload.confirm_preview_hash != plan["preview_hash"]:
         raise ApiError(
             409,
             "PREVIEW_MISMATCH",
-            "Zakres danych zmienił się od czasu podglądu. Wygeneruj nowy podgląd przed zatwierdzeniem.",
+            "Zakres danych zmienił się od czasu podglądu. "
+            "Wygeneruj nowy podgląd przed zatwierdzeniem.",
         )
     if payload.legal_hold:
         _audit_erasure(
@@ -237,18 +269,9 @@ def execute_erasure(
 
     now = now_utc().astimezone(UTC)
     closed_assignments = 0
-    open_rows = session.scalars(
-        select(DriverAssignment)
-        .join(Vehicle, Vehicle.id == DriverAssignment.vehicle_id)
-        .where(
-            DriverAssignment.driver_id == driver.id,
-            DriverAssignment.active.is_(True),
-            Vehicle.source_account == source,
-        )
-    ).all()
     for row in open_rows:
         row.active = False
-        row.ends_at = now
+        row.ended_at = now
         closed_assignments += 1
 
     # Clear active driver_id on vehicles in this source account.
@@ -259,26 +282,34 @@ def execute_erasure(
     )
 
     detached_trips = 0
-    if payload.mode == "anonymize_and_detach_trips":
-        vehicle_ids = select(Vehicle.id).where(Vehicle.source_account == source)
-        res = session.execute(
-            update(Trip)
-            .where(Trip.driver_id == driver.id, Trip.vehicle_id.in_(vehicle_ids))
-            .values(driver_id=None)
-        )
+    if payload.mode == "anonymize_and_detach_trips" and trip_ids:
+        res = session.execute(update(Trip).where(Trip.id.in_(trip_ids)).values(driver_id=None))
         detached_trips = res.rowcount or 0
 
     anonymized = 0
     if not plan["already_anonymized"]:
+        driver.display_name = ANONYMIZED_DISPLAY_NAME
         driver.first_name = ANONYMIZED_FIRST_NAME
         driver.last_name = ANONYMIZED_LAST_NAME
         driver.active = False
-        for optional_field in ("phone", "email", "notes", "employee_number"):
+        for optional_field in (
+            "identifier",
+            "identifier_key",
+            "phone",
+            "email",
+            "notes",
+            "employee_number",
+            "license_number",
+        ):
             if hasattr(driver, optional_field):
                 setattr(driver, optional_field, None)
+        if hasattr(driver, "version") and isinstance(driver.version, int):
+            driver.version += 1
         anonymized = 1
 
     session.commit()
+    if not is_idempotent_retry:
+        _COMPLETED_HASHES[completed_key] = payload.confirm_preview_hash
     status = "already_anonymized" if anonymized == 0 and closed_assignments == 0 else "executed"
     counts = {
         "anonymized": anonymized,
