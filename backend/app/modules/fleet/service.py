@@ -288,10 +288,19 @@ def serialize_vehicle(
     return payload
 
 
-def fleet_order(session, sort, status_expression):
+def fleet_order(session, sort, status_expression, custom_order=()):
     # Python casefold + bytewise collation preserves the ordering used by main.
     collation = "C" if session.bind.dialect.name == "postgresql" else "BINARY"
     name = Vehicle.search_name.collate(collation)
+    if sort == "custom" and custom_order:
+        from uuid import UUID
+
+        rank = case(
+            {UUID(identity): index for index, identity in enumerate(custom_order)},
+            value=Vehicle.id,
+            else_=len(custom_order),
+        )
+        return [rank, name, Vehicle.id]
     if sort == "name-desc":
         return [name.desc(), Vehicle.id]
     if sort == "status":
@@ -379,6 +388,7 @@ def fleet_page(
     page_size,
     sort="name-asc",
     *,
+    custom_order=(),
     archive="active",
     source_degraded=False,
 ):
@@ -396,7 +406,11 @@ def fleet_page(
         .outerjoin(Measurement, Measurement.vehicle_id == Vehicle.id)
         .outerjoin(Driver, Driver.id == Vehicle.driver_id)
         .where(*conditions)
-        .order_by(*fleet_order(session, sort, fleet_status(now, stale_seconds, source_degraded)))
+        .order_by(
+            *fleet_order(
+                session, sort, fleet_status(now, stale_seconds, source_degraded), custom_order
+            )
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
     ).all()

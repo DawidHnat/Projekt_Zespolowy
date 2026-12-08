@@ -1,3 +1,4 @@
+import { vehicleLabel } from "../model/vehicle-label";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CarFront, Users, Wrench, Route, X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
@@ -172,7 +173,7 @@ export function VehicleDetailsDialog() {
             )}
             <div className="vehicle-details-identity">
               <span className="eyebrow">TWOJA FLOTA</span>
-              <h2 id={titleId}>{vehicle?.name || "Ładowanie pojazdu…"}</h2>
+              <h2 id={titleId}>{vehicle ? vehicleLabel(vehicle).primary : "Ładowanie pojazdu…"}</h2>
               {vehicle && (
                 <div>
                   <span>

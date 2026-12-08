@@ -420,3 +420,14 @@
 }
 
 .driver-form > .driver-checkbox { display: flex; align-items: center; gap: 10px; }
+
+.driver-page-actions.widget { padding: 14px 20px; }
+.driver-page-actions > p { margin: 0; color: var(--muted); }
+.driver-widget-choices h3 { flex: 0 0 100%; margin: 0; font-size: 13px; }
+.driver-layout-controls { min-height: 44px; width: 310px; max-width: 100%; flex-shrink: 0; display: flex; justify-content: flex-end; align-items: center; }
+.driver-layout-controls .layout-editor-controls { flex-wrap: nowrap; }
+.driver-layout-controls .button { white-space: nowrap; }
+@media (max-width: 600px) {
+  .page-heading:has(.driver-layout-controls) { flex-wrap: wrap; }
+  .driver-layout-controls { width: 100%; }
+}

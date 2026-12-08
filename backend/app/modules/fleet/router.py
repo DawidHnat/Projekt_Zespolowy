@@ -36,7 +36,9 @@ from app.modules.fleet.service import (
     find_identity_conflicts,
     fleet_driver_summaries,
     fleet_markers,
+    fleet_order,
     fleet_page,
+    fleet_status,
     fleet_summary,
     normalize_identity_token,
     serialize_vehicle,
@@ -46,6 +48,7 @@ from app.modules.fleet.service import (
     with_driver_summary,
 )
 from app.modules.fleet.sync import account_key, source_lock_id
+from app.modules.preferences.models import AccountPreference
 from app.modules.trips.models import Trip, TripAnnotation
 
 router = APIRouter(prefix="/api/v1/fleet", tags=["fleet"], dependencies=[Depends(current_user)])
@@ -53,7 +56,7 @@ SessionDep = Annotated[Session, Depends(get_session)]
 Search = Annotated[str, Query(max_length=100)]
 Status = Literal["moving", "stopped", "offline", "unknown"] | None
 ArchiveFilter = Literal["active", "archived", "all"]
-VehicleSort = Literal["name-asc", "name-desc", "status", "odometer-asc", "odometer-desc"]
+VehicleSort = Literal["name-asc", "name-desc", "status", "odometer-asc", "odometer-desc", "custom"]
 
 
 def _clean_plain_str(value: str | None) -> str | None:
@@ -352,10 +355,43 @@ def refresh_source(request: Request, session: SessionDep):
     return request_refresh(request, session)
 
 
+def saved_vehicle_order(session, user):
+    record = session.get(AccountPreference, (user.id, "vehicles"))
+    return record.value.get("order", []) if record else []
+
+
+@router.get("/vehicle-order")
+def vehicle_order(
+    request: Request, session: SessionDep, user: Annotated[User, Depends(current_user)]
+):
+    from datetime import UTC, datetime
+
+    settings, source, metadata = context(request, session)
+    # Return identities only. Sorting is performed before filtering and pagination.
+    identities = session.scalars(
+        select(Vehicle.id)
+        .where(Vehicle.source_account == source, Vehicle.active.is_(True))
+        .order_by(
+            *fleet_order(
+                session,
+                "custom",
+                fleet_status(datetime.now(UTC), settings.stale_seconds),
+                saved_vehicle_order(session, user),
+            )
+        )
+        .limit(2001)
+    ).all()
+    return {
+        "ids": [str(identity) for identity in identities[:2000]],
+        "editable": len(identities) <= 2000,
+    }
+
+
 @router.get("/vehicles")
 def vehicles(
     request: Request,
     session: SessionDep,
+    user: Annotated[User, Depends(current_user)],
     q: Search = "",
     status: Status = None,
     archive: ArchiveFilter = "active",
@@ -373,6 +409,7 @@ def vehicles(
         page,
         page_size,
         sort,
+        custom_order=saved_vehicle_order(session, user) if sort == "custom" else (),
         archive=archive,
         source_degraded=metadata["status"] == "degraded",
     )
