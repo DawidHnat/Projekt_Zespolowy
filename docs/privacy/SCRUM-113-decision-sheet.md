@@ -1,5 +1,13 @@
 # SCRUM-94/113 — arkusz potwierdzonych ustaleń i pozostałych decyzji
 
+**Aktualizacja zakresu 04.12.2026:** bieżącym wynikiem SCRUM-113 są
+[krótkie zasady projektu](SCRUM-113-project-rules.md). Pozostałe decyzje P01–P18,
+konsultacje i screening śledzi
+[SCRUM-198](https://fleet-flow.atlassian.net/browse/SCRUM-198), poza S3.
+Poniższa wersja 3 pozostaje zapisem historycznym: wskazania blokady odbioru
+SCRUM-113 dotyczą jego wcześniejszego zakresu. Nie oznaczają nowych kryteriów
+obecnego przyrostu. Zmiana zakresu nie uzupełnia brakujących zatwierdzeń.
+
 Wersja 3, **19.11.2026**. Zapis: **agent Codex na polecenie Jakuba Czai**.
 Kod odniesienia `cb634da0ece8cd93424bfc16a5185cf817a0cbb1`; źródło: odpowiedzi
 PO, pola 1–6. Dane identyfikujące firmę i właściciela są w lokalnym rejestrze
