@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app import sync_worker as worker_cli
 from app.core.config import WebfleetSettings
-from app.core.models import Driver, SyncState, Vehicle
+from app.core.models import Driver, Measurement, SyncState, Vehicle
 from app.core.settings import Settings
 from app.main import create_app
 from app.modules.fleet import sync
@@ -243,6 +243,10 @@ def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_
             ]
 
     with Session(engine) as session:
+        veh_ids = select(Vehicle.id).where(Vehicle.source_account == source)
+        session.query(Measurement).filter(Measurement.vehicle_id.in_(veh_ids)).delete(
+            synchronize_session=False
+        )
         session.query(SyncState).filter(SyncState.source_account == source).delete()
         session.query(Vehicle).filter(Vehicle.source_account == source).delete()
         driver = Driver(
@@ -294,6 +298,10 @@ def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_
             assert session.get(Driver, driver_id) is not None
     finally:
         with Session(engine) as session:
+            veh_ids = select(Vehicle.id).where(Vehicle.source_account == source)
+            session.query(Measurement).filter(Measurement.vehicle_id.in_(veh_ids)).delete(
+                synchronize_session=False
+            )
             session.query(SyncState).filter(SyncState.source_account == source).delete()
             session.query(Vehicle).filter(Vehicle.source_account == source).delete()
             session.query(Driver).filter(Driver.id == driver_id).delete()
