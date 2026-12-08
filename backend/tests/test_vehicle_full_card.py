@@ -58,6 +58,62 @@ def test_full_card_round_trip_uses_shared_dmc_and_seats(logged_in):
         assert empty[field] is None
 
 
+def test_full_card_create_edit_and_clear_are_audited(logged_in):
+    _, client = logged_in
+    vehicle = create_vehicle(client, **FULL_CARD)
+    path = f"/api/v1/fleet/vehicles/{vehicle['id']}"
+
+    def events():
+        response = client.get("/api/v1/audit/events", params={"vehicle_id": vehicle["id"]})
+        assert response.status_code == 200
+        return response.json()["items"]
+
+    created = next(event for event in events() if event["operation"] == "vehicle.created")
+    for field, value in FULL_CARD.items():
+        assert created["changes"][field] == {"before": None, "after": value}
+
+    changes = {
+        "ownership_category": "Prywatne",
+        "leasing_buyout_on": "2029-07-15",
+        "first_registration_on": "2024-02-10",
+        "first_registration_pl_on": "2024-03-01",
+        "engine_capacity_cc": 1800,
+        "power_kw": 100,
+        "curb_weight_kg": 2100,
+        "payload_kg": 1400,
+        "axles": 3,
+    }
+    saved = client.patch(
+        path, headers=ORIGIN, json={"card_version": vehicle["card_version"], **changes}
+    )
+    assert saved.status_code == 200
+    updates = [event for event in events() if event["operation"] == "vehicle.updated"]
+    assert len(updates) == 1
+    assert updates[0]["changes"] == {
+        field: {"before": FULL_CARD[field], "after": value} for field, value in changes.items()
+    }
+
+    stale = client.patch(
+        path, headers=ORIGIN, json={"card_version": vehicle["card_version"], "axles": 4}
+    )
+    assert stale.status_code == 409
+    assert len(events()) == 2  # A rejected edit must not add an audit event.
+
+    cleared = client.patch(
+        path,
+        headers=ORIGIN,
+        json={"card_version": saved.json()["card_version"], **dict.fromkeys(changes)},
+    )
+    assert cleared.status_code == 200
+    updates = [event for event in events() if event["operation"] == "vehicle.updated"]
+    assert len(updates) == 2
+    assert any(
+        event["changes"]
+        == {field: {"before": value, "after": None} for field, value in changes.items()}
+        for event in updates
+    )
+
+
 def test_category_change_keeps_leasing_history(logged_in):
     _, client = logged_in
     vehicle = create_vehicle(client, **FULL_CARD)
