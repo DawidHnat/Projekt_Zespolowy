@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Grip, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
 import { CARD_PRESETS } from "../model/vehicle-layout";
 import { VehicleSizeDialog } from "./VehicleSizeDialog";
 import { AccountPreferenceNotice } from "../../../shared/components/AccountPreferenceNotice";
+
+import { LayoutEditorControls } from "../../dashboard/components/LayoutEditorControls";
 
 export function VehicleLayoutEditorControls() {
   const f = useFleet();
@@ -41,65 +43,19 @@ export function VehicleLayoutEditorControls() {
   const enabled = p.editScope === "all" || p.selectedIds.length > 0;
   return (
     <div className="vehicle-layout-editor">
-      <div
-        className="vehicle-layout-actions"
-        role={p.editing ? "group" : undefined}
-        aria-label={p.editing ? "Edycja układu — Pojazdy" : undefined}
-      >
-        {p.editing ? (
-          <>
-            <button
-              ref={optionsButton}
-              className="icon-button"
-              aria-label="Opcje kafelków"
-              title="Opcje kafelków"
-              aria-haspopup="dialog"
-              disabled={submitting}
-              onClick={() => setOptions(true)}
-            >
-              <SlidersHorizontal size={20} aria-hidden="true" />
-            </button>
-            <button
-              className="icon-button"
-              aria-label="Przywróć układ tego widoku"
-              title="Przywróć układ tego widoku"
-              disabled={submitting}
-              onClick={p.reset}
-            >
-              <RotateCcw size={19} aria-hidden="true" />
-            </button>
-            <button
-              className="icon-button"
-              aria-label="Anuluj"
-              title="Anuluj edycję układu"
-              disabled={submitting}
-              onClick={p.cancel}
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-            <button
-              className="icon-button button-primary"
-              aria-label={submitting ? "Zapisywanie…" : "Zapisz układ"}
-              title={submitting ? "Zapisywanie…" : "Zapisz układ"}
-              disabled={submitting || p.cloud.loading}
-              onClick={() => void saveLayout()}
-            >
-              <Check size={20} aria-hidden="true" />
-            </button>
-          </>
-        ) : (
-          <button
-            ref={editButton}
-            className="icon-button button-primary"
-            aria-label="Edytuj układ"
-            title="Edytuj układ"
-            disabled={p.cloud.loading}
-            onClick={p.start}
-          >
-            <Grip size={24} aria-hidden="true" />
-          </button>
-        )}
-      </div>
+      <LayoutEditorControls
+        title="Pojazdy"
+        editing={p.editing}
+        onEdit={p.start}
+        onSave={() => void saveLayout()}
+        onCancel={p.cancel}
+        onReset={p.reset}
+        onOptions={() => setOptions(true)}
+        editButtonRef={editButton}
+        optionsButtonRef={optionsButton}
+        disabled={p.cloud.loading || (!p.editing && p.saving)}
+        saving={submitting}
+      />
       <dialog
         ref={dialog}
         className="widget-settings-dialog vehicle-layout-dialog"

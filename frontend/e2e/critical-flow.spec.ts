@@ -305,7 +305,7 @@ for (const initialRead of ["failed", "cancelled"] as const) {
       releaseRead();
       await loginWithoutReload("editor-two");
       await page.evaluate(() => { window.location.hash = "#dashboard"; });
-      await expect(page.getByText("Pobieranie zapisanych ustawień: Pulpit…")).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "Wczytywanie ustawień…" })).toHaveCount(0);
       await expect(page.locator("[data-widget]")).toHaveCount(6);
       await page.goto("/#settings");
       await page.getByRole("button", { name: /Układ i moduły/ }).click();

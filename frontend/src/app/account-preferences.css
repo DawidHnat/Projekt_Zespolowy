@@ -3,6 +3,7 @@
   gap: 8px;
   margin-block: 12px;
 }
+.account-preference-notice > div[role="alert"],
 .account-preference-notice > p,
 .account-preference-notice section {
   margin: 0;
@@ -21,4 +22,47 @@
 }
 .account-preference-notice section button {
   margin: 0 8px 4px 0;
+}
+
+.account-preference-notice:empty { display: none; }
+.preference-progress {
+  position: fixed;
+  z-index: 120;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.preference-progress > span:last-child { display: grid; gap: 3px; }
+.preference-progress strong { font-size: 14px; font-weight: 600; }
+.preference-progress-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.preference-progress:not([data-completed]) .preference-progress-icon svg { animation: preference-progress-spin 1.4s linear infinite; }
+@keyframes preference-progress-spin { to { transform: rotate(360deg); } }
+@media (max-width: 760px) {
+  .preference-progress { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .preference-progress:not([data-completed]) .preference-progress-icon svg { animation: none; } }
+
+.preference-progress[data-completed] .preference-progress-icon {
+  background: color-mix(in srgb, var(--success) 12%, var(--surface));
+  color: var(--success);
 }

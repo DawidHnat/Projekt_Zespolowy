@@ -600,3 +600,17 @@ W sortowaniu „Własna kolejność” uchwyt na kafelku obsługuje przeciągani
 między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sortowania
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
+
+## Edycja układu i status zapisu — SCRUM-201
+
+Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.
+Zapis i anulowanie mają widoczne etykiety; opcje kafelków Pojazdów używają
+wariantu z suwakiem, a wybór widgetów Pulpitu wariantu z plusem. Zachowujemy
+wspólny rozmiar i miejsce na kontrolki, także przed rozpoczęciem edycji.
+
+Status preferencji jest niewielkim panelem przy dolnej krawędzi okna,
+renderowanym poza kontenerami szkła. Pełne tło `--surface`, tekst `--text`,
+ikona i opis zapewniają czytelność bez bocznych pasków. Panel nie zmienia
+położenia nagłówka ani kafelków. Po udanym zapisie pokazuje potwierdzenie
+przez 2,5 s; błąd lub konflikt nie mogą wywołać potwierdzenia sukcesu.
+Animacja postępu respektuje ograniczenie ruchu.
