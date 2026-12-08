@@ -13,7 +13,9 @@ from app.modules.trips.models import Trip, TripAnnotation, TripStop
 ORIGIN = {"Origin": "http://127.0.0.1:5173"}
 
 
-def test_retention_skips_categories_without_policy_and_respects_holds_and_dry_run(logged_in, caplog):
+def test_retention_skips_categories_without_policy_and_respects_holds_and_dry_run(
+    logged_in, caplog
+):
     app, client = logged_in
     source = account_key(app.state.settings.webfleet_account)
     old_time = datetime(2025, 3, 30, 1, 30, tzinfo=UTC)  # Warsaw DST spring-forward boundary
@@ -175,3 +177,67 @@ def test_retention_requires_administrator_role(application):
         },
     )
     assert res.status_code == 403
+
+
+def test_retention_batch_progresses_past_held_records_and_deletes_password_resets(logged_in):
+    from app.modules.auth.models import PasswordReset
+
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    very_old = datetime(2025, 1, 1, 10, 0, tzinfo=UTC)
+    older = datetime(2025, 1, 2, 10, 0, tzinfo=UTC)
+
+    with app.state.sessions() as session:
+        v_held = Vehicle(source_account=source, external_uid="b-held", name="Held", active=True)
+        v_ok = Vehicle(source_account=source, external_uid="b-ok", name="Ok", active=True)
+        session.add_all([v_held, v_ok])
+        session.flush()
+        user_id = session.query(User.id).first()[0]
+        session.add_all(
+            [
+                Trip(
+                    vehicle_id=v_held.id,
+                    external_uid="b-t-held",
+                    start_at=very_old,
+                    end_at=very_old + timedelta(minutes=10),
+                    distance_km=Decimal("5.000"),
+                ),
+                Trip(
+                    vehicle_id=v_ok.id,
+                    external_uid="b-t-ok",
+                    start_at=older,
+                    end_at=older + timedelta(minutes=10),
+                    distance_km=Decimal("6.000"),
+                ),
+                PasswordReset(
+                    token_hash="a" * 64,
+                    user_id=user_id,
+                    expires_at=very_old,
+                ),
+            ]
+        )
+        session.commit()
+        held_id = str(v_held.id)
+
+    res = client.post(
+        "/api/v1/privacy/retention/run",
+        headers=ORIGIN,
+        json={
+            "policy": {
+                "policy_version": "v3",
+                "approved_reference": "SCRUM-109-batch",
+                "categories": {
+                    "trips": {"retention_days": 30, "preserve_annotated_trips": True},
+                    "password_reset_tokens": {"retention_days": 30},
+                },
+                "legal_hold_vehicle_ids": [held_id],
+            },
+            "dry_run": False,
+            "batch_size": 1,
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()["categories"]
+    assert body["trips"]["deleted"] == 1
+    assert body["trips"]["skipped_hold"] == 1
+    assert body["password_reset_tokens"]["deleted"] == 1
