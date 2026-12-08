@@ -494,6 +494,17 @@ Natywne pole daty ma opis i ograniczenie do dzisiaj. Puste stany pozostają
 jednoznaczne do czasu podłączenia rzeczywistej historii; nie pokazuj
 przykładowych tras jako danych floty.
 
+### Terminy i skany pojazdu — SCRUM-59
+
+Zakładka „Przegląd” w szczegółach pojazdu (`VehicleDocuments`) pokazuje sekcje
+Badanie techniczne i Polisa. Terminy są dniami kalendarzowymi porównywanymi jako
+tekst i zapisywanymi przez `/documents/dates`, w tych samych polach i wersji co
+kartoteka. Limity pochodzą z API; przeglądarka sprawdza tylko rozszerzenie, typ,
+rozmiar i nazwę, a o treści decyduje serwer. Plik bez pozytywnej kontroli nie ma
+przycisku pobierania. Zastąpienie i usunięcie wymagają potwierdzenia, a nieudana
+podmiana zachowuje poprzedni dokument. Skany nie trafiają do pamięci przeglądarki
+ani pod publiczny adres. Wspólne zdjęcie pojazdu nie należy do tego przyrostu.
+
 ### Kontrast i fokus panelu (SCRUM-107)
 
 Stopka wersji oraz opisy fallbacku mapy używają `--wallpaper-muted`, aby zachować
