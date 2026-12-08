@@ -249,10 +249,20 @@ Otwarcie rozmiaru lub narożnik niezaznaczonej karty wybiera wyłącznie tę kar
 zaznaczona karta zmienia wybraną grupę. Suwak i strzałka wyrównują jeden wymiar,
 presety i narożnik oba. Dialog opisuje zakres i mieszane rozmiary.
 Zapisz/Anuluj obejmują całość szkicu. Reset także wymaga zatwierdzenia.
-`VehicleLayoutEditorControls` komponuje wspólne przyciski Zapisz/Anuluj z zakresem
-edycji w nagłówku Pojazdów. Zaznaczanie i wybór rozmiaru pozostają w tym samym
-nagłówku; nie rozwijaj osobnego panelu w filtrach nad galerią. Lista rozmiarów
-oferuje presety oraz dialog własnego rozmiaru. Kontrolki zawijają się na telefonie.
+`VehicleLayoutEditorControls` ma stały slot akcji 200 × 44 px w nagłówku
+Pojazdów (SCRUM-173). Wejście w edycję zastępuje Grip przyciskami opcji,
+resetu, anulowania i zapisu; nie dodaje wierszy nad galerią. Każdy przycisk
+ma nazwę dostępną i podpowiedź oraz obszar dotykowy 44 × 44 px. Na telefonie
+slot zajmuje własny wiersz w obu trybach. Fokus wraca bez przewijania.
+Zakres, zaznaczanie widocznych i presety są w natywnym dialogu „Opcje kafelków”,
+otwieranym przyciskiem w nagłówku. Escape/Gotowe zamykają tylko dialog,
+pozostawiając szkic. Własny rozmiar otwiera istniejący dialog suwaków.
+Zapis układu jest kolejkowany również podczas automatycznego zapisu filtrów;
+blokada i opis „Zapisywanie” paska dotyczą jego własnego zatwierdzenia.
+Błędy i konflikty konta pozostają widoczne na osobnej powierzchni bez
+rozciągania nagłówka. Wyszukiwanie, status, archiwum i sortowanie dzielą
+jeden rząd na komputerze i zawijają się na małych ekranach. Stały opis galerii
+i zachowane miejsce przycisku dodawania zapobiegają przesuwaniu jej początku.
 
 ### Wspólna paginacja list — SCRUM-46
 
@@ -571,3 +581,31 @@ Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koni
 cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
 dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
 To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
+
+### Czytelne przestrzenie i kolejność floty — SCRUM-188
+
+Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni
+`--surface`. Nagłówek wybranego auta w ewidencji jest kartą, a etykiety edytora
+kierowców mieszczą się wewnątrz panelu. Edytor kierowców trafia do stałego
+miejsca w `.page-heading`; przełączenie jego akcji nie zmienia wysokości nagłówka.
+
+Ewidencja i analityka używają zwartego `VehiclePicker`: wyszukiwanie, wiersze
+z ikoną i nazwą/rejestracją oraz mała nawigacja stron. Rejestracja zastępuje
+nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy danych
+źródłowych. Escape zamyka wybór i przywraca fokus, kliknięcie poza nim zamyka listę.
+
+Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
+pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
+tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+
+`vehicles.order` jest opcjonalną tablicą do 2000 unikatowych UUID w istniejących
+preferencjach konta z kontrolą wersji. Brak pola w starszym zapisie oznacza pusty
+porządek. `sort=custom` stosuje tę kolejność na serwerze przed paginacją.
+`GET /fleet/vehicle-order` zwraca pełny porządek aktywnych ID z bieżącego źródła;
+nowe auta trafiają po zapisanych, stabilnie A–Z. Usunięte auta nie pojawiają się.
+
+W sortowaniu „Własna kolejność” uchwyt na kafelku obsługuje przeciąganie wskaźnikiem
+(także dotykiem) i strzałki klawiatury; przyciski Wcześniej/Później działają również
+między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sortowania
+zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
+Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.

@@ -54,6 +54,7 @@ export type VehiclePhotoDeleteResult = { "ok": true; "photo_version": number; };
 export type VehicleLicenseRequirement = { "status": "determined" | "unverified"; "required_category": string | null; "accepted_categories": Array<string>; "reason": string | null; "source": "override" | "vehicle_type" | "passenger_seats" | "dmc" | "missing"; };
 export type AnnotationDriver = { "id": string; "display_name": string; "historical_warning"?: string | null; };
 export type AssignmentCompatibility = { "status": "compatible" | "incompatible" | "unverified"; "reason": string; "reasons": Array<string>; "required_category": string | null; "accepted_categories": Array<string>; "message": string; "historical_warning": string | null; };
+export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -102,4 +103,5 @@ export type Responses = {
   "DELETE /fleet/vehicles/{id}/documents/{document_id}": OkResponse;
   "PUT /fleet/vehicles/{id}/photo": VehiclePhotoState;
   "DELETE /fleet/vehicles/{id}/photo": VehiclePhotoDeleteResult;
+  "GET /fleet/vehicle-order": VehicleOrder;
 };
