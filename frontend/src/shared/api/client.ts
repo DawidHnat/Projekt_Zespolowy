@@ -49,7 +49,8 @@ export async function apiResponse(
     throw new Error("Invalid API path");
   const requestedSession = sessionVersion;
   const headers = new Headers(options.headers);
-  if (!headers.has("Content-Type") && options.body !== undefined)
+  // FormData needs the boundary that only the browser can set.
+  if (!headers.has("Content-Type") && options.body !== undefined && !(options.body instanceof FormData))
     headers.set("Content-Type", "application/json");
   const response = await fetch(`/api/v1${path}`, {
     ...options,
@@ -104,6 +105,7 @@ export async function apiResponse(
       UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
       INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
       IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
+      VALIDATION_ERROR: "Popraw zaznaczone pola formularza.",
       VEHICLE_ARCHIVED: "Pojazd jest zarchiwizowany. Przywróć go przed wykonaniem tej operacji.",
       ALREADY_ARCHIVED: "Pojazd znajduje się już w archiwum.",
       NOT_ARCHIVED: "Pojazd nie znajduje się w archiwum.",
@@ -113,6 +115,8 @@ export async function apiResponse(
       NOT_SOURCE_VEHICLE: "Wskazany rekord nie jest pojazdem WEBFLEET.",
       IDENTITY_MISMATCH: "Wskazany pojazd WEBFLEET ma niezgodną rejestrację lub sprzeczny numer VIN.",
       LINK_CONFLICT: "Nie udało się bezpiecznie połączyć historii wybranego pojazdu.",
+      LICENSE_INCOMPATIBLE:
+        "Kierowca nie posiada kategorii prawa jazdy wymaganej dla tego pojazdu.",
     };
     const baseMessage = messages[code] || "Nie udało się pobrać danych. Spróbuj ponownie.";
     const displayMessage = withErrorReference(baseMessage, { status: response.status, code, correlationId });
