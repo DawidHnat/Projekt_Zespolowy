@@ -1,5 +1,13 @@
 # SCRUM-112 — inwentarz danych i przepływów Fleet-Flow
 
+**Aktualizacja odnośników 04.12.2026:**
+[SCRUM-113 opisuje krótkie zasady projektu](SCRUM-113-project-rules.md),
+a pozostałe decyzje i konsultacje są w
+[SCRUM-198](https://fleet-flow.atlassian.net/browse/SCRUM-198).
+Poniższy spis i jego datowane snapshoty opisują stan historyczny kodu;
+odnośniki do zatwierdzeń w SCRUM-113 należy czytać jako poprzedni podział pracy.
+Zamknięcie przyrostu dokumentacji nie zatwierdza polityk ani aktywacji procedur.
+
 Wersja 1, stan kodu 29.10.2026. Przygotowanie techniczne: Jakub Czaja.
 
 Spis obejmuje 22 kategorie danych, 11 przepływów, 6 grup dostawców oraz 18 decyzji
