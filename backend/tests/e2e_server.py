@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 import uvicorn
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, delete, or_, select, update
+from sqlalchemy import create_engine, delete, or_, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -21,6 +21,7 @@ from app.core.settings import Settings
 from app.integrations.mail.client import SmtpError
 from app.main import create_app
 from app.modules.analytics.models import Alert, AlertReceipt, DailyDistance, Rule
+from app.modules.audit.models import AuditEvent
 from app.modules.auth import accounts, profile
 from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, User
 from app.modules.auth.service import password_hasher
@@ -266,6 +267,13 @@ def main():
         return
     if sys.argv[1:] == ["reset-case"]:
         with Session(engine) as session:
+            if engine.dialect.name == "postgresql":
+                session.execute(text("GRANT fleet_flow_audit_retention TO CURRENT_USER"))
+                session.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
+                session.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
+            session.execute(delete(AuditEvent))
+            if engine.dialect.name == "postgresql":
+                session.execute(text("RESET ROLE"))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
@@ -278,13 +286,27 @@ def main():
             session.execute(
                 update(Vehicle).values(
                     driver_id=None,
+                    make=None,
                     archived=False,
                     archived_at=None,
                     archived_by=None,
                     archived_reason=None,
                     photo_version=0,
+                    ownership_category=None,
+                    leasing_company=None,
+                    leasing_contract_no=None,
+                    leasing_end_on=None,
+                    leasing_buyout_on=None,
+                    first_registration_on=None,
+                    first_registration_pl_on=None,
+                    engine_capacity_cc=None,
+                    power_kw=None,
+                    curb_weight_kg=None,
+                    payload_kg=None,
+                    axles=None,
                     gross_weight_kg=None,
                     passenger_seats=None,
+                    vehicle_length_m=None,
                     tows_heavy_trailer=False,
                     required_category_override=None,
                 )
