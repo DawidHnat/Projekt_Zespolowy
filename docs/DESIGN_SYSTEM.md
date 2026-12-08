@@ -588,6 +588,9 @@ nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy d
 Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
 pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
 tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+Pod miarami rozwijany blok „Jak liczymy wskaźniki” definiuje dystans, przejazdy,
+dni z przejazdem i raporty (SCRUM-61); brak raportu opisujemy jako brak danych,
+nie zerowe wykorzystanie, a kosztów i spalania nie szacujemy.
 
 `vehicles.order` jest opcjonalną tablicą do 2000 unikatowych UUID w istniejących
 preferencjach konta z kontrolą wersji. Brak pola w starszym zapisie oznacza pusty
