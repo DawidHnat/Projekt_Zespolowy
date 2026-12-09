@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "../../../shared/api/client";
 import type { DriverProfile } from "../../../shared/api/generated/contracts";
@@ -233,7 +234,7 @@ export function DriverForm({
         </p>
         {!catalog &&
           (catalogError ? (
-            <div role="alert">
+            <FeedbackMessage tone="error">
               <p><ErrorText message={catalogError} /></p>
               <button
                 type="button"
@@ -242,9 +243,9 @@ export function DriverForm({
               >
                 Ponów kategorie
               </button>
-            </div>
+            </FeedbackMessage>
           ) : (
-            <p role="status">Pobieranie kategorii…</p>
+            <FeedbackMessage tone="info">Pobieranie kategorii…</FeedbackMessage>
           ))}
         <div className="driver-categories">
           {catalog?.items.map((category) => (
@@ -267,9 +268,9 @@ export function DriverForm({
         </div>
       </fieldset>
       {error && (
-        <p role="alert" className="form-error">
+        <FeedbackMessage tone="error" className="form-error">
           <ErrorText message={error} />
-        </p>
+        </FeedbackMessage>
       )}
       {conflict && (
         <section

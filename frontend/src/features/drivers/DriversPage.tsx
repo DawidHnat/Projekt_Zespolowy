@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront } from "lucide-react";
@@ -253,11 +254,11 @@ function DriverWorkspace({
         />, controlsHost,
       )}
       {!p.persistent && (
-        <p className="workspace-message" role="status">
+        <FeedbackMessage tone="info" className="workspace-message">
           Układ działa w tej sesji. Zapis przeglądarki jest niedostępny.
-        </p>
+        </FeedbackMessage>
       )}
-      {layoutNotice && <p className="workspace-message" role="status">{layoutNotice}</p>}
+      {layoutNotice && <FeedbackMessage tone="info" className="workspace-message">{layoutNotice}</FeedbackMessage>}
       {editing && (
         <div className="driver-widget-choices" role="group" aria-labelledby="driver-modules-label">
           <h3 id="driver-modules-label">Moduły przeglądu kierowców</h3>
@@ -452,7 +453,7 @@ function DriverWorkspace({
           uprawnień oczekuje na potwierdzenie PO.
         </p>
         {d.catalogError && (
-          <p role="alert">
+          <FeedbackMessage tone="error">
             <ErrorText message={d.catalogError} />{" "}
             <button
               className="button button-secondary"
@@ -460,10 +461,10 @@ function DriverWorkspace({
             >
               Ponów kategorie
             </button>
-          </p>
+          </FeedbackMessage>
         )}
-        {d.error && <p role="alert"><ErrorText message={d.error} /></p>}
-        {d.loading && !d.data && <p className="workspace-message" role="status">Pobieranie kierowców…</p>}
+        {d.error && <FeedbackMessage tone="error"><ErrorText message={d.error} /></FeedbackMessage>}
+        {d.loading && !d.data && <FeedbackMessage tone="info" className="workspace-message">Pobieranie kierowców…</FeedbackMessage>}
         {d.data && (
           <>
             {!display.length ? (

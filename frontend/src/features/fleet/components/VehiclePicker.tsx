@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState } from "react";
 import { Car, ChevronDown, ChevronLeft, ChevronRight, Check } from "lucide-react";
 import { vehicleLabel } from "../model/vehicle-label";
@@ -90,9 +91,9 @@ export function VehiclePicker({
         />
       </label>
       {loading ? (
-        <p role="status">Pobieranie pojazdów…</p>
+        <FeedbackMessage tone="info">Pobieranie pojazdów…</FeedbackMessage>
       ) : error ? (
-        <div role="alert">
+        <FeedbackMessage tone="error">
           <p><ErrorText message={error} /></p>
           <button
             type="button"
@@ -101,7 +102,7 @@ export function VehiclePicker({
           >
             Ponów listę pojazdów
           </button>
-        </div>
+        </FeedbackMessage>
       ) : (
         <>
           {!data?.items.length && <p>Brak pasujących pojazdów.</p>}

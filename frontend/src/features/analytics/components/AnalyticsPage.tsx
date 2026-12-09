@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { BarChart3, Route, CalendarDays, Gauge } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { useEffect, useState } from "react";
@@ -88,13 +89,13 @@ export function AnalyticsPage() {
     </div>
 
     {!vehicles.length ? <section className="widget usage-empty"><EmptyState icon={BarChart3} title="Zacznij od wyboru pojazdów" description="Dodaj pojazd, aby zobaczyć wykorzystanie w okresie." /></section> : error ? (
-      <div className="workspace-message" role="alert">
+      <FeedbackMessage tone="error" className="workspace-message">
         <p><ErrorText message={error} /></p>
         <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)}>
           Ponów odczyt
         </button>
-      </div>
-    ) : !data ? <p className="workspace-message" role="status">Pobieranie porównania…</p> : (
+      </FeedbackMessage>
+    ) : !data ? <FeedbackMessage tone="info" className="workspace-message">Pobieranie porównania…</FeedbackMessage> : (
       <section aria-label="Wykorzystanie pojazdów" className="usage-results widget">
         <dl className="usage-metrics">
           <div><dt><Gauge size={17} aria-hidden="true" /> Zapisany dystans</dt><dd>{display(data.summary.distance_km, " km")}</dd></div>
