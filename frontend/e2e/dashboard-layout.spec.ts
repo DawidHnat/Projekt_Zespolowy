@@ -189,7 +189,7 @@ test("SCRUM-38: desktop and compact edits persist independently and cancel resto
   }, { times: 1 });
   try {
     await page.reload();
-    await expect(page.getByText("Pobieranie zapisanych ustawień: Pulpit…", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Wczytywanie ustawień…" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edytuj układ", exact: true })).toBeDisabled();
   } finally {
     releasePreferences();
