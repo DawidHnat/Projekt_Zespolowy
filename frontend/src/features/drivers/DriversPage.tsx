@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront } from "lucide-react";
@@ -37,19 +38,52 @@ import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorText } from "../../shared/components/ErrorText";
 
 type Preferences = ReturnType<typeof useDriverPreferences>;
-export function DriversPage() {
+export function DriversPage({
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+} = {}) {
   const { user } = useAuth();
-  return user ? <AccountDriversPage key={user.id} userId={user.id} /> : null;
+  return user ? (
+    <AccountDriversPage
+      key={user.id}
+      userId={user.id}
+      requestedDriverId={requestedDriverId}
+      onDriverRequestHandled={onDriverRequestHandled}
+    />
+  ) : null;
 }
-function AccountDriversPage({ userId }: { userId: string }) {
+function AccountDriversPage({
+  userId,
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  userId: string;
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+}) {
   const preferences = useDriverPreferences(userId);
   return (
     <DriverProvider customOrder={preferences.saved.order}>
-      <DriverWorkspace preferences={preferences} />
+      <DriverWorkspace
+        preferences={preferences}
+        requestedDriverId={requestedDriverId}
+        onDriverRequestHandled={onDriverRequestHandled}
+      />
     </DriverProvider>
   );
 }
-function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
+function DriverWorkspace({
+  preferences: p,
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  preferences: Preferences;
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+}) {
   const { user } = useAuth();
   const d = useDrivers();
   const canEdit = user?.role === "admin" || user?.role === "editor";
@@ -100,6 +134,11 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
     opener.current = document.activeElement as HTMLElement;
     setPanel({ id, mode });
   };
+  useEffect(() => {
+    if (!requestedDriverId) return;
+    setPanel({ id: requestedDriverId, mode: "view" });
+    onDriverRequestHandled?.();
+  }, [requestedDriverId, onDriverRequestHandled]);
   useLayoutEffect(() => {
     if (panel || !opener.current) return;
     const target = opener.current.isConnected
@@ -215,11 +254,11 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
         />, controlsHost,
       )}
       {!p.persistent && (
-        <p className="workspace-message" role="status">
+        <FeedbackMessage tone="info" className="workspace-message">
           Układ działa w tej sesji. Zapis przeglądarki jest niedostępny.
-        </p>
+        </FeedbackMessage>
       )}
-      {layoutNotice && <p className="workspace-message" role="status">{layoutNotice}</p>}
+      {layoutNotice && <FeedbackMessage tone="info" className="workspace-message">{layoutNotice}</FeedbackMessage>}
       {editing && (
         <div className="driver-widget-choices" role="group" aria-labelledby="driver-modules-label">
           <h3 id="driver-modules-label">Moduły przeglądu kierowców</h3>
@@ -414,7 +453,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           uprawnień oczekuje na potwierdzenie PO.
         </p>
         {d.catalogError && (
-          <p role="alert">
+          <FeedbackMessage tone="error">
             <ErrorText message={d.catalogError} />{" "}
             <button
               className="button button-secondary"
@@ -422,10 +461,10 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
             >
               Ponów kategorie
             </button>
-          </p>
+          </FeedbackMessage>
         )}
-        {d.error && <p role="alert"><ErrorText message={d.error} /></p>}
-        {d.loading && !d.data && <p className="workspace-message" role="status">Pobieranie kierowców…</p>}
+        {d.error && <FeedbackMessage tone="error"><ErrorText message={d.error} /></FeedbackMessage>}
+        {d.loading && !d.data && <FeedbackMessage tone="info" className="workspace-message">Pobieranie kierowców…</FeedbackMessage>}
         {d.data && (
           <>
             {!display.length ? (

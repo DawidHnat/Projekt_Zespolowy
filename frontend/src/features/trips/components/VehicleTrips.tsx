@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { Route } from "lucide-react";
 import { api } from "../../../shared/api/client";
@@ -45,8 +46,8 @@ export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
       <DatePicker label="Koniec okresu podróży" value={lastDay} minDate={day} maxDate={today}
         disabled={dirty} onChange={value => { setPage(1); setThrough(value || null); }} />
       <p className="trip-time-hint">Czas polski · przejazdy obejmujące wybrany okres</p>
-      {loading && <p role="status">Pobieranie przejazdów…</p>}
-      {error && <div role="alert"><p><ErrorText message={error} /></p><button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button></div>}
+      {loading && <FeedbackMessage tone="info">Pobieranie przejazdów…</FeedbackMessage>}
+      {error && <FeedbackMessage tone="error"><p><ErrorText message={error} /></p><button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button></FeedbackMessage>}
       {data && <>
         <TripCoverageNote coverage={data.coverage} />
         {data.items.length === 0 ? <EmptyState icon={Route} title="Brak zapisanych przejazdów" description="Zmień zakres, aby sprawdzić inny okres." /> :

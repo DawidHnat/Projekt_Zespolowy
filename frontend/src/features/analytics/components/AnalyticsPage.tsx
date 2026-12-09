@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { BarChart3, Route, CalendarDays, Gauge } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { useEffect, useState } from "react";
@@ -88,13 +89,13 @@ export function AnalyticsPage() {
     </div>
 
     {!vehicles.length ? <section className="widget usage-empty"><EmptyState icon={BarChart3} title="Zacznij od wyboru pojazdów" description="Dodaj pojazd, aby zobaczyć wykorzystanie w okresie." /></section> : error ? (
-      <div className="workspace-message" role="alert">
+      <FeedbackMessage tone="error" className="workspace-message">
         <p><ErrorText message={error} /></p>
         <button type="button" className="button button-secondary" onClick={() => setRetry(value => value + 1)}>
           Ponów odczyt
         </button>
-      </div>
-    ) : !data ? <p className="workspace-message" role="status">Pobieranie porównania…</p> : (
+      </FeedbackMessage>
+    ) : !data ? <FeedbackMessage tone="info" className="workspace-message">Pobieranie porównania…</FeedbackMessage> : (
       <section aria-label="Wykorzystanie pojazdów" className="usage-results widget">
         <dl className="usage-metrics">
           <div><dt><Gauge size={17} aria-hidden="true" /> Zapisany dystans</dt><dd>{display(data.summary.distance_km, " km")}</dd></div>
@@ -102,6 +103,20 @@ export function AnalyticsPage() {
           <div><dt><CalendarDays size={17} aria-hidden="true" /> Dni z przejazdem</dt><dd>{display(data.summary.active_days)}</dd></div>
         </dl>
         <p>Dane z historii WEBFLEET. Przejazd liczy się według dnia rozpoczęcia w Europe/Warsaw.</p>
+        <details className="usage-definitions">
+          <summary>Jak liczymy wskaźniki</summary>
+          <dl>
+            <div><dt>Zapisany dystans</dt><dd>Suma dystansu przejazdów rozpoczętych w okresie. Przejazd bez dystansu
+              nie jest liczony jako 0 km — pokazujemy go jako „bez dystansu”.</dd></div>
+            <div><dt>Zapisane przejazdy</dt><dd>Liczba przejazdów z historii WEBFLEET rozpoczętych w okresie;
+              przejazdy wycofane przez źródło nie są liczone.</dd></div>
+            <div><dt>Dni z przejazdem</dt><dd>Liczba dni kalendarzowych (Europe/Warsaw), w których rozpoczął się
+              co najmniej jeden przejazd.</dd></div>
+            <div><dt>Raporty</dt><dd>Dni, za które pobrano raport WEBFLEET (według dnia zakończenia przejazdu).
+              Dzień bez raportu to brak danych, a nie brak jazdy; wtedy wskaźnik pokazuje „Brak danych”.</dd></div>
+            <div><dt>Koszty i spalanie</dt><dd>Nie są szacowane — Fleet-Flow nie ma jeszcze danych źródłowych.</dd></div>
+          </dl>
+        </details>
         {!data.summary.coverage_complete && <p>Pokrycie lub dystans części przejazdów są niepełne.</p>}
         <label>Sortowanie <select aria-label="Sortuj porównanie" value={sort}
           onChange={event => setSort(event.target.value as Sort)}>

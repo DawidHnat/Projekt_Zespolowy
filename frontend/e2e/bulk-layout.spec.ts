@@ -203,7 +203,10 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
   await allVehicles(page);
   await sizePicker(page).selectOption("Duże");
-  await search(page).fill("");
+  // Use the explicit clear action after the native modal has closed (also on touch).
+  await expect(page.getByRole("dialog", { name: "Opcje kafelków", exact: true })).not.toBeVisible();
+  await page.getByRole("button", { name: "Wyczyść filtry", exact: true }).click();
+  await expect(search(page)).toHaveValue("");
   await expect(range(page)).toHaveText("1–10 z 26");
   await next(page).click();
   await storedWidth(page, 11, 480);
@@ -251,7 +254,8 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
       page.waitForRequest(isLayoutWrite, { timeout: 10_000 }),
       page.getByRole("button", { name: "Zapisz układ", exact: true }).click(),
     ]);
-    await search(page).fill("");
+    await page.getByRole("button", { name: "Wyczyść filtry", exact: true }).click();
+    await expect(search(page)).toHaveValue("");
     await expect(range(page)).toHaveText("1–10 z 26");
   } finally {
     releaseLayoutWrite();
