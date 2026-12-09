@@ -35,6 +35,12 @@ test("usage compares known and missing history for selected vehicles and sorts r
     const usage = page.getByRole("region", { name: "Tabela wykorzystania" });
     await expect(usage.getByRole("row", { name: /Pojazd E2E/ })).toContainText("12,345 km");
     await expect(usage.getByRole("row", { name: /Auto kierowcy 01/ })).toContainText("Brak raportów");
+    // SCRUM-61: every metric has a written definition; missing reports are not zero use.
+    const definitions = page.locator("details.usage-definitions");
+    await definitions.getByText("Jak liczymy wskaźniki", { exact: true }).click();
+    for (const term of ["Zapisany dystans", "Zapisane przejazdy", "Dni z przejazdem", "Raporty", "Koszty i spalanie"])
+      await expect(definitions.getByRole("term").filter({ hasText: term })).toBeVisible();
+    await expect(definitions).toContainText("brak danych, a nie brak jazdy");
     await expect(usage.getByRole("row").nth(1)).toContainText("Pojazd E2E");
     await page.getByRole("combobox", { name: "Sortuj porównanie" }).selectOption("name");
     await expect(usage.getByRole("row").nth(1)).toContainText("Auto kierowcy 01");

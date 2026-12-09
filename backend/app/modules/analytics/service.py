@@ -155,5 +155,31 @@ def evaluate_distance_rules(
                 )
                 .returning(Alert.id)
             )
-            created += session.scalar(statement) is not None
+            alert_id = session.scalar(statement)
+            if alert_id is not None:
+                created += 1
+                from app.modules.analytics.email_alerts import enqueue_for_active_subscriptions
+
+                vehicle_label = (
+                    f"{vehicle.name} ({vehicle.license_plate})"
+                    if vehicle.license_plate
+                    else vehicle.name
+                )
+                enqueue_for_active_subscriptions(
+                    session,
+                    source_account=source,
+                    alert_id=alert_id,
+                    alert_type="daily_distance",
+                    severity="urgent",
+                    period_key=str(distance.event_day),
+                    title=f"Przekroczony limit dzienny ({rule.threshold_km} km)",
+                    summary=(
+                        f"Pojazd {vehicle_label} przejechał {value} km "
+                        f"(próg {rule.threshold_km} km)."
+                    ),
+                    vehicle_label=vehicle_label,
+                    app_url="/#alerts",
+                    due_label=str(distance.event_day),
+                    now=now,
+                )
     return created
