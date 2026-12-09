@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useEffect, useRef, useState } from "react";
 import { Plus, Users } from "lucide-react";
 import { api } from "../../shared/api/client";
@@ -45,12 +46,12 @@ export function UsersPage() {
           <Plus size={17} aria-hidden="true" /> Dodaj konto
         </button>
       </header>
-      {loading && <p role="status">Pobieranie kont…</p>}
+      {loading && <FeedbackMessage tone="info">Pobieranie kont…</FeedbackMessage>}
       {error && (
-        <div role="alert" className="accounts-error">
+        <FeedbackMessage tone="error" className="accounts-error">
           <p><ErrorText message={error} /></p>
           <button className="button button-secondary" onClick={reload}>Spróbuj ponownie</button>
-        </div>
+        </FeedbackMessage>
       )}
       {!loading && !error && data?.items.length === 0 && (
         <EmptyState icon={Users} title="Ta strona jest pusta" description="Wróć do poprzedniej strony lub dodaj konto." />

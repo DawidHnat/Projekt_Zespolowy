@@ -3,7 +3,7 @@
   gap: 8px;
   margin-block: 12px;
 }
-.account-preference-notice > div[role="alert"],
+.account-preference-notice > div[role="alert"]:not(.feedback-message),
 .account-preference-notice > p,
 .account-preference-notice section {
   margin: 0;
@@ -14,7 +14,7 @@
   color: var(--text);
   font-size: 12px;
 }
-.account-preference-notice [role="alert"] {
+.account-preference-notice [role="alert"]:not(.feedback-message) {
   border-color: var(--danger);
 }
 .account-preference-notice section p {
