@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { Route, Car, Gauge, FilePenLine, CircleHelp, ChevronRight, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
@@ -102,7 +103,7 @@ export function MileagePage() {
         </div>
       </div>
       {dirty && <p className="mileage-help">Zapisz albo anuluj edycję przejazdu przed zmianą pojazdu lub okresu.</p>}
-      {rangeError && <p className="form-error" role="alert">{rangeError}</p>}
+      {rangeError && <FeedbackMessage tone="error" className="form-error">{rangeError}</FeedbackMessage>}
     </section>
 
     {!vehicle && <section className="widget mileage-intro">
@@ -110,12 +111,12 @@ export function MileagePage() {
         description="Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy." />
       <p>Przejazdy pozostają zapisane w historii. Tutaj uzupełniasz ich cel i opis.</p>
     </section>}
-    {loading && !rangeError && <p className="workspace-message mileage-feedback" role="status">Pobieranie ewidencji…</p>}
-    {error && <div className="widget mileage-feedback" role="alert"><p><ErrorText message={error} /></p>
+    {loading && !rangeError && <FeedbackMessage tone="info" className="workspace-message mileage-feedback">Pobieranie ewidencji…</FeedbackMessage>}
+    {error && <FeedbackMessage tone="error" className="widget mileage-feedback"><p><ErrorText message={error} /></p>
       <button className="button button-secondary" type="button" onClick={() => setRecheck(value => value + 1)}>
         <RefreshCw size={15} aria-hidden="true" /> Ponów odczyt
       </button>
-    </div>}
+    </FeedbackMessage>}
     {data && <section aria-label="Podsumowanie ewidencji" className="mileage-results" aria-busy={loading}>
       <div className="widget mileage-section-heading mileage-selected-heading">
         <div><span className="eyebrow">WYBRANY POJAZD</span><h2>{vehicle?.name}</h2></div>

@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useId, useRef } from "react";
 import { Check, ImagePlus, Upload, Trash2 } from "lucide-react";
 import {
@@ -89,13 +90,13 @@ export function BackgroundPicker({
             {hasCustom && <button className="icon-button" aria-label="Usuń własne zdjęcie" disabled={disabled || media.busy}
               onClick={() => void remove()}><Trash2 size={16} /></button>}
           </div>
-          <p className="background-note" role="status">
+          <FeedbackMessage tone="info" className="background-note">
             {media.busy ? "Przygotowuję i zapisuję zdjęcie…"
               : media.loading ? "Wczytuję zapisane zdjęcie…"
               : value.customId && !hasCustom ? "Poprzednie zdjęcie nie jest dostępne. Dodaj je ponownie."
               : "Własne tło jest zapisane na koncie i dostępne na innych urządzeniach."}
-          </p>
-          {media.error && <p className="background-error" role="alert"><ErrorText message={media.error} /></p>}
+          </FeedbackMessage>
+          {media.error && <FeedbackMessage tone="error" className="background-error"><ErrorText message={media.error} /></FeedbackMessage>}
         </div>
       )}
       {(value.kind === "preset" || hasCustom) && (

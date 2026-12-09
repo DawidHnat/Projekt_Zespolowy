@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { Bell, RefreshCw } from "lucide-react";
 import { WidgetFrame } from "../../../shared/components/WidgetFrame";
@@ -26,9 +27,9 @@ export function AlertsPage() {
         </button>
       </div>
       <p className="alert-note">Odczyt zapisuje się dla Twojego konta. Przeczytany alert nie oznacza rozwiązania sprawy.</p>
-      {alerts.loading && !alerts.data && <p role="status">Pobieranie alertów…</p>}
-      {alerts.error && <p role="alert"><ErrorText message={alerts.error} /></p>}
-      {alerts.saved && <p role="status">{alerts.saved}</p>}
+      {alerts.loading && !alerts.data && <FeedbackMessage tone="info">Pobieranie alertów…</FeedbackMessage>}
+      {alerts.error && <FeedbackMessage tone="error"><ErrorText message={alerts.error} /></FeedbackMessage>}
+      {alerts.saved && <FeedbackMessage tone="success">{alerts.saved}</FeedbackMessage>}
       {alerts.data && <>
         {alerts.data.items.length ? <AlertRows items={alerts.data.items} saving={alerts.saving} onReceipt={item => void alerts.receipt(item)} /> :
           <EmptyState icon={Bell} title="Brak alertów w tym widoku" description="Zmień stan odczytu lub sprawdź reguły. Alert pojawi się po odebraniu pomiarów przekraczających próg." />}
