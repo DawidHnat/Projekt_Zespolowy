@@ -74,6 +74,32 @@ klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
 z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
 tło i ukrywa ilustrację; grafika nie ma animacji.
 
+## Komunikaty — SCRUM-174
+
+`shared/components/FeedbackMessage` jest wspólną powierzchnią błędu,
+potwierdzenia, ostrzeżenia i informacji w formularzach, kartotekach, ustawieniach,
+ewidencji i analityce. Treść używa `--text` na pełnej powierzchni z delikatną
+domieszką tokenu stanu, także w szkle i nad tapetą; minimum 14 px i interlinia
+1,6. Mała ikona na tonalnym tle rozróżnia stany. Obramowanie jest neutralne,
+równe ze wszystkich stron, bez bocznych pasków. Znaczenie wynika też z tekstu,
+nie wyłącznie z koloru.
+Zachowuj `ErrorText` i kopiowanie ID błędu oraz istniejące akcje ponowienia.
+
+Błędy mają `role="alert"`, pozostałe komunikaty `role="status"`. Gdy nadrzędny
+region już ogłasza zmiany, użyj `announce={false}` bez zagnieżdżania regionów
+live. Puste regiony przy resecie hasła i zmianie e-maila pozostają w DOM;
+pojawienie się potwierdzenia jest aktualizacją istniejącego regionu.
+Nie stosuj dużego panelu do każdej zmiany czasu GPS lub zapisu układu:
+kompaktowe statusy zachowują geometrię mapy i nagłówka, a błędy przy polach
+mają osobny tekst o rozmiarze co najmniej 13 px.
+
+Reset hasła potwierdza przyjęcie prośby przy przycisku, z tą samą treścią dla
+każdego loginu. Kolejna próba i zmiana loginu czyszczą poprzedni wynik.
+Błąd nie zostawia starego potwierdzenia, zachowuje login i pozwala ponowić.
+Oczekujące żądanie blokuje ponowne wysłanie i zmianę formularza; przejście
+do innego widoku unieważnia jego spóźnioną odpowiedź. Komunikat przewija się
+do widocznego miejsca bez przenoszenia fokusu.
+
 ## Komponenty i rejestr
 
 - `Brand` składa wybrany przez zespół monogram FF ze strzałką i napis
@@ -641,3 +667,17 @@ W sortowaniu „Własna kolejność” uchwyt na kafelku obsługuje przeciągani
 między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sortowania
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
+
+## Edycja układu i status zapisu — SCRUM-201
+
+Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.
+Zapis i anulowanie mają widoczne etykiety; opcje kafelków Pojazdów używają
+wariantu z suwakiem, a wybór widgetów Pulpitu wariantu z plusem. Zachowujemy
+wspólny rozmiar i miejsce na kontrolki, także przed rozpoczęciem edycji.
+
+Status preferencji jest niewielkim panelem przy dolnej krawędzi okna,
+renderowanym poza kontenerami szkła. Pełne tło `--surface`, tekst `--text`,
+ikona i opis zapewniają czytelność bez bocznych pasków. Panel nie zmienia
+położenia nagłówka ani kafelków. Po udanym zapisie pokazuje potwierdzenie
+przez 2,5 s; błąd lub konflikt nie mogą wywołać potwierdzenia sukcesu.
+Animacja postępu respektuje ograniczenie ruchu.

@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { MailCheck } from "lucide-react";
 import { api } from "../../shared/api/client";
@@ -55,17 +56,17 @@ export function EmailChangeConfirmation({
           {token === null ? "Adres e-mail został zmieniony" : "Potwierdź zmianę e-maila"}
         </h1>
         {token === null ? (
-          <p role="status">Od teraz możesz logować się nowym adresem. Pozostałe sesje zostały wylogowane.</p>
+          <FeedbackMessage tone="success">Od teraz możesz logować się nowym adresem. Pozostałe sesje zostały wylogowane.</FeedbackMessage>
         ) : valid ? (
           <form onSubmit={submit} aria-busy={busy}>
             <p>Potwierdź, aby przypisać nowy adres do zalogowanego konta.</p>
-            {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
+            {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
             <button className="button button-primary" disabled={busy}>
               {busy ? "Potwierdzanie…" : "Potwierdź zmianę adresu"}
             </button>
           </form>
         ) : (
-          <p role="alert">Link jest niepoprawny. Poproś o nowy link w Profilu.</p>
+          <FeedbackMessage tone="error">Link jest niepoprawny. Poproś o nowy link w Profilu.</FeedbackMessage>
         )}
         <button className="button button-secondary" disabled={busy} onClick={onBack}>
           Wróć do profilu

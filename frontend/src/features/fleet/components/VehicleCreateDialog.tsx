@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
@@ -408,9 +409,9 @@ export function VehicleCreateDialog({
               </div>
             </div>
             {error && (
-              <p className="form-error" role="alert">
+              <FeedbackMessage tone="error" className="form-error">
                 {error}
-              </p>
+              </FeedbackMessage>
             )}
             {sourceConflict && (
               <div className="fleet-notice" role="region" aria-label="Rozstrzygnięcie konfliktu ze źródłem WEBFLEET">
