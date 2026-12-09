@@ -38,19 +38,52 @@ import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorText } from "../../shared/components/ErrorText";
 
 type Preferences = ReturnType<typeof useDriverPreferences>;
-export function DriversPage() {
+export function DriversPage({
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+} = {}) {
   const { user } = useAuth();
-  return user ? <AccountDriversPage key={user.id} userId={user.id} /> : null;
+  return user ? (
+    <AccountDriversPage
+      key={user.id}
+      userId={user.id}
+      requestedDriverId={requestedDriverId}
+      onDriverRequestHandled={onDriverRequestHandled}
+    />
+  ) : null;
 }
-function AccountDriversPage({ userId }: { userId: string }) {
+function AccountDriversPage({
+  userId,
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  userId: string;
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+}) {
   const preferences = useDriverPreferences(userId);
   return (
     <DriverProvider customOrder={preferences.saved.order}>
-      <DriverWorkspace preferences={preferences} />
+      <DriverWorkspace
+        preferences={preferences}
+        requestedDriverId={requestedDriverId}
+        onDriverRequestHandled={onDriverRequestHandled}
+      />
     </DriverProvider>
   );
 }
-function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
+function DriverWorkspace({
+  preferences: p,
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  preferences: Preferences;
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+}) {
   const { user } = useAuth();
   const d = useDrivers();
   const canEdit = user?.role === "admin" || user?.role === "editor";
@@ -101,6 +134,11 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
     opener.current = document.activeElement as HTMLElement;
     setPanel({ id, mode });
   };
+  useEffect(() => {
+    if (!requestedDriverId) return;
+    setPanel({ id: requestedDriverId, mode: "view" });
+    onDriverRequestHandled?.();
+  }, [requestedDriverId, onDriverRequestHandled]);
   useLayoutEffect(() => {
     if (panel || !opener.current) return;
     const target = opener.current.isConnected
