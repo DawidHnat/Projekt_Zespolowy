@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api } from "../../../shared/api/client";
 import { DriverPicker } from "../../drivers/components/DriverPicker";
@@ -87,8 +88,8 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
       {base.driver?.historical_warning && <small>{base.driver.historical_warning}</small>}
       <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>
       {base.updated_at && <small>Ostatnia zmiana: {base.updated_by?.display_name ?? "Użytkownik"} · {modifiedTime(base.updated_at)}</small>}
-      {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
-      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
+      {notice && <FeedbackMessage tone="success" className="auth-notice">{notice}</FeedbackMessage>}
       {conflict && <section className="trip-conflict" aria-label="Konflikt edycji">
         <button className="button button-secondary" type="button" onClick={readLatest} disabled={busy}>Sprawdź bieżącą wersję</button>
         {latest && <>

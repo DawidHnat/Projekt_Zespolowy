@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { api, ApiError } from "../../../shared/api/client";
 import type {
@@ -181,9 +182,9 @@ export function DriverAssignments({
           </button>
         )}
       </div>
-      {error && <p role="alert"><ErrorText message={error} /></p>}
-      {notice && <p role="status">{notice}</p>}
-      {loading && <p role="status">Pobieranie przypisań…</p>}
+      {error && <FeedbackMessage tone="error"><ErrorText message={error} /></FeedbackMessage>}
+      {notice && <FeedbackMessage tone="success">{notice}</FeedbackMessage>}
+      {loading && <FeedbackMessage tone="info">Pobieranie przypisań…</FeedbackMessage>}
       {data && (
         <>
           {!data.items.length && <p>Brak przypisań w tym widoku.</p>}

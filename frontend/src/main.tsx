@@ -26,6 +26,7 @@ import "./shared/components/list-pagination.css";
 import "./shared/components/error-text.css";
 import "./app/build-version.css";
 import "./app/account-preferences.css";
+import "./shared/components/feedback-message.css";
 
 function AppErrorFallback() {
   return (
