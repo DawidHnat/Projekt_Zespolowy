@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -12,9 +13,17 @@ import {
   writeAccountPreference,
   type AccountPreference,
 } from "../../../shared/api/account-preferences";
-import { ApiError } from "../../../shared/api/client";
+import { api, ApiError } from "../../../shared/api/client";
+import { withErrorReference } from "../../../shared/api/error-reference";
 import { prepareLocalImage } from "../../../shared/media/local-image";
-import { readVehiclePhotos, saveVehiclePhoto, deleteVehiclePhoto } from "./vehicle-photo-store";
+import {
+  fromPhotoState,
+  notePhotoVersions,
+  photoErrorMessage,
+  photoUrls,
+  type PhotoKnowledge,
+  type PhotoState,
+} from "./vehicle-photo";
 import {
   normalizeLayoutConfig,
   cardSize,
@@ -139,12 +148,11 @@ function usePreferences(scope: string) {
     conflict: null,
   });
   const [saving, setSaving] = useState(false);
+  const [photoKnowledge, setPhotoKnowledge] = useState<Record<string, PhotoKnowledge>>({});
+  const [photoStates, setPhotoStates] = useState<Record<string, PhotoState>>({});
   const [orderRevision, setOrderRevision] = useState(0);
-  const [photos, setPhotos] = useState<Record<string, string>>({});
-  const [photosLoading, setPhotosLoading] = useState(true);
   const [photoError, setPhotoError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const urls = useRef(new Map<string, string>());
   const mounted = useRef(false);
   const operation = useRef(0);
   const revision = useRef(0);
@@ -300,84 +308,72 @@ function usePreferences(scope: string) {
 
   useEffect(() => {
     mounted.current = true;
-    let active = true;
-    readVehiclePhotos(scope)
-      .then((rows) => {
-        if (!active) return;
-        const next: Record<string, string> = {};
-        for (const { vehicleId, image } of rows) {
-          const url = URL.createObjectURL(image.blob);
-          urls.current.set(vehicleId, url);
-          next[vehicleId] = url;
-        }
-        setPhotos(next);
-      })
-      .catch(() => {
-        if (active)
-          setPhotoError(
-            "Zapisane zdjęcia są chwilowo niedostępne. Możesz dodać zdjęcie na tę sesję.",
-          );
-      })
-      .finally(() => {
-        if (active) setPhotosLoading(false);
-      });
     return () => {
-      active = false;
       mounted.current = false;
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      for (const url of urls.current.values()) URL.revokeObjectURL(url);
-      urls.current.clear();
     };
   }, [scope]);
 
+  const photos = useMemo(() => photoUrls(photoKnowledge), [photoKnowledge]);
+
+  const learnPhoto = (id: string, state: PhotoState | undefined) => {
+    if (!state || typeof state.version !== "number") return;
+    setPhotoStates(values => ({ ...values, [id]: state }));
+    setPhotoKnowledge(values => {
+      const current = values[id];
+      if (current && current.version > state.version) return values;
+      return { ...values, [id]: fromPhotoState(state) };
+    });
+  };
+
+  // The dialog reads the server state, so a pending check or rejection is visible to the editor.
+  const loadPhoto = async (id: string) => {
+    try {
+      const state = await api<{ photo: PhotoState }>(`/fleet/vehicles/${encodeURIComponent(id)}/documents`);
+      if (mounted.current) learnPhoto(id, state.photo);
+    } catch (error) {
+      if (mounted.current)
+        setPhotoError(withErrorReference("Nie można sprawdzić stanu zdjęcia. Spróbuj ponownie.", error));
+    }
+  };
+
   const upload = async (id: string, file: File) => {
-    if (busy || photosLoading) return;
+    if (busy) return;
     const revisionId = ++operation.current;
     setBusy(id);
     setPhotoError("");
     try {
       const image = await prepareLocalImage(file, 1024);
       if (!mounted.current || operation.current !== revisionId) return;
-      try {
-        await saveVehiclePhoto(scope, id, image);
-      } catch {
-        if (mounted.current)
-          setPhotoError(
-            "Zdjęcie działa w tej sesji, ale przeglądarka nie zapisała go na później.",
-          );
-      }
-      if (!mounted.current || operation.current !== revisionId) return;
-      const url = URL.createObjectURL(image.blob);
-      const previous = urls.current.get(id);
-      urls.current.set(id, url);
-      setPhotos((values) => ({ ...values, [id]: url }));
-      if (previous) URL.revokeObjectURL(previous);
+      const body = new FormData();
+      body.append("file", image.blob, "zdjecie.webp");
+      const state = await api<PhotoState>(`/fleet/vehicles/${encodeURIComponent(id)}/photo`, { method: "PUT", body });
+      if (!mounted.current) return;
+      learnPhoto(id, state);
     } catch (error) {
-      if (mounted.current)
-        setPhotoError(error instanceof Error ? error.message : "Nie udało się dodać zdjęcia.");
+      if (!mounted.current) return;
+      if (error instanceof ApiError)
+        setPhotoError(withErrorReference(photoErrorMessage(error.code, "Nie udało się zapisać zdjęcia. Poprzednie zdjęcie zostało zachowane."), error));
+      else setPhotoError(error instanceof Error ? error.message : "Nie udało się dodać zdjęcia.");
     } finally {
       if (mounted.current && operation.current === revisionId) setBusy(null);
     }
   };
 
   const remove = async (id: string) => {
-    if (busy || photosLoading) return;
+    if (busy) return;
     setBusy(id);
     setPhotoError("");
     try {
-      await deleteVehiclePhoto(scope, id);
+      const result = await api<{ ok: true; photo_version: number }>(
+        `/fleet/vehicles/${encodeURIComponent(id)}/photo`, { method: "DELETE" });
       if (!mounted.current) return;
-      const url = urls.current.get(id);
-      if (url) URL.revokeObjectURL(url);
-      urls.current.delete(id);
-      setPhotos((values) => {
-        const next = { ...values };
-        delete next[id];
-        return next;
-      });
-    } catch {
+      learnPhoto(id, { available: false, version: result.photo_version, status: "none" });
+    } catch (error) {
       if (mounted.current)
-        setPhotoError("Nie udało się usunąć zapisanego zdjęcia. Spróbuj ponownie.");
+        setPhotoError(withErrorReference(photoErrorMessage(
+          error instanceof ApiError ? error.code : undefined,
+          "Nie udało się usunąć zdjęcia. Spróbuj ponownie."), error));
     } finally {
       if (mounted.current) setBusy(null);
     }
@@ -385,8 +381,13 @@ function usePreferences(scope: string) {
 
   return {
     photos,
-    photosLoading,
+    photosLoading: false,
+    photoStates,
     photoError,
+    clearPhotoError: () => setPhotoError(""),
+    loadPhoto,
+    notePhotos: (seen: Array<{ id: string; photo_version?: number }>) =>
+      setPhotoKnowledge(values => notePhotoVersions(values, seen)),
     busy,
     upload,
     remove,
