@@ -8,6 +8,7 @@ import { DatePicker } from "../../../shared/components/DatePicker";
 import { ListPagination } from "../../../shared/components/ListPagination";
 import { useAuth } from "../../auth/AuthProvider";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
+import { formatDistance, missingDetails, rowDay } from "../model/mileage-row";
 import { initialPeriod, periodError } from "../model/mileage-period";
 import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
@@ -19,6 +20,24 @@ import { withErrorReference } from "../../../shared/api/error-reference";
 
 const kmFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
 const kilometres = (value: number | null) => value === null ? "Brak danych" : `${kmFormat.format(value)} km`;
+const tripTimeOfDay = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" });
+
+/** Day of the trip start in Europe/Warsaw, weekday and a text weekend label (SCRUM-81). */
+function TripRowDate({ start }: { start: string }) {
+  const day = rowDay(start);
+  return <span className="mileage-trip-date">
+    <strong title={day?.weekdayName}>{day ? `${day.weekday} ${day.date.slice(0, 5)}` : "Brak daty"}</strong>
+    <small>{tripTimeOfDay.format(new Date(start))}</small>
+    {day?.weekend && <span className="mileage-weekend">Weekend</span>}
+  </span>;
+}
+
+/** Purpose and named gaps; overlapping gaps are all listed, never an empty, unexplained row. */
+function TripRowGaps({ purpose, driver }: { purpose: string | null; driver: string | null | undefined }) {
+  const missing = missingDetails({ purpose, driver });
+  const text = [purpose?.trim(), ...missing].filter(Boolean).join(" · ");
+  return <small className={missing.length ? "mileage-missing" : ""}>{text}</small>;
+}
 
 export function MileagePage() {
   const [initial] = useState(() => initialPeriod());
@@ -145,12 +164,11 @@ export function MileagePage() {
             {data.items.map(trip => <li key={trip.id}>
               <button className="mileage-trip-row" type="button" aria-pressed={selected === trip.id}
                 disabled={dirty && selected !== trip.id} onClick={() => setSelected(trip.id)}>
-                <span className="mileage-trip-date"><strong>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "short" }).format(new Date(trip.start_at))}</strong>
-                  <small>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" }).format(new Date(trip.start_at))}</small></span>
+                <TripRowDate start={trip.start_at} />
                 <span className="mileage-trip-route"><strong>{trip.start_address || "Brak miejsca rozpoczęcia"}</strong>
                   <span>→ {trip.end_address || "Brak miejsca zakończenia"}</span>
-                  <small className={trip.annotation.purpose ? "" : "mileage-missing"}>{trip.annotation.purpose || "Brak celu"}{!trip.driver_id && " · Brak kierowcy"}</small></span>
-                <strong className="mileage-trip-distance">{kilometres(trip.distance_km)}</strong>
+                  <TripRowGaps purpose={trip.annotation.purpose} driver={trip.annotation.driver?.display_name ?? trip.driver_id} /></span>
+                <strong className={`mileage-trip-distance${trip.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(trip.distance_km)}</strong>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
             </li>)}
