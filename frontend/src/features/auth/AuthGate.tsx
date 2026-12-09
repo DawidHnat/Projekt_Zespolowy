@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { LockKeyhole, ArrowRight } from "lucide-react";
 import { Brand } from "../../shared/components/Brand";
 import { useDashboardPreferences } from "../../app/preferences";
@@ -9,6 +9,7 @@ import { activationTokenFromHash, emailTokenFromHash, resetTokenFromHash } from 
 import { api } from "../../shared/api/client";
 import { authErrorMessage } from "./auth-error";
 import { ErrorText } from "../../shared/components/ErrorText";
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 
 export function AuthGate({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -19,6 +20,9 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [forgot, setForgot] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const failure = useRef<HTMLDivElement>(null);
+  const recoveryRequest = useRef<AbortController | null>(null);
   const [activated, setActivated] = useState(false);
   const [emailConfirmed, setEmailConfirmed] = useState(false);
   const [emailToken, setEmailToken] = useState(() => emailTokenFromHash(window.location.hash));
@@ -28,8 +32,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [resetToken, setResetToken] = useState(() =>
     resetTokenFromHash(window.location.hash),
   );
+  const currentError = error || (!forgot && !notice ? auth.error : null);
+  useEffect(() => {
+    if (notice) feedback.current?.scrollIntoView({ block: "nearest" });
+    else if (currentError) failure.current?.scrollIntoView({ block: "nearest" });
+  }, [notice, currentError]);
   useEffect(() => {
     const read = () => {
+      recoveryRequest.current?.abort();
+      setBusy(false);
+      setNotice(null);
+      setError(null);
       const nextEmailToken = emailTokenFromHash(window.location.hash);
       setResetToken(resetTokenFromHash(window.location.hash));
       setActivationToken(activationTokenFromHash(window.location.hash));
@@ -43,7 +56,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
       }
     };
     window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    return () => {
+      recoveryRequest.current?.abort();
+      window.removeEventListener("hashchange", read);
+    };
   }, []);
   const leaveReset = () => {
     history.replaceState(
@@ -76,7 +92,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         <section className="login-card">
           <Brand />
           <h1>Konto zostało aktywowane</h1>
-          <p role="status">Nowe konto ma już własne hasło.</p>
+          <FeedbackMessage tone="success">Nowe konto ma już własne hasło.</FeedbackMessage>
           <button className="button button-primary" onClick={() => setActivated(false)}>
             Wróć do aplikacji
           </button>
@@ -124,26 +140,34 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (auth.user) return children;
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError(null);
+    setNotice(null);
+    const controller = new AbortController();
+    recoveryRequest.current = controller;
     try {
       if (forgot) {
         await api(
           "/auth/password/request",
-          { method: "POST", body: JSON.stringify({ username }) },
+          { method: "POST", body: JSON.stringify({ username }), signal: controller.signal },
           false,
         );
+        if (controller.signal.aborted) return;
         setNotice(
-          "Jeśli konto ma skonfigurowany adres e-mail, otrzymasz link do zmiany hasła.",
+          "Przyjęliśmy prośbę o zmianę hasła. Jeśli konto ma przypisany adres e-mail, sprawdź skrzynkę i folder spam.",
         );
       } else await auth.login(username, password);
     } catch (err) {
+      if (controller.signal.aborted) return;
       setError(authErrorMessage(err, {
         VALIDATION_ERROR: forgot ? "Sprawdź wpisany login." : "Sprawdź login i hasło.",
       }));
     } finally {
-      setPassword("");
-      setBusy(false);
+      if (!controller.signal.aborted) {
+        setPassword("");
+        setBusy(false);
+      }
     }
   };
   return (
@@ -181,11 +205,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 ? "Użyj dotychczasowego loginu lub adresu e-mail."
                 : "Zaloguj się za pomocą loginu lub adresu e-mail."}
           </p>
-          {notice && (
-            <p className="auth-notice" role="status">
-              {notice}
-            </p>
-          )}
           {auth.loading ? (
             <p className="login-loading" role="status">Sprawdzanie sesji…</p>
           ) : (
@@ -195,9 +214,14 @@ export function AuthGate({ children }: { children: ReactNode }) {
                 <input
                   autoComplete="username"
                   required
+                  disabled={busy}
                   maxLength={forgot ? 100 : 254}
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setNotice(null);
+                    setError(null);
+                  }}
                 />
               </label>
               {!forgot && (
@@ -207,24 +231,29 @@ export function AuthGate({ children }: { children: ReactNode }) {
                     type="password"
                     autoComplete="current-password"
                     required
+                    disabled={busy}
                     maxLength={1024}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
                 </label>
               )}
-              {(error || auth.error) && (
-                <p className="form-error" role="alert">
-                  <ErrorText message={error || auth.error || ""} />
-                </p>
+              {currentError && (
+                <div ref={failure}>
+                  <FeedbackMessage tone="error"><ErrorText message={currentError} /></FeedbackMessage>
+                </div>
               )}
-              <button className="button login-submit" disabled={busy}>
+              <button className="button login-submit" disabled={busy} aria-describedby={notice ? "auth-feedback" : undefined}>
                 {busy ? "Proszę czekać…" : forgot ? "Wyślij link" : "Zaloguj się"}
                 <ArrowRight size={18} aria-hidden="true" />
               </button>
+              <div id="auth-feedback" className="auth-feedback" ref={feedback} role="status" aria-live="polite" aria-atomic="true">
+                {notice && <FeedbackMessage tone="success" announce={false}>{notice}</FeedbackMessage>}
+              </div>
               <button
                 type="button"
                 className="logout-button"
+                disabled={busy}
                 onClick={() => {
                   setForgot(!forgot);
                   setError(null);
@@ -234,7 +263,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
               >
                 {forgot ? "Wróć do logowania" : "Nie pamiętam hasła"}
               </button>
-              {auth.error && (
+              {auth.error && !forgot && (
                 <button
                   type="button"
                   className="button button-secondary"

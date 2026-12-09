@@ -1,4 +1,5 @@
-import { Check, Grip, Plus, RotateCcw } from "lucide-react";
+import type { Ref } from "react";
+import { Check, Grip, Plus, RotateCcw, SlidersHorizontal } from "lucide-react";
 
 type LayoutEditorControlsProps = {
   title: string;
@@ -8,12 +9,15 @@ type LayoutEditorControlsProps = {
   onCancel: () => void;
   onReset: () => void;
   onWidgets?: () => void;
+  onOptions?: () => void;
+  editButtonRef?: Ref<HTMLButtonElement>;
+  optionsButtonRef?: Ref<HTMLButtonElement>;
   disabled?: boolean;
   saving?: boolean;
 };
 
 export function LayoutEditorControls({
-  title, editing, onEdit, onSave, onCancel, onReset, onWidgets, disabled = false, saving = false,
+  title, editing, onEdit, onSave, onCancel, onReset, onWidgets, onOptions, editButtonRef, optionsButtonRef, disabled = false, saving = false,
 }: LayoutEditorControlsProps) {
   return (
     <div
@@ -23,6 +27,12 @@ export function LayoutEditorControls({
     >
       {editing ? (
         <>
+          {onOptions && (
+            <button ref={optionsButtonRef} className="icon-button" aria-label="Opcje kafelków"
+              title="Opcje kafelków" aria-haspopup="dialog" onClick={onOptions} disabled={disabled || saving}>
+              <SlidersHorizontal size={19} aria-hidden="true" />
+            </button>
+          )}
           {onWidgets && (
             <button
               className="icon-button"
@@ -52,6 +62,7 @@ export function LayoutEditorControls({
         </>
       ) : (
         <button
+          ref={editButtonRef}
           className="button button-primary layout-edit-trigger"
           aria-label="Edytuj układ"
           title="Edytuj układ"
