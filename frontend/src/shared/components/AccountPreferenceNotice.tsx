@@ -1,6 +1,9 @@
-import { FeedbackMessage } from "./FeedbackMessage";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, LoaderCircle } from "lucide-react";
 import type { AccountPreference } from "../api/account-preferences";
 import { ErrorText } from "./ErrorText";
+import { FeedbackMessage } from "./FeedbackMessage";
 
 type Props<T> = {
   title: string;
@@ -27,10 +30,32 @@ export function AccountPreferenceNotice<T>({
   onReload,
   onOverwrite,
 }: Props<T>) {
+  const [saved, setSaved] = useState(false);
+  const wasSaving = useRef(false);
+  useEffect(() => {
+    if (saving || loading || error || conflict) {
+      setSaved(false);
+      wasSaving.current = saving;
+      return;
+    }
+    if (wasSaving.current) {
+      wasSaving.current = false;
+      setSaved(true);
+      const timeout = window.setTimeout(() => setSaved(false), 2500);
+      return () => window.clearTimeout(timeout);
+    }
+  }, [saving, loading, error, conflict]);
+  const completed = saved && !saving && !loading && !error && !conflict;
   return (
     <div className="account-preference-notice">
-      {loading && <p role="status">Pobieranie zapisanych ustawień: {title}…</p>}
-      {saving && <p role="status">Zapisywanie ustawień {title} na koncie…</p>}
+      {(loading || saving || completed) && createPortal(
+        <div className="preference-progress" data-completed={completed || undefined} role="status" aria-live="polite">
+          <span className="preference-progress-icon">{completed ? <Check size={20} aria-hidden="true" /> : <LoaderCircle size={20} aria-hidden="true" />}</span>
+          <span><strong>{completed ? "Ustawienia zapisane" : saving ? "Zapisywanie ustawień…" : "Wczytywanie ustawień…"}</strong>
+            <span>{title} · {completed ? "Zmiany są już na Twoim koncie." : saving ? "Zachowujemy zmiany na Twoim koncie." : "Pobieramy Twój zapisany układ."}</span>
+          </span>
+        </div>, document.body
+      )}
       {error && (
         <FeedbackMessage tone="error">
           <p><ErrorText message={error} /></p>
