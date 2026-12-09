@@ -102,7 +102,7 @@ async function fleet(page: Page, legacy = false) {
   }
   await expect(card(page, 1)).toBeVisible();
   await expect(search(page)).toBeEnabled();
-  return { key, add, mapRequests };
+  return { key, add, mapRequests, vehicles };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -113,8 +113,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heights and migration keeps photos", async ({ page }) => {
-  await fleet(page, true);
+  const { vehicles } = await fleet(page, true);
   await expect(card(page, 1)).toHaveCSS("height", "500px");
+  // Synthetic vehicles exist only in the mocked list, so their shared photo API is mocked too.
+  let photoVersion = 0;
+  // A fixed valid 1x1 PNG stands in for the stored photo of the synthetic vehicle.
+  const photoBody = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQyVsBAAIMAUNPmq6sAAAAAElFTkSuQmCC", "base64");
+  await page.route(/\/api\/v1\/fleet\/vehicles\/[^/]+\/(photo|photo\/content|documents)(\?.*)?$/, async route => {
+    const url = new URL(route.request().url());
+    const state = { available: photoVersion > 0, version: photoVersion, status: photoVersion ? "clean" : "none", code: null,
+      mime_type: photoVersion ? "image/webp" : null, size_bytes: null, width_px: null, height_px: null, updated_at: null };
+    if (url.pathname.endsWith("/photo/content"))
+      return photoVersion ? route.fulfill({ contentType: "image/png", body: photoBody }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
+    if (url.pathname.endsWith("/documents"))
+      return route.fulfill({ json: { vehicle_id: id(1), card_version: 1, inspection_due_on: null, insurance_due_on: null,
+        limits: { max_file_bytes: 10485760, max_files_per_kind: 3, photo_max_edge_px: 1024 }, photo: state, items: [] } });
+    if (route.request().method() === "PUT") {
+      photoVersion += 1;
+      // The mocked list reports the new shared photo version, like the real API.
+      vehicles[0].photo_version = photoVersion;
+      return route.fulfill({ json: { ...state, available: true, version: photoVersion, status: "clean" } });
+    }
+    return route.fallback();
+  });
   await card(page, 1).getByRole("button", { name: `Zdjęcie: ${name(1)}`, exact: true }).click();
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas"); canvas.width = 8; canvas.height = 8;
