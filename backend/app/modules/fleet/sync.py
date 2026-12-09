@@ -336,10 +336,32 @@ def sync_once(
             connection.commit()
 
 
+async def _wait_for_next_cycle(interval: float, stop_event: asyncio.Event | None) -> bool:
+    if stop_event is None:
+        await asyncio.sleep(interval)
+        return True
+    try:
+        await asyncio.wait_for(stop_event.wait(), timeout=interval)
+        return False
+    except TimeoutError:
+        return not stop_event.is_set()
+
+
 async def sync_worker(
-    engine, settings, interval, *, stale_seconds=DEFAULT_STALE_SECONDS, metrics=None
+    engine,
+    settings,
+    interval,
+    *,
+    stale_seconds=DEFAULT_STALE_SECONDS,
+    metrics=None,
+    stop_event: asyncio.Event | None = None,
+    on_heartbeat=None,
+    max_cycles: int | None = None,
 ):
-    while True:
+    cycles = 0
+    while stop_event is None or not stop_event.is_set():
+        if on_heartbeat is not None:
+            on_heartbeat("active")
         with bind_correlation_id(None), bind_metrics(metrics):
             try:
                 result = await asyncio.to_thread(
@@ -353,4 +375,10 @@ async def sync_worker(
                     log_sync_failure("SOURCE_DEGRADED")
             except Exception:
                 log_sync_failure("SYNC_INTERNAL_ERROR")
-        await asyncio.sleep(interval)
+        if on_heartbeat is not None:
+            on_heartbeat("active")
+        cycles += 1
+        if max_cycles is not None and cycles >= max_cycles:
+            break
+        if not await _wait_for_next_cycle(interval, stop_event):
+            break

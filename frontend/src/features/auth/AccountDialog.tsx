@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Mail, X } from "lucide-react";
 import { ApiError, api } from "../../shared/api/client";
@@ -185,8 +186,8 @@ export function AccountDialog({
             </select>
           </label>}
         </fieldset>
-        {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
-        {notice && <p className="auth-notice" role="status">{notice}</p>}
+        {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
+        {notice && <FeedbackMessage tone="success" className="auth-notice">{notice}</FeedbackMessage>}
         {saved?.status === "pending" && (
           <div className="account-invite">
             <div>

@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { KeyRound, LogOut, UserRound } from "lucide-react";
 import { api } from "../../shared/api/client";
@@ -61,10 +62,10 @@ export function ProfilePage() {
     catch (err) { setLogoutError(profileError(err)); setBusy(false); }
   };
   if (loading) return <section className="widget profile-card" role="status">Pobieranie profilu…</section>;
-  if (loadError || !profile) return <section className="widget profile-card" role="alert">
+  if (loadError || !profile) return <FeedbackMessage tone="error" className="widget profile-card">
     <p><ErrorText message={loadError || "Nie można pobrać profilu."} /></p>
     <button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button>
-  </section>;
+  </FeedbackMessage>;
   return <div className="profile-page">
     <section className="widget profile-card profile-identity" aria-labelledby={`${id}-identity`}>
       <h2 id={`${id}-identity`}><UserRound size={20} aria-hidden="true" /> Dane konta</h2>
@@ -92,15 +93,15 @@ export function ProfilePage() {
         <label htmlFor={`${id}-confirm`}>Powtórz nowe hasło</label>
         <input id={`${id}-confirm`} type="password" autoComplete="new-password" required minLength={12} maxLength={1024}
           disabled={busy} value={confirmation} onChange={e => setConfirmation(e.target.value)} />
-        {error && <p className="profile-error" role="alert"><ErrorText message={error} /></p>}
-        {notice && <p className="profile-success" role="status">{notice}</p>}
+        {error && <FeedbackMessage tone="error" className="profile-error"><ErrorText message={error} /></FeedbackMessage>}
+        {notice && <FeedbackMessage tone="success" className="profile-success">{notice}</FeedbackMessage>}
         <button className="button button-primary" disabled={busy}>{busy ? "Proszę czekać…" : "Zmień hasło"}</button>
       </form>
     </section>
     <section className="widget profile-card" aria-labelledby={`${id}-sessions`}>
       <h2 id={`${id}-sessions`}><LogOut size={20} aria-hidden="true" /> Aktywne sesje</h2>
       <p>Wyloguj wszystkie urządzenia, także to, z którego teraz korzystasz. Do kolejnego logowania będzie potrzebne hasło.</p>
-      {logoutError && <p className="profile-error" role="alert"><ErrorText message={logoutError} /></p>}
+      {logoutError && <FeedbackMessage tone="error" className="profile-error"><ErrorText message={logoutError} /></FeedbackMessage>}
       {confirmLogout ? <div className="profile-confirm" aria-label="Potwierdzenie wylogowania wszystkich sesji">
         <p>Czy wylogować wszystkie sesje tego konta?</p>
         <div className="profile-actions">
