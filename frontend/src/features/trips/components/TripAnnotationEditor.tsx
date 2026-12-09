@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api } from "../../../shared/api/client";
+import { DriverPicker } from "../../drivers/components/DriverPicker";
 import { annotationDraft, annotationError, annotationValidation, type Annotation, type Trip } from "../model/annotations";
 import { ErrorText } from "../../../shared/components/ErrorText";
 
@@ -21,7 +22,11 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
   const [notice, setNotice] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [latest, setLatest] = useState<Annotation | null>(null);
-  const dirty = draft.purpose !== (base.purpose ?? "") || draft.description !== (base.description ?? "");
+  const [driverName, setDriverName] = useState<string | null>(trip.annotation.driver?.display_name ?? null);
+  const dirty =
+    draft.purpose !== (base.purpose ?? "") ||
+    draft.description !== (base.description ?? "") ||
+    (draft.driver_id ?? "") !== (base.driver_id ?? "");
   useEffect(() => {
     onDirty(dirty || busy);
     return () => onDirty(false);
@@ -40,9 +45,16 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
     setBusy(true); setError(null); setNotice(null);
     try {
       const saved = await api<Annotation>(`/trips/${encodeURIComponent(trip.id)}/annotation`, {
-        method: "PATCH", body: JSON.stringify({ ...draft, version: base.version }),
+        method: "PATCH",
+        body: JSON.stringify({
+          purpose: draft.purpose,
+          description: draft.description,
+          // An unchanged (possibly inactive) historical driver is not sent again.
+          ...((draft.driver_id ?? "") !== (base.driver_id ?? "") ? { driver_id: draft.driver_id || null } : {}),
+          version: base.version,
+        }),
       });
-      setBase(saved); setDraft(annotationDraft(saved)); onSaved(saved);
+      setBase(saved); setDraft(annotationDraft(saved)); setDriverName(saved.driver?.display_name ?? null); onSaved(saved);
       setNotice("Cel i opis zostały zapisane.");
     } catch (err) {
       setError(annotationError(err));
@@ -69,6 +81,10 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
       <label htmlFor={`${id}-description`}>Opis przejazdu <span>do 2000 znaków</span></label>
       <textarea id={`${id}-description`} rows={4} maxLength={2000} value={draft.description} readOnly={!canEdit || busy}
         onChange={e => { setDraft({ ...draft, description: e.target.value }); setNotice(null); }} />
+      <DriverPicker label="Kierowca w ewidencji (opcjonalnie)" disabled={!canEdit || busy} emptyLabel="Brak wskazanego kierowcy"
+        selected={draft.driver_id ? { id: draft.driver_id, name: driverName ?? "Wybrany kierowca" } : null}
+        onSelect={value => { setDraft({ ...draft, driver_id: value?.id ?? "" }); setDriverName(value?.name ?? null); setNotice(null); }} />
+      {base.driver?.historical_warning && <small>{base.driver.historical_warning}</small>}
       <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>
       {base.updated_at && <small>Ostatnia zmiana: {base.updated_by?.display_name ?? "Użytkownik"} · {modifiedTime(base.updated_at)}</small>}
       {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
@@ -90,7 +106,7 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
         <button className="button button-primary" disabled={!dirty || busy || conflict}>{busy ? "Proszę czekać…" : "Zapisz cel i opis"}</button>
         <button className="button button-secondary" type="button" disabled={busy || !dirty} onClick={() => {
           const value = latest ?? base;
-          setBase(value); setDraft(annotationDraft(value)); onSaved(value);
+          setBase(value); setDraft(annotationDraft(value)); setDriverName(value.driver?.display_name ?? null); onSaved(value);
           setConflict(false); setLatest(null); setError(null); setNotice("Odrzucono niezapisane zmiany.");
         }}>Anuluj zmiany</button>
       </div>}
