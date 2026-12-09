@@ -51,6 +51,12 @@ export type VehiclePhotoState = { "available": boolean; "version": number; "stat
 export type VehicleDocumentItem = { "id": string; "vehicle_id": string; "kind": "inspection" | "insurance"; "name": string; "mime_type": "application/pdf" | "image/jpeg" | "image/png"; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "code": string | null; "version": number; "created_at": string; "updated_at": string; };
 export type VehicleDocumentsState = { "vehicle_id": string; "card_version": number; "inspection_due_on": string | null; "insurance_due_on": string | null; "limits": VehicleDocumentLimits; "photo": VehiclePhotoState; "items": Array<VehicleDocumentItem>; };
 export type VehiclePhotoDeleteResult = { "ok": true; "photo_version": number; };
+export type OilService = { "vehicle_id": string; "name": string; "license_plate": string | null; "version": number; "interval_km": number; "interval_days": number; "current_odometer_km": number | null; "last_service_odometer_km": number | null; "next_service_odometer_km": number | null; "used_km": number | null; "used_days": number | null; "remaining_km": number | null; "remaining_days": number | null; "last_service_day": string | null; "next_service_day": string | null; "observed_at": string | null; "odometer_warning": null | "missing_odometer" | "stale_odometer" | "before_service"; "status": "unconfigured" | "in_time" | "due" | "overdue" | "insufficient_data"; };
+export type OilChange = { "id": string; "performed_day": string; "odometer_km": number; "scope": "oil"; "author": string; "recorded_at": string; };
+export type OilMutationResult = { "version": number; };
+export type OilServiceList = { "items": Array<OilService>; "total": number; "page": number; "page_size": number; };
+export type OilHistory = { "items": Array<OilChange>; "total": number; "page": number; "page_size": number; };
+export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 export type VehicleLicenseRequirement = { "status": "determined" | "unverified"; "required_category": string | null; "accepted_categories": Array<string>; "reason": string | null; "source": "override" | "vehicle_type" | "passenger_seats" | "dmc" | "missing"; };
 export type AnnotationDriver = { "id": string; "display_name": string; "historical_warning"?: string | null; };
 export type AssignmentCompatibility = { "status": "compatible" | "incompatible" | "unverified"; "reason": string; "reasons": Array<string>; "required_category": string | null; "accepted_categories": Array<string>; "message": string; "historical_warning": string | null; };
@@ -60,7 +66,6 @@ export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type"
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
-export type VehicleOrder = { "ids": Array<string>; "editable": boolean; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -103,14 +108,19 @@ export type Responses = {
   "GET /analytics/usage": UsagePeriod;
   "GET /observability/metrics": ObservabilityMetrics;
   "GET /fleet/vehicles/{id}/documents": VehicleDocumentsState;
-  "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "PATCH /fleet/vehicles/{id}/documents/dates": VehicleDocumentsState;
   "POST /fleet/vehicles/{id}/documents": VehicleDocumentItem;
   "PUT /fleet/vehicles/{id}/documents/{document_id}": VehicleDocumentItem;
   "DELETE /fleet/vehicles/{id}/documents/{document_id}": OkResponse;
   "PUT /fleet/vehicles/{id}/photo": VehiclePhotoState;
   "DELETE /fleet/vehicles/{id}/photo": VehiclePhotoDeleteResult;
+  "GET /maintenance/oil": OilServiceList;
+  "GET /maintenance/oil/{vehicle_id}/history": OilHistory;
+  "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
+  "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
+  "GET /maintenance/oil/{vehicle_id}": OilService;
+  "GET /fleet/vehicle-order": VehicleOrder;
+  "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "GET /audit/actors": AuditActorList;
   "GET /audit/events": AuditEventList;
-  "GET /fleet/vehicle-order": VehicleOrder;
 };
