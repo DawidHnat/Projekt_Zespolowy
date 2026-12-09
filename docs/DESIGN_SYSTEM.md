@@ -615,6 +615,16 @@ Suwak i strzałki są alternatywą dla przeciągania; różne rozmiary są opisa
 Dialog chroni niezapisany formularz/wybór auta przy zamknięciu, a Escape
 i powrót fokusu są objęte E2E. Odbiór Safari i niezależny QA należą do SCRUM-54.
 
+### Wiersz ewidencji — SCRUM-81
+
+`trips/model/mileage-row.ts` formatuje wiersz ewidencji: `rowDay` (data kalendarzowa
+`YYYY-MM-DD` bez przesunięcia strefy albo znacznik czasu jako dzień Europe/Warsaw,
+polski skrót dnia tygodnia, `weekend`), `formatDistance` („Brak dystansu”, nigdy
+„0 km” dla braku) i `missingDetails` („Brak celu”, „Brak kierowcy”, braki mogą się
+nakładać). Sobota i niedziela mają tekstową etykietę `.mileage-weekend` w tonie
+`--warning` — to oznaczenie, nie błąd; kolor nie jest jedyną informacją. SCRUM-71
+używa tych samych helperów w nowym wierszu ewidencji.
+
 ### Ewidencja przebiegu — SCRUM-186
 
 Filtry są jednym kompaktowym panelem: zwijany VehiclePicker z wyszukiwaniem
