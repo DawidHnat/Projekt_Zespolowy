@@ -66,11 +66,15 @@ const VehicleCard = memo(function VehicleCard({
       style={{ width: current.width, height: current.height }}
       aria-label={`Kafelek ${v.name}`}
       onClick={(e) => {
-        if (
-          p.editing &&
-          !(e.target as Element).closest("button, a, input, select, label")
-        )
-          p.toggle(v.id);
+        const target = e.target as Element;
+        if (target.closest("button, a, input, select, label, textarea")) return;
+        if (p.editing) p.toggle(v.id);
+        else {
+          // Pointer shortcut; keyboard users get the same action from the name button.
+          // Focus moves to that button first so closing the profile returns there.
+          e.currentTarget.querySelector<HTMLButtonElement>(".vehicle-tile-open")?.focus();
+          f.inspect(v.id);
+        }
       }}
     >
       {order && <div className="vehicle-order-controls" role="group" aria-label={`Kolejność: ${v.name}`}>
@@ -106,7 +110,13 @@ const VehicleCard = memo(function VehicleCard({
       <div className="vehicle-tile-body">
         <header>
           <div>
-            <h2 title={v.name}>{v.name}</h2>
+            <h2 title={v.name}>
+              {p.editing ? v.name : (
+                <button type="button" className="vehicle-tile-open" onClick={() => f.inspect(v.id)}>
+                  {v.name}
+                </button>
+              )}
+            </h2>
             <span>
               {v.license_plate || v.number || "Brak rejestracji"}
               {v.origin === "manual" ? " · Ręczny" : ""}
@@ -229,7 +239,7 @@ export function VehicleCardsPage() {
       if (!controller.signal.aborted) setOrderError("Nie udało się pobrać kolejności. Spróbuj ponownie.");
     });
     return () => controller.abort();
-  }, [p.sort, orderRetry]);
+  }, [p.sort, orderRetry, f.list?.total]);
   const fullOrder = orderIds ? [...new Set([...p.order.filter(id => orderIds.includes(id)), ...orderIds])] : [];
   const move = (id: string, target: string) => {
     if (id === target || !fullOrder.includes(id) || !fullOrder.includes(target)) return;
@@ -300,8 +310,7 @@ export function VehicleCardsPage() {
             układ, aby zaznaczyć kafelki i wspólnie zmienić ich rozmiar.
           </span>
           <span>
-            Zdjęcia: tylko na tym urządzeniu i w tej przeglądarce. Układ
-            zapisujesz na swoim koncie.
+            Zdjęcia są wspólne dla osób z dostępem do pojazdu. Układ i kolejność zapisujesz na swoim koncie.
           </span>
         </div>
       </div>

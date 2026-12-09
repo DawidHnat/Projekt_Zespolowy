@@ -3,6 +3,8 @@ import { useEffect, useRef } from "react";
 import { Camera, X, Trash2 } from "lucide-react";
 import type { Vehicle } from "../model/types";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
+import { photoStatusText } from "../model/vehicle-photo";
+import { useAuth } from "../../auth/AuthProvider";
 import { VehiclePhoto } from "./VehiclePhoto";
 
 export function VehiclePhotoDialog({
@@ -14,10 +16,20 @@ export function VehiclePhotoDialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const p = useVehiclePreferences();
+  const { user } = useAuth();
+  const canEdit = user?.role === "admin" || user?.role === "editor";
+  const vehicleId = vehicle?.id;
+  const { loadPhoto, clearPhotoError } = p;
   useEffect(() => {
     if (vehicle && !ref.current?.open) ref.current?.showModal();
     if (!vehicle) ref.current?.close();
   }, [vehicle]);
+  useEffect(() => {
+    if (!vehicleId) return;
+    clearPhotoError();
+    void loadPhoto(vehicleId);
+    // Load once per opened vehicle; the functions come from the same provider.
+  }, [vehicleId]); 
   return (
     <dialog
       ref={ref}
@@ -46,13 +58,17 @@ export function VehiclePhotoDialog({
               To samo zdjęcie zobaczysz na kafelku i jako znacznik na mapie.
             </p>
             <p>
-              Tylko na tym urządzeniu i w tej przeglądarce, dla Twojego konta.
-              Zdjęcie nie jest wysyłane na serwer ani współdzielone z zespołem.
+              Zdjęcie jest zapisane w Fleet-Flow i widzą je wszyscy użytkownicy
+              z dostępem do floty, na każdym urządzeniu.
             </p>
-            <label className="button button-primary photo-upload">
+            {photoStatusText(p.photoStates[vehicle.id] ?? null) && (
+              <p role="status">{photoStatusText(p.photoStates[vehicle.id] ?? null)}</p>
+            )}
+            {!canEdit && <p>Masz dostęp tylko do odczytu. Zdjęcie zmienia Administrator lub Kierownik floty.</p>}
+            {canEdit && <label className="button button-primary photo-upload">
               <Camera size={17} />
               {p.busy === vehicle.id
-                ? "Przygotowywanie…"
+                ? "Zapisywanie…"
                 : p.photos[vehicle.id]
                   ? "Zmień zdjęcie"
                   : "Dodaj zdjęcie"}
@@ -67,8 +83,8 @@ export function VehiclePhotoDialog({
                   if (file) void p.upload(vehicle.id, file);
                 }}
               />
-            </label>
-            {p.photos[vehicle.id] && (
+            </label>}
+            {canEdit && p.photos[vehicle.id] && (
               <button
                 className="button button-secondary"
                 disabled={!!p.busy || p.photosLoading}
@@ -84,8 +100,9 @@ export function VehiclePhotoDialog({
               </FeedbackMessage>
             )}
             <small>
-              JPG, PNG lub WebP · do 10 MB. Zdjęcie zapisuje się od razu.
-              Wyczyszczenie danych przeglądarki usuwa lokalne zdjęcie.
+              JPG, PNG lub WebP · do 10 MB. Przed zapisem zdjęcie jest
+              zmniejszane do 1024 px i sprawdzane przez kontrolę bezpieczeństwa.
+              Odrzucona zmiana nie usuwa poprzedniego zdjęcia.
             </small>
           </div>
           <footer className="widget-settings-footer">
