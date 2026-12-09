@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useState, type FormEvent } from "react";
 import { LockKeyhole } from "lucide-react";
 import { api } from "../../shared/api/client";
@@ -91,20 +92,20 @@ export function PasswordResetForm({
                 : "Co najmniej 12 znaków. Po zmianie wszystkie wcześniejsze sesje wygasną."}
             </small>
             {error && (
-              <p role="alert" className="form-error">
+              <FeedbackMessage tone="error" className="form-error">
                 <ErrorText message={error} />
-              </p>
+              </FeedbackMessage>
             )}
             <button className="button button-primary" disabled={busy}>
               {busy ? "Zapisywanie…" : activation ? "Aktywuj konto" : "Zapisz nowe hasło"}
             </button>
           </form>
         ) : (
-          <p role="alert">
+          <FeedbackMessage tone="error">
             {activation
               ? "Ten link jest niepoprawny. Poproś administratora o nowe zaproszenie."
               : "Ten link jest niepoprawny. Poproś o nowy na ekranie logowania."}
-          </p>
+          </FeedbackMessage>
         )}
         <button className="button button-secondary" onClick={onCancel}>
           Wróć
