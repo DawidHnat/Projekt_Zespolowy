@@ -45,7 +45,7 @@
 }
 .vehicle-details-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 5px;
   margin: 0 24px;
@@ -90,15 +90,15 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
-.vehicle-details-pending {
-  display: block;
-  width: fit-content;
-  margin: 0 auto;
-  font-size: 10px;
-  color: var(--muted);
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 20px;
+/* Kierowcy i historia zmian w karcie pojazdu (SCRUM-59/87/88). */
+.vehicle-driver-history,
+.vehicle-audit-history {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.vehicle-driver-history > .button {
+  justify-self: start;
 }
 .vehicle-details-loading {
   min-height: 220px;
@@ -142,8 +142,42 @@
   }
 }
 
+/* SCRUM-59: document terms and scans. */
+.vehicle-documents,
+.vehicle-documents section { display: grid; gap: 12px; min-width: 0; }
+.vehicle-documents section { padding-top: 14px; border-top: 1px solid var(--border); }
+.vehicle-documents :is(h3, h4, p) { margin: 0; }
+.vehicle-documents .document-overdue { color: var(--danger); }
+.document-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.document-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.document-list li > div:first-child { display: grid; gap: 2px; flex: 1 1 12rem; min-width: 0; }
+.document-list :is(strong, span, p) { overflow-wrap: anywhere; }
+.document-list span { color: var(--muted); font-size: 11px; }
+.document-actions { display: flex; gap: 6px; }
+.document-confirm { display: grid; gap: 8px; flex: 1 1 100%; }
+.document-file { position: relative; justify-self: start; cursor: pointer; }
+.document-file input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
+.document-file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.document-file[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+
 /* A workspace for the selected vehicle rather than a small settings dialog. */
 .widget-settings-dialog.vehicle-details-dialog { width: min(1120px, calc(100vw - 40px)); max-width: none; background: var(--surface); }
+/* The glass chrome rule has higher specificity than the base dialog surface.
+   Keep a long data card opaque so the page behind it never competes with text. */
+:root[data-material] .widget-settings-dialog.vehicle-details-dialog {
+  background: var(--surface);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 .vehicle-details-header { padding: 30px 32px; gap: 24px; }
 .vehicle-details-header > .vehicle-photo { width: 176px; height: 124px; flex-basis: 176px; border-radius: 16px; }
 .vehicle-details-identity h2 { font-size: clamp(24px, 3vw, 34px); margin: 10px 0 14px; }

@@ -21,6 +21,7 @@ from app.core.settings import DEFAULT_STALE_SECONDS
 from app.integrations.webfleet.client import REQUEST_INTERVALS, WebfleetClient, WebfleetError
 from app.integrations.webfleet.models import MAX_ODOMETER_KM, ObjectSnapshot
 from app.modules.analytics.service import evaluate_distance_rules, record_distance_interval
+from app.modules.audit.service import build_diff, record_audit_event
 from app.modules.auth.service import aware
 
 MAX_READ_ATTEMPTS = 3
@@ -145,8 +146,27 @@ def apply_records(session, source, masters, readings, now):
     # cannot replace a known roster, even if its telemetry is internally consistent.
     if any(vehicle.active and uid not in masters for uid, vehicle in vehicles.items()):
         raise WebfleetError("INCOMPLETE_REPORT")
+    sync_correlation_id = uuid4().hex
     for uid, row in masters.items():
         vehicle = vehicles.get(uid)
+        is_new = vehicle is None
+        before_roster = (
+            {
+                "origin": "webfleet",
+                "name": vehicle.name,
+                "number": vehicle.number,
+                "license_plate": vehicle.license_plate,
+                "vehicle_type": vehicle.vehicle_type,
+            }
+            if vehicle is not None
+            else {
+                "origin": None,
+                "name": None,
+                "number": None,
+                "license_plate": None,
+                "vehicle_type": None,
+            }
+        )
         if not vehicle:
             vehicle = Vehicle(source_account=source, external_uid=uid, name="Bez nazwy")
             session.add(vehicle)
@@ -161,6 +181,28 @@ def apply_records(session, source, masters, readings, now):
         if not vehicle.manual_vehicle_type:
             vehicle.vehicle_type = str(row["vehicletype"])[:100] if row.get("vehicletype") else None
         vehicle.active = True
+        after_roster = {
+            "origin": "webfleet",
+            "name": vehicle.name,
+            "number": vehicle.number,
+            "license_plate": vehicle.license_plate,
+            "vehicle_type": vehicle.vehicle_type,
+        }
+        roster_diff = build_diff("vehicle", before_roster, after_roster)
+        if is_new or roster_diff:
+            record_audit_event(
+                session,
+                entity_type="vehicle",
+                entity_id=vehicle.id,
+                vehicle_id=vehicle.id,
+                operation="vehicle.imported",
+                actor_id=None,
+                actor_type="import",
+                source_account=source,
+                changes=roster_diff,
+                correlation_id=sync_correlation_id,
+                occurred_at=now,
+            )
         reading = readings.get(uid)
         if reading:
             position_at = reading.position_at
@@ -294,10 +336,32 @@ def sync_once(
             connection.commit()
 
 
+async def _wait_for_next_cycle(interval: float, stop_event: asyncio.Event | None) -> bool:
+    if stop_event is None:
+        await asyncio.sleep(interval)
+        return True
+    try:
+        await asyncio.wait_for(stop_event.wait(), timeout=interval)
+        return False
+    except TimeoutError:
+        return not stop_event.is_set()
+
+
 async def sync_worker(
-    engine, settings, interval, *, stale_seconds=DEFAULT_STALE_SECONDS, metrics=None
+    engine,
+    settings,
+    interval,
+    *,
+    stale_seconds=DEFAULT_STALE_SECONDS,
+    metrics=None,
+    stop_event: asyncio.Event | None = None,
+    on_heartbeat=None,
+    max_cycles: int | None = None,
 ):
-    while True:
+    cycles = 0
+    while stop_event is None or not stop_event.is_set():
+        if on_heartbeat is not None:
+            on_heartbeat("active")
         with bind_correlation_id(None), bind_metrics(metrics):
             try:
                 result = await asyncio.to_thread(
@@ -311,4 +375,10 @@ async def sync_worker(
                     log_sync_failure("SOURCE_DEGRADED")
             except Exception:
                 log_sync_failure("SYNC_INTERNAL_ERROR")
-        await asyncio.sleep(interval)
+        if on_heartbeat is not None:
+            on_heartbeat("active")
+        cycles += 1
+        if max_cycles is not None and cycles >= max_cycles:
+            break
+        if not await _wait_for_next_cycle(interval, stop_event):
+            break

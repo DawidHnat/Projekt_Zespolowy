@@ -168,13 +168,16 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           <p>Dodawaj osoby ręcznie i zarządzaj przypisaniami bez utraty historii.</p>
         </div>
         <button className="button button-primary" disabled={!canEdit || editing}
-          aria-describedby={!canEdit ? "driver-permission-note" : undefined}
+          aria-describedby={!canEdit ? "driver-permission-note" : "driver-layout-note"}
           onClick={() => open(null, "create")}>
           <UserPlus size={18} aria-hidden="true" /> Dodaj kierowcę
         </button>
         {!canEdit && <p className="driver-permission-note" id="driver-permission-note">
           <LockKeyhole size={16} aria-hidden="true" /> Masz dostęp tylko do odczytu.
           Dodawanie kierowców i przypisywanie pojazdów wymaga roli Administrator lub Kierownik floty.
+        </p>}
+        {canEdit && <p className="driver-permission-note" id="driver-layout-note">
+          Dodawanie kierowców jest dostępne poza edycją układu. Zapisz lub anuluj szkic, aby wrócić do dodawania.
         </p>}
       </section>
       <div className="driver-page-actions widget">
@@ -368,6 +371,26 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
             </select>
           </label>
           <label>
+            Zgodność uprawnień
+            <select
+              aria-label="Filtr zgodności uprawnień"
+              value={d.filters.compatibility}
+              disabled={editing}
+              onChange={(event) =>
+                d.change({
+                  compatibility: event.target
+                    .value as typeof d.filters.compatibility,
+                })
+              }
+            >
+              <option value="">Wszystkie stany</option>
+              <option value="attention">Do sprawdzenia (z pojazdem)</option>
+              <option value="compatible">Zgodne</option>
+              <option value="incompatible">Niezgodne</option>
+              <option value="unverified">Niezweryfikowane</option>
+            </select>
+          </label>
+          <label>
             Kolejność
             <select
               aria-label="Kolejność kierowców"
@@ -387,8 +410,8 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
 
         </div>
         <p className="driver-note">
-          Kategorie są wpisane ręcznie. Ocena zgodności kierowca–pojazd nie jest
-          jeszcze dostępna.
+          Kategorie są wpisane ręcznie. Brak danych nie oznacza zgody; macierz
+          uprawnień oczekuje na potwierdzenie PO.
         </p>
         {d.catalogError && (
           <p role="alert">
