@@ -14,7 +14,7 @@ export function EmptyState({
         <Icon size={25} aria-hidden="true" />
       </span>
       <h3>{title}</h3>
-      <p>{description}</p>
+      <p className="empty-description">{description}</p>
     </div>
   );
 }

@@ -1,6 +1,5 @@
-import asyncio
 import time
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +20,7 @@ from app.core.observability import (
 )
 from app.core.observability import router as observability_router
 from app.core.settings import Settings
+from app.modules.analytics.email_alerts import router as email_alerts_router
 from app.modules.analytics.router import router as analytics_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.accounts import router as accounts_router
@@ -35,8 +35,12 @@ from app.modules.fleet.documents import (
     UnconfiguredMalwareScanner,
 )
 from app.modules.fleet.router import router as fleet_router
-from app.modules.fleet.sync import sync_worker
+from app.modules.fleet.search import router as search_router
+from app.modules.maintenance.router import router as maintenance_router
 from app.modules.preferences.router import router as preferences_router
+from app.modules.privacy.erasure import router as privacy_erasure_router
+from app.modules.privacy.export import router as privacy_export_router
+from app.modules.privacy.retention import router as privacy_retention_router
 from app.modules.trips.router import router as trips_router
 
 
@@ -47,26 +51,13 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        worker = None
         if settings.sync_enabled:
-            webfleet = WebfleetSettings.from_environment(load_environment())
-            app.state.webfleet_settings = webfleet
-            worker = asyncio.create_task(
-                sync_worker(
-                    engine,
-                    webfleet,
-                    settings.sync_interval_seconds,
-                    stale_seconds=settings.stale_seconds,
-                    metrics=metrics,
-                )
-            )
+            # Load WEBFLEET credentials for manual refresh only; periodic sync
+            # runs in the standalone app.sync_worker process (SCRUM-106).
+            app.state.webfleet_settings = WebfleetSettings.from_environment(load_environment())
         try:
             yield
         finally:
-            if worker:
-                worker.cancel()
-                with suppress(asyncio.CancelledError):
-                    await worker
             engine.dispose()
 
     app = FastAPI(
@@ -105,9 +96,15 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(reset_router)
     app.include_router(profile_router)
     app.include_router(fleet_router)
+    app.include_router(search_router)
     app.include_router(analytics_router)
+    app.include_router(email_alerts_router)
+    app.include_router(maintenance_router)
     app.include_router(trips_router)
     app.include_router(preferences_router)
+    app.include_router(privacy_erasure_router)
+    app.include_router(privacy_export_router)
+    app.include_router(privacy_retention_router)
     app.include_router(observability_router)
     app.include_router(audit_router)
 

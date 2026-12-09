@@ -108,6 +108,10 @@
 .usage-results p { margin: 0; }
 .usage-metrics { display: flex; flex-wrap: wrap; gap: 16px 24px; margin: 0; }
 .usage-metrics dd { margin: 4px 0 0; font-weight: 650; }
+.usage-definitions summary { cursor: pointer; font-weight: 600; }
+.usage-definitions dl { display: grid; gap: 10px; margin: 10px 0 0; }
+.usage-definitions dt { font-weight: 600; }
+.usage-definitions dd { margin: 2px 0 0; color: var(--muted); line-height: 1.6; }
 .usage-table-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
 .usage-table-wrap table { width: 100%; border-collapse: collapse; text-align: left; }
 .usage-table-wrap :is(th, td) { border-bottom: 1px solid var(--border); padding: 8px; }
