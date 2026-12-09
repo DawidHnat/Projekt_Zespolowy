@@ -240,6 +240,22 @@ def test_archive_restore_permissions_filters_and_assignment_handling(logged_in):
     assert assignments["items"][0]["ended_at"] is not None
     assert assignments["items"][0]["vehicle"]["archived"] is True
 
+    # The archived card itself leads to its ended assignments (SCRUM-59/88).
+    history = client.get(f"/api/v1/fleet/vehicles/{sold_id}/assignments").json()
+    assert history["total"] == 1 and history["page_size"] == 10
+    assert history["items"][0]["driver"]["id"] == driver_id
+    assert history["items"][0]["active"] is False and history["items"][0]["ended_at"]
+    assert client.get(f"/api/v1/fleet/vehicles/{sold_id}/assignments?active=true").json() == {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 10,
+    }
+    assert client.get(f"/api/v1/fleet/vehicles/{uuid4()}/assignments").status_code == 404
+    assert (
+        client.get(f"/api/v1/fleet/vehicles/{sold_id}/assignments?page_size=101").status_code == 422
+    )
+
     # New regular driver assignment and new alert rule on archived vehicle are blocked.
     driver_detail = client.get(f"/api/v1/drivers/{driver_id}").json()
     blocked_assign = client.post(
@@ -285,6 +301,9 @@ def test_archive_restore_permissions_filters_and_assignment_handling(logged_in):
     assert restored.json()["archived"] is False and restored.json()["archive"] is None
     assert restored.json()["source_active"] is True
     assert client.get("/api/v1/fleet/vehicles").json()["total"] == 2
+    # Restore does not reopen the ended assignment, and its history stays readable.
+    after_restore = client.get(f"/api/v1/fleet/vehicles/{sold_id}/assignments").json()
+    assert [item["active"] for item in after_restore["items"]] == [False]
 
 
 def test_restore_source_inactive_vehicle_keeps_detail_and_all_filter_accessible(logged_in):
