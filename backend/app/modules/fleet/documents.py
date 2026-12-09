@@ -258,29 +258,36 @@ async def read_bounded_upload(
     return filename, media_type or None, raw_body, {}
 
 
-def _check_pdf_streams_and_tokens(data: bytes, *, max_bytes: int) -> None:
-    lowered = re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m.group(1), 16)]), data).lower()
-    for token in DANGEROUS_PDF_TOKENS:
-        if token in lowered:
-            raise ApiError(
-                422, "UNSAFE_FILE_CONTENT", "Dokument PDF zawiera niedozwoloną aktywną zawartość"
-            )
+_BINARY_MEDIA_STREAM_MARKERS = (
+    b"/subtype /image",
+    b"/subtype/image",
+    b"/dctdecode",
+    b"/jpxdecode",
+    b"/jbig2decode",
+    b"/ccittfaxdecode",
+    b"/length1",
+)
+_STREAM_KEYWORD_RE = re.compile(rb"(?:^|[\s>])stream(?:\r\n|\n|\r)")
 
+
+def _check_pdf_streams_and_tokens(data: bytes, *, max_bytes: int) -> None:
+    structural_parts: list[bytes] = []
     stream_total = 0
     stream_limit = max(max_bytes * 4, 40 * 1024 * 1024)
     pos = 0
     while True:
-        start = data.find(b"stream", pos)
-        if start < 0:
+        match = _STREAM_KEYWORD_RE.search(data, pos)
+        if match is None:
+            structural_parts.append(data[pos:])
             break
-        after = start + 6
-        if data[after : after + 2] == b"\r\n":
-            after += 2
-        elif data[after : after + 1] in (b"\n", b"\r"):
-            after += 1
+        start = match.start()
+        after = match.end()
+        structural_parts.append(data[pos:after])
         end = data.find(b"endstream", after)
         if end < 0:
             raise ApiError(422, "INVALID_FILE_FORMAT", "Uszkodzony strumień PDF")
+        header_window = data[max(pos, start - 1024) : after].lower()
+        is_binary_media = any(marker in header_window for marker in _BINARY_MEDIA_STREAM_MARKERS)
         chunk = data[after:end].rstrip(b"\r\n")
         if chunk.startswith(b"\x78"):
             try:
@@ -293,7 +300,7 @@ def _check_pdf_streams_and_tokens(data: bytes, *, max_bytes: int) -> None:
                         "UNSAFE_FILE_CONTENT",
                         "Zdekompresowany strumień PDF przekracza dozwolony limit",
                     )
-                if any(tok in out.lower() for tok in DANGEROUS_PDF_TOKENS):
+                if not is_binary_media and any(tok in out.lower() for tok in DANGEROUS_PDF_TOKENS):
                     raise ApiError(
                         422,
                         "UNSAFE_FILE_CONTENT",
@@ -302,6 +309,16 @@ def _check_pdf_streams_and_tokens(data: bytes, *, max_bytes: int) -> None:
             except zlib.error:
                 pass
         pos = end + 9
+
+    structural_bytes = b"\n".join(structural_parts)
+    lowered = re.sub(
+        rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m.group(1), 16)]), structural_bytes
+    ).lower()
+    for token in DANGEROUS_PDF_TOKENS:
+        if token in lowered:
+            raise ApiError(
+                422, "UNSAFE_FILE_CONTENT", "Dokument PDF zawiera niedozwoloną aktywną zawartość"
+            )
 
 
 def _walk_pdf_object_safety(obj, visited: set[int]) -> None:
