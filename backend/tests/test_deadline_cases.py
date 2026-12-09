@@ -1,0 +1,310 @@
+"""SCRUM-69: deadline cases for inspection/OC dates, shared states and private reads."""
+
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+from sqlalchemy import func, select
+
+from app.core.models import Vehicle
+from app.modules.analytics.deadlines import warsaw_today
+from app.modules.analytics.email_alerts import AlertEmailOutbox, AlertEmailSubscription
+from app.modules.analytics.models import DeadlineCase
+from app.modules.audit.models import AuditEvent
+from app.modules.auth.models import User
+from app.modules.fleet.sync import account_key
+
+ORIGIN = {"Origin": "http://127.0.0.1:5173"}
+DEADLINES = "/api/v1/analytics/deadlines"
+
+
+def today():
+    return warsaw_today(datetime.now(UTC))
+
+
+def add_vehicle(app, name, *, inspection=None, insurance=None, archived=False):
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        vehicle = Vehicle(
+            source_account=source,
+            external_uid=f"synthetic-{name}",
+            name=name,
+            license_plate=f"SYN {name[-2:].upper()}",
+            inspection_due_on=inspection,
+            insurance_due_on=insurance,
+            archived=archived,
+            archived_at=datetime.now(UTC) if archived else None,
+        )
+        session.add(vehicle)
+        session.commit()
+        return str(vehicle.id)
+
+
+def by_vehicle(items, vehicle_id, kind):
+    return next(i for i in items if i["vehicle"]["id"] == vehicle_id and i["kind"] == kind)
+
+
+def test_cases_follow_thresholds_and_are_not_duplicated(logged_in):
+    app, client = logged_in
+    day = today()
+    soon = add_vehicle(
+        app, "Auto A1", inspection=day + timedelta(days=5), insurance=day + timedelta(days=20)
+    )
+    late = add_vehicle(app, "Auto B2", inspection=day - timedelta(days=2), insurance=day)
+    add_vehicle(app, "Auto C3", inspection=day + timedelta(days=40))
+    add_vehicle(app, "Auto D4", inspection=day + timedelta(days=3), archived=True)
+    add_vehicle(app, "Auto E5")
+
+    first = client.get(DEADLINES).json()
+    assert first["thresholds"] == {
+        "inspection_urgent_days": 7,
+        "insurance_urgent_days": 14,
+        "soon_days": 30,
+    }
+    assert first["total"] == 4
+    assert by_vehicle(first["items"], soon, "inspection")["urgency"] == "urgent"
+    # OC is urgent only within 14 days; 20 days is the warning window.
+    assert by_vehicle(first["items"], soon, "insurance")["urgency"] == "soon"
+    assert by_vehicle(first["items"], late, "inspection")["urgency"] == "overdue"
+    assert by_vehicle(first["items"], late, "insurance")["urgency"] == "today"
+    # Default order: nearest deadline first.
+    assert [item["due_on"] for item in first["items"]] == sorted(
+        i["due_on"] for i in first["items"]
+    )
+    assert first["summary"]["open"] == 4
+    assert first["summary"]["overdue"] == 1
+    assert first["summary"]["urgent"] == 2
+    assert first["summary"]["most_urgent"]["vehicle"]["id"] == late
+    # Missing dates are an explicit gap, not a case (C3 has no OC, E5 has neither;
+    # the archived D4 is not counted).
+    assert first["missing_dates"]["inspection"] == 1
+    assert first["missing_dates"]["insurance"] == 2
+
+    second = client.get(DEADLINES).json()
+    assert second["total"] == 4
+    with app.state.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(DeadlineCase)) == 4
+
+    filtered = client.get(DEADLINES, params={"kind": "insurance", "urgency": "today"}).json()
+    assert [i["vehicle"]["id"] for i in filtered["items"]] == [late]
+    # Counters cover the whole filtered range of active cases, not only the urgency filter.
+    assert filtered["summary"]["open"] == 2
+    searched = client.get(DEADLINES, params={"q": "b2", "page_size": 1}).json()
+    assert searched["total"] == 2 and len(searched["items"]) == 1
+
+
+def test_states_need_reasons_keep_overdue_info_and_respect_versions(logged_in):
+    app, client = logged_in
+    day = today()
+    vehicle = add_vehicle(app, "Auto A1", inspection=day - timedelta(days=3))
+    item = client.get(DEADLINES).json()["items"][0]
+    path = f"{DEADLINES}/{item['id']}"
+
+    todo = client.patch(path, headers=ORIGIN, json={"state": "todo", "version": item["version"]})
+    assert todo.status_code == 200 and todo.json()["state"] == "todo"
+    summary = client.get(DEADLINES).json()["summary"]
+    assert summary["open"] == 1 and summary["todo"] == 1 and summary["overdue"] == 1
+
+    stale = client.patch(path, headers=ORIGIN, json={"state": "open", "version": item["version"]})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "VERSION_CONFLICT"
+    no_reason = client.patch(path, headers=ORIGIN, json={"state": "done", "version": 2})
+    assert no_reason.status_code == 422
+    assert no_reason.json()["error"]["code"] == "REASON_REQUIRED"
+
+    done = client.patch(
+        path,
+        headers=ORIGIN,
+        json={"state": "done", "version": 2, "reason": "Badanie umówione, czekamy na wynik"},
+    )
+    assert done.status_code == 200
+    body = done.json()
+    # Handling without a new date keeps the overdue information and the old date.
+    assert body["resolution"] == "handled" and body["urgency"] == "overdue"
+    assert body["current_due_on"] == body["due_on"]
+    assert client.get(DEADLINES).json()["total"] == 0
+    assert client.get(DEADLINES, params={"state": "done"}).json()["total"] == 1
+    # A recomputation does not raise the same cycle again.
+    assert client.get(DEADLINES, params={"state": "all"}).json()["total"] == 1
+
+    restored = client.patch(path, headers=ORIGIN, json={"state": "open", "version": 3})
+    assert restored.status_code == 200 and restored.json()["reason"] is None
+    closed = client.patch(
+        path,
+        headers=ORIGIN,
+        json={"state": "closed", "version": 4, "reason": "Pojazd sprzedany"},
+    )
+    assert closed.status_code == 200 and closed.json()["reason"] == "Pojazd sprzedany"
+    assert client.get(DEADLINES, params={"state": "all"}).json()["total"] == 1
+    with app.state.sessions() as session:
+        operations = session.scalars(
+            select(AuditEvent.operation).where(AuditEvent.entity_type == "deadline_case")
+        ).all()
+        assert operations.count("deadline_case.state_changed") == 4
+        assert "deadline_case.created" in operations
+    assert vehicle
+
+
+def test_changing_the_card_date_resolves_or_raises_cases(logged_in):
+    app, client = logged_in
+    day = today()
+    vehicle = add_vehicle(app, "Auto A1", insurance=day + timedelta(days=2))
+    old = client.get(DEADLINES).json()["items"][0]
+    docs = f"/api/v1/fleet/vehicles/{vehicle}/documents"
+
+    def set_date(value):
+        version = client.get(docs).json()["card_version"]
+        response = client.patch(
+            f"{docs}/dates",
+            headers=ORIGIN,
+            json={"insurance_due_on": value, "card_version": version},
+        )
+        assert response.status_code == 200
+
+    # Still inside the warning window: the old case is done, the new date has its own case.
+    set_date((day + timedelta(days=10)).isoformat())
+    cases = client.get(DEADLINES, params={"state": "all"}).json()["items"]
+    previous = next(i for i in cases if i["id"] == old["id"])
+    assert previous["state"] == "done" and previous["resolution"] == "date_changed"
+    assert previous["new_due_on"] == (day + timedelta(days=10)).isoformat()
+    assert previous["updated_by"] == "Osoba testowa"
+    assert (
+        client.get(DEADLINES).json()["items"][0]["due_on"] == (day + timedelta(days=10)).isoformat()
+    )
+
+    # Outside the window: nothing stays open.
+    set_date((day + timedelta(days=200)).isoformat())
+    assert client.get(DEADLINES).json()["total"] == 0
+    # Moving the date back reopens that cycle instead of duplicating it.
+    set_date((day + timedelta(days=2)).isoformat())
+    active = client.get(DEADLINES).json()["items"]
+    assert [i["id"] for i in active] == [old["id"]]
+    assert (
+        client.patch(
+            f"{DEADLINES}/{old['id']}",
+            headers=ORIGIN,
+            json={"state": "open", "version": active[0]["version"]},
+        ).status_code
+        == 409
+    )
+
+    # A case resolved by an earlier date cannot be restored as if it were current.
+    stale = next(
+        i
+        for i in client.get(DEADLINES, params={"state": "done"}).json()["items"]
+        if i["resolution"] == "date_changed"
+    )
+    outdated = client.patch(
+        f"{DEADLINES}/{stale['id']}",
+        headers=ORIGIN,
+        json={"state": "open", "version": stale["version"]},
+    )
+    assert outdated.status_code == 409 and outdated.json()["error"]["code"] == "CASE_OUTDATED"
+    # Clearing the date keeps the case open: a missing date is not a handled deadline.
+    set_date(None)
+    assert client.get(DEADLINES).json()["total"] == 1
+
+
+def test_reads_are_private_and_viewers_cannot_change_state(logged_in):
+    app, client = logged_in
+    add_vehicle(app, "Auto A1", inspection=today() + timedelta(days=1))
+    with app.state.sessions() as session:
+        viewer = User(
+            username="viewer-69",
+            display_name="Widz",
+            role="viewer",
+            password_hash="unused-synthetic",
+        )
+        session.add(viewer)
+        session.commit()
+        viewer_id = viewer.id
+    item = client.get(DEADLINES).json()["items"][0]
+    receipt = f"{DEADLINES}/{item['id']}/receipt"
+    assert client.patch(receipt, json={"read": True}).status_code == 403
+    assert client.patch(receipt, headers=ORIGIN, json={"read": True}).json()["read_at"]
+    assert client.get(DEADLINES, params={"read": True}).json()["total"] == 1
+
+    from app.modules.auth.service import current_user
+
+    def as_viewer():
+        with app.state.sessions() as session:
+            return session.get(User, viewer_id)
+
+    app.dependency_overrides[current_user] = as_viewer
+    try:
+        assert client.get(DEADLINES, params={"read": False}).json()["total"] == 1
+        denied = client.patch(
+            f"{DEADLINES}/{item['id']}",
+            headers=ORIGIN,
+            json={"state": "todo", "version": item["version"]},
+        )
+        assert denied.status_code == 403
+        assert client.patch(receipt, headers=ORIGIN, json={"read": True}).status_code == 200
+    finally:
+        app.dependency_overrides.clear()
+    assert client.get(DEADLINES).json()["items"][0]["state"] == "open"
+
+
+def test_new_case_is_queued_for_document_expiry_subscribers(logged_in):
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "test-user"))
+        now = datetime.now(UTC)
+        session.add(
+            AlertEmailSubscription(
+                source_account=source,
+                recipient_email="flota@example.test",
+                normalized_email="flota@example.test",
+                alert_types="document_expiry",
+                severities="urgent,warning",
+                frequency="daily_digest",
+                active=True,
+                version=1,
+                created_at=now,
+                updated_at=now,
+                updated_by=admin.id,
+            )
+        )
+        session.commit()
+    add_vehicle(app, "Auto A1", inspection=today() + timedelta(days=4))
+    item = client.get(DEADLINES).json()["items"][0]
+    client.get(DEADLINES)
+    with app.state.sessions() as session:
+        queued = session.scalars(
+            select(AlertEmailOutbox).where(AlertEmailOutbox.alert_id == UUID(item["id"]))
+        ).all()
+        assert [(q.alert_type, q.severity, q.status) for q in queued] == [
+            ("document_expiry", "urgent", "pending")
+        ]
+    client.patch(
+        f"{DEADLINES}/{item['id']}",
+        headers=ORIGIN,
+        json={"state": "closed", "version": item["version"], "reason": "Duplikat"},
+    )
+    with app.state.sessions() as session:
+        assert (
+            session.scalar(
+                select(AlertEmailOutbox.status).where(AlertEmailOutbox.alert_id == UUID(item["id"]))
+            )
+            == "cancelled"
+        )
+
+
+def test_alert_tiles_are_a_validated_account_preference(logged_in):
+    _, client = logged_in
+    path = "/api/v1/preferences/alerts"
+    assert client.get(path).json()["value"] is None
+    saved = client.put(
+        path,
+        headers=ORIGIN,
+        json={"version": 0, "value": {"hiddenTiles": ["todo"], "ring": "urgency"}},
+    )
+    assert saved.status_code == 200 and saved.json()["version"] == 1
+    for bad in (
+        {"hiddenTiles": ["unknown"], "ring": "kind"},
+        {"hiddenTiles": ["todo", "todo"], "ring": "kind"},
+        {"hiddenTiles": [], "ring": "pie"},
+        {"hiddenTiles": []},
+    ):
+        response = client.put(path, headers=ORIGIN, json={"version": 1, "value": bad})
+        assert response.status_code == 422
+    assert client.get(path).json()["value"] == {"hiddenTiles": ["todo"], "ring": "urgency"}

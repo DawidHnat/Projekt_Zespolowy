@@ -78,7 +78,7 @@ export const sections = [
     id: "alerts",
     title: "Alerty",
     icon: Bell,
-    description: "Przekroczenia dziennego dystansu, reguły i Twój stan odczytu.",
+    description: "Terminy OC i badań, przekroczenia dziennego dystansu, reguły i Twój stan odczytu.",
   },
   {
     id: "audit",

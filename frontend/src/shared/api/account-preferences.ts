@@ -1,6 +1,6 @@
 import { api, apiResponse } from "./client";
 
-export type PreferenceModule = "dashboard" | "vehicles";
+export type PreferenceModule = "dashboard" | "vehicles" | "alerts";
 export type AccountPreference<T> = {
   module: PreferenceModule;
   version: number;

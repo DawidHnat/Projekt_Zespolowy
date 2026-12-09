@@ -66,6 +66,8 @@ export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type"
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
+export type DeadlineCase = { "id": string; "kind": "inspection" | "insurance"; "due_on": string; "current_due_on": string | null; "days_left": number; "urgency": "overdue" | "today" | "urgent" | "soon" | "later"; "severity": "urgent" | "warning"; "state": "open" | "todo" | "done" | "closed"; "reason": string | null; "resolution": "date_changed" | "handled" | null; "new_due_on": string | null; "updated_at": string; "updated_by": string | null; "version": number; "read_at": string | null; "vehicle": { "id": string; "name": string; "license_plate": string | null; "archived": boolean; "card_version": number; }; };
+export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; "page": number; "page_size": number; "today": string; "thresholds": { "inspection_urgent_days": number; "insurance_urgent_days": number; "soon_days": number; }; "summary": { "open": number; "todo": number; "overdue": number; "urgent": number; "by_kind": { "inspection": number; "insurance": number; }; "by_urgency": { "overdue": number; "today": number; "urgent": number; "soon": number; }; "most_urgent": DeadlineCase | null; }; "missing_dates": { "inspection": number; "insurance": number; }; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -95,6 +97,9 @@ export type Responses = {
   "PATCH /analytics/rules/{id}": Rule;
   "GET /analytics/alerts": AlertList;
   "PATCH /analytics/alerts/{id}/receipt": Receipt;
+  "GET /analytics/deadlines": DeadlineCaseList;
+  "PATCH /analytics/deadlines/{id}": DeadlineCase;
+  "PATCH /analytics/deadlines/{id}/receipt": Receipt;
   "POST /auth/password/request": OkResponse;
   "POST /auth/password/confirm": OkResponse;
   "GET /drivers/categories": DriverCategoryCatalog;

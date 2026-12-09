@@ -33,6 +33,7 @@ EntityTypeParam = Literal[
     "trip_annotation",
     "user_account",
     "user_session",
+    "deadline_case",
 ]
 ActorTypeParam = Literal["user", "import", "system"]
 

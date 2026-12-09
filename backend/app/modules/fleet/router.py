@@ -18,7 +18,7 @@ from app.core.models import Driver, Measurement, SyncState, Vehicle
 from app.modules.analytics.models import Alert, AlertReceipt, DailyDistance, Rule
 from app.modules.audit.service import build_diff, record_audit_event, vehicle_card_snapshot
 from app.modules.auth.models import User
-from app.modules.auth.service import aware, check_origin, current_user, editor
+from app.modules.auth.service import aware, check_origin, current_user, editor, now_utc
 from app.modules.drivers.compatibility import evaluate_driver_vehicle
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.drivers.schemas import CATEGORIES
@@ -800,6 +800,13 @@ def update_vehicle_card(
             source_account=source,
             changes=build_diff("vehicle", before_card, vehicle_card_snapshot(vehicle)),
             request=request,
+        )
+        # SCRUM-69: a new inspection/OC date resolves or raises the deadline case in the
+        # same transaction, so the alert never contradicts the saved card.
+        from app.modules.analytics.deadlines import sync_vehicle_cases
+
+        sync_vehicle_cases(
+            session, source, vehicle, now=now_utc(), actor_id=user.id, request=request
         )
         session.commit()
     except IntegrityError:
@@ -1753,6 +1760,11 @@ def update_vehicle_document_dates(
         ),
         request=request,
     )
+    # SCRUM-69: a new inspection/OC date resolves or raises the deadline case in the
+    # same transaction, so the alert never contradicts the saved card.
+    from app.modules.analytics.deadlines import sync_vehicle_cases
+
+    sync_vehicle_cases(session, source, vehicle, now=now_utc(), actor_id=user.id, request=request)
     session.commit()
     return _documents_state_payload(session, settings, vehicle)
 
