@@ -39,7 +39,11 @@ do potwierdzenia przez właściciela repozytorium.
 
 Wypełnij każdy wiersz osobnym wynikiem oraz linkiem do odpowiedniego
 jobu lub dowodu na aktualnym SHA. Nazwy poniżej odpowiadają workflow
-CI; dla rozdzielonych profili zapisz oba wyniki zamiast jednego.
+CI; dla każdego z czterech shardów przeglądarkowych zapisz oddzielny wynik i link.
+`Required CI` musi zaakceptować cztery raporty `summary.json` dla testowanego
+SHA, bez brakujących raportów, powtórzonych przypadków i nieoczekiwanych
+pominięć. Dozwolone pominięcia pojedynczych testów wynikają z allowlisty
+walidatora; nie uprawniają do pomijania obowiązkowego jobu.
 Sprawdź także dodatkowe wymagane konteksty, jeżeli wynikają z ustawień
 ochrony. Nie deklaruj ich aktywności na podstawie samego szablonu.
 
@@ -56,7 +60,10 @@ ochrony. Nie deklaruj ich aktywności na podstawie samego szablonu.
 | Source security | | |
 | Secret security | | |
 | Markdown links | | |
-| Critical browser flows — desktop i mobile (wspólny job lub osobne profile) | | |
+| Critical browser flows (desktop, shard 1/2) | | |
+| Critical browser flows (desktop, shard 2/2) | | |
+| Critical browser flows (mobile, shard 1/2) | | |
+| Critical browser flows (mobile, shard 2/2) | | |
 | Aktualne niezależne review i kontrola diffu pod kątem sekretów/danych klientów | | |
 
 - [ ] Wszystkie obowiązkowe joby zakończyły się success; FAIL, skipped
@@ -72,6 +79,10 @@ kontrolę, która rzeczywiście nie dotyczy zakresu PR; wymaga uzasadnienia
 i akceptacji osoby uprawnionej. Brak testu lub dowodu nie jest N/A.
 Szablon nie stanowi pełnego odbioru ASVS L2 ani nie zamyka SCRUM-120.
 
+Wybierz właściwe ID z [przeglądu SCRUM-120](../docs/security/SCRUM-120-ASVS-review.md)
+i [macierzy SCRUM-101](../docs/security/SCRUM-101-ASVS-5.0.0-L2.md)
+w zależności od rodzaju zmiany. Zapisz podstawę doboru zakresu.
+
 **Zakres i identyfikatory ASVS v5.0.0:**
 
 **SHA testowanej wersji, środowisko i wersja wdrożenia:**
@@ -84,6 +95,9 @@ Szablon nie stanowi pełnego odbioru ASVS L2 ani nie zamyka SCRUM-120.
 | CORS, allowlista i preflight | | | | | | |
 | Walidacja, negatywne 401/403/409/422 | | | | | | |
 | Cookie (Secure, HttpOnly, SameSite, prefiks) i timeout sesji | | | | | | |
+| Klasyfikacja danych (v5.0.0-14.1.1) | | | | | | |
+| Wymagania dla klas danych (v5.0.0-14.1.2) | | | | | | |
+| Ochrona danych według klasy (v5.0.0-14.2.4) | | | | | | |
 | Inne właściwe kontrole ASVS | | | | | | |
 
 Dopisz konkretne identyfikatory ASVS do właściwych scenariuszy.

@@ -38,6 +38,7 @@ import { VehicleDetailsDialog } from "../features/fleet/components/VehicleDetail
 import { AccountPreferenceNotice } from "../shared/components/AccountPreferenceNotice";
 import { AlertsPage } from "../features/analytics/components/AlertsPage";
 import { AnalyticsPage } from "../features/analytics/components/AnalyticsPage";
+import { AuditLogPage } from "../features/audit/AuditLogPage";
 import { DriversPage } from "../features/drivers/DriversPage";
 import { useFleet } from "../features/fleet/model/FleetProvider";
 import { useVehiclePreferences } from "../features/fleet/model/VehiclePreferences";
@@ -409,6 +410,8 @@ export function App() {
             <AlertsPage />
           ) : section === "mileage" ? (
             <MileagePage />
+          ) : section === "audit" ? (
+            <AuditLogPage />
           ) : section === "drivers" ? (
             <DriversPage
               requestedDriverId={requestedDriverId}
