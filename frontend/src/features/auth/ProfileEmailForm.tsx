@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Mail } from "lucide-react";
 import { api } from "../../shared/api/client";
@@ -55,7 +56,9 @@ export function ProfileEmailForm() {
 
   return (
     <div className="profile-email">
-      <p className={notice ? "profile-success" : "sr-only"} role="status">{notice}</p>
+      <div className="auth-feedback" role="status" aria-live="polite" aria-atomic="true">
+        {notice && <FeedbackMessage tone="success" className="profile-success" announce={false}>{notice}</FeedbackMessage>}
+      </div>
       {editing ? (
         <form onSubmit={submit} aria-label="Zmiana adresu e-mail" aria-busy={busy}>
           <p>Adres zostanie zapisany po potwierdzeniu linku na nowej skrzynce.</p>
@@ -85,7 +88,7 @@ export function ProfileEmailForm() {
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
-          {error && <p className="profile-error" role="alert"><ErrorText message={error} /></p>}
+          {error && <FeedbackMessage tone="error" className="profile-error"><ErrorText message={error} /></FeedbackMessage>}
           <div className="profile-actions">
             <button className="button button-primary" disabled={busy}>
               {busy ? "Wysyłanie…" : "Wyślij link potwierdzający"}
