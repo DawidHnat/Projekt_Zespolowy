@@ -234,8 +234,12 @@ def serialize_vehicle(
         "manual_odometer_date": (
             vehicle.manual_odometer_date.isoformat() if vehicle.manual_odometer_date else None
         ),
+        "source_active": vehicle.active,
         "gross_weight_kg": vehicle.gross_weight_kg,
         "passenger_seats": vehicle.passenger_seats,
+        "vehicle_length_m": (
+            float(vehicle.vehicle_length_m) if vehicle.vehicle_length_m is not None else None
+        ),
         "tows_heavy_trailer": vehicle.tows_heavy_trailer,
         "required_category_override": vehicle.required_category_override,
         "ownership_category": vehicle.ownership_category,
@@ -254,7 +258,6 @@ def serialize_vehicle(
         "payload_kg": vehicle.payload_kg,
         "axles": vehicle.axles,
         "license_requirement": vehicle_license_requirement(vehicle),
-        "source_active": vehicle.active,
         "archived": vehicle.archived,
         "archive": archive_info,
         "status": status,
@@ -443,6 +446,7 @@ def fleet_markers(
         select(
             Vehicle.id,
             Vehicle.name,
+            Vehicle.photo_version,
             Measurement.longitude,
             Measurement.latitude,
             Measurement.position_at,
@@ -470,6 +474,8 @@ def fleet_markers(
                 "is_stale": source_degraded
                 or (now - aware(row.position_at)).total_seconds() > stale_seconds,
                 "position_at": timestamp(row.position_at),
+                # Shared photo (SCRUM-57/59): the map asks for the same server version as the card.
+                "photo_version": row.photo_version,
             },
         }
         for row in rows

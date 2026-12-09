@@ -98,6 +98,13 @@ export async function apiResponse(
       ACTIVATION_MAIL_FAILED: "Nie udało się wysłać zaproszenia. Spróbuj ponownie.",
       LAST_ADMIN: "Zachowaj co najmniej jednego aktywnego administratora.",
       DATABASE_UNAVAILABLE: "Baza danych jest chwilowo niedostępna.",
+      VERSION_CONFLICT:
+        "Ustawienia zmieniły się na innym urządzeniu. Wybierz, którą wersję zachować.",
+      PAYLOAD_TOO_LARGE: "Wybrane tło przekracza dozwolony limit 8 MB.",
+      IMAGE_NOT_FOUND: "Zapisane tło nie jest już dostępne na koncie.",
+      UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
+      INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
+      IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
       VALIDATION_ERROR: "Popraw zaznaczone pola formularza.",
       VEHICLE_ARCHIVED: "Pojazd jest zarchiwizowany. Przywróć go przed wykonaniem tej operacji.",
       ALREADY_ARCHIVED: "Pojazd znajduje się już w archiwum.",
@@ -110,13 +117,6 @@ export async function apiResponse(
       LINK_CONFLICT: "Nie udało się bezpiecznie połączyć historii wybranego pojazdu.",
       LICENSE_INCOMPATIBLE:
         "Kierowca nie posiada kategorii prawa jazdy wymaganej dla tego pojazdu.",
-      VERSION_CONFLICT:
-        "Ustawienia zmieniły się na innym urządzeniu. Wybierz, którą wersję zachować.",
-      PAYLOAD_TOO_LARGE: "Wybrane tło przekracza dozwolony limit 8 MB.",
-      IMAGE_NOT_FOUND: "Zapisane tło nie jest już dostępne na koncie.",
-      UNSUPPORTED_MEDIA_TYPE: "Nie udało się przygotować obrazu WebP. Wybierz inne zdjęcie.",
-      INVALID_CONTENT_LENGTH: "Nie udało się odczytać rozmiaru wybranego pliku.",
-      IMAGE_ID_CONFLICT: "Nie udało się powiązać obrazu z tym kontem. Spróbuj ponownie.",
     };
     const baseMessage = messages[code] || "Nie udało się pobrać danych. Spróbuj ponownie.";
     const displayMessage = withErrorReference(baseMessage, { status: response.status, code, correlationId });

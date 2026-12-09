@@ -177,10 +177,10 @@ sekcji planowanych. Logikę tych funkcji dodajemy w osobnych zadaniach.
 Nawigacja pobiera oznaczenie „Planowane” z obecności `placeholder` w rejestrze;
 to samo oznaczenie jest na stronie sekcji. Po implementacji usuń `placeholder`
 i podłącz rzeczywisty widok. Nie zmieniaj przy tym trwałego ID sekcji.
-Układ pojazdów i zdjęcia pojazdów mają różne zakresy: układ jest na koncie,
-a zdjęcia pojazdów pozostają lokalne dla urządzenia i konta. Wygląd, tło,
-układ Mapy oraz filtry Pojazdów są preferencjami konta i odtwarzają się na
-innych urządzeniach. Nie obiecuj synchronizacji lokalnych zdjęć pojazdów.
+Układ pojazdów i zdjęcia pojazdów mają różne zakresy: układ jest preferencją
+konta, a zdjęcie pojazdu jest wspólne dla całej floty (SCRUM-57/59) i zapisuje
+je API. Wygląd, tło, układ Mapy oraz filtry Pojazdów są preferencjami konta
+i odtwarzają się na innych urządzeniach.
 
 Rejestr stron jest niezależny od `SectionId` i grup zapisanych w preferencjach układu.
 Stare grupy `fleet`, `trips`, `analytics` pozostają w modelu, aby zachować
@@ -231,11 +231,13 @@ Moduł konta `vehicles` przechowuje w backendzie układ kafelków, sortowanie,
 filtry i limit strony. Odczyt oraz wersjonowany zapis są izolowane według konta
 i modułu; nie nadpisują otwartego szkicu. Starszy localStorage
 `fleet-flow.vehicles.v2.<user-id>` oraz `fleet-flow.list-page-size.v1.<user-id>`
-są wyłącznie źródłem jawnej migracji, nie aktywną kopią układu. IndexedDB
-`fleet-flow.vehicle-photos.v1` nadal przechowuje wyłącznie lokalne zdjęcia
-i nie są one współdzielone z kontem. Wylogowanie zwalnia URL-e
-obiektowe; podmiana i usunięcie zdjęcia też je zwalniają. Upload zapisuje się
-od razu, niezależnie od Zapisz/Anuluj układu. Brak zapisu ma jawny stan sesji.
+są wyłącznie źródłem jawnej migracji, nie aktywną kopią układu. Zdjęcie
+pojazdu nie ma lokalnej kopii: `PUT/DELETE /fleet/vehicles/{id}/photo` zapisuje
+je od razu, niezależnie od Zapisz/Anuluj układu. Adres
+`/photo/content?v=<photo_version>` pochodzi z listy, mapy i szczegółów
+(`vehicle-photo.ts`); starsza odpowiedź nie przywraca podmienionego ani
+usuniętego zdjęcia. Odmowa skanera, kwarantanna i archiwum zachowują poprzednie
+zdjęcie z czytelnym komunikatem; widz ma tylko podgląd.
 
 `vehicle-layout.ts` przechowuje domyślny rozmiar całej floty i nadpisania
 poszczególnych pojazdów. Odczyt v1 zachowuje istniejące rozmiary; zapis v2
@@ -287,8 +289,8 @@ nie otrzymują sztucznej paginacji.
 
 Wspólne `shared/media` waliduje format i limity obrazu oraz koduje go ponownie
 bez metadanych. Zdjęcia pojazdów mają maksymalny bok 1024 px, tła 2560 px.
-Mapa i karty używają tego samego URL-a blob; zdjęcia nie trafiają do dostawcy map
-ani na serwer. Udostępnienie zdjęć zespołowi wymaga osobnego zadania backendu.
+Mapa, kafelki i szczegóły używają tego samego prywatnego adresu API; zdjęcia
+nie trafiają do dostawcy map. Znacznik mapy dostaje `photo_version` z `/fleet/map`.
 `vehicle-fallback.svg` i gradient karty zapewniają zastępczy wygląd, również po
 błędzie odczytu obrazu. Nie zapisuj prawdziwych zdjęć lub pozycji klientów w repo.
 
@@ -457,6 +459,24 @@ tekstem błędu dołącza ID przez `withErrorReference(tekst, błąd)`, bez adre
 treści odpowiedzi i danych klienta. Gdy przeglądarka odmówi kopiowania, ID jest
 zaznaczane do ręcznego skopiowania. Przycisk zachowuje fokus przy odświeżaniu.
 
+### Dokumenty, kierowcy i historia w karcie pojazdu — SCRUM-57/59/87/88
+
+Karta pojazdu ma jedną parę dat badania i OC: zakładka Przegląd (UI #223) i pola
+karty zapisują te same pola z tą samą `card_version`. Zakładka Kierowca pokazuje
+bieżące i zakończone przypisania z `GET /fleet/vehicles/{id}/assignments`, także
+dla karty archiwalnej i przywróconej z `source_active=false`. Historia zmian
+(pojazd i dziennik globalny) pokazuje wynik tylko dla bieżącego pojazdu, filtra
+i strony; błąd odczytu ma ID zgłoszenia i przycisk ponowienia.
+
+### Kafelek pojazdu i wybór kierowcy — SCRUM-68/70/85
+
+Poza edycją układu kliknięcie treści kafelka otwiera pełny profil pojazdu;
+z klawiatury robi to przycisk z nazwą pojazdu. Mapa i zdjęcie zostają osobnymi
+akcjami, a przyciski, linki i pola nie otwierają profilu. Fokus wraca do nazwy.
+`DriverPicker` zastępuje listy pierwszych 100 kierowców: wyszukiwanie, strony,
+błąd z ponowieniem i wybór „Brak kierowcy”. Obecny wybór (także nieaktywny lub
+historyczny kierowca) pozostaje widoczny i zmienia się tylko po świadomym wyborze.
+
 ### Panel pojazdu i wybór dnia
 
 `VehicleDetailsDialog` korzysta z natywnego `dialog` i wspólnej powierzchni
@@ -599,15 +619,39 @@ nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy d
 Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
 pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
 tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+Pięć zakładek karty (z historią zmian) pozostaje w jednym wierszu, bez
+przenoszenia ostatniej pod pozostałe. Współdzielone zdjęcie i stan skanów
+pozostają niezależne od preferencji kolejności/rozmiaru. Informacja o blokadzie
+dodawania kierowcy podczas edycji jest stale w panelu, więc nie zmienia jego
+wysokości po rozpoczęciu edycji.
+Pełna karta ma nieprzezroczystą powierzchnię `--surface` w obu materiałach,
+również w WebKit. Reguła ma wyższy priorytet niż szkło zwykłych dialogów;
+tekst listy za kartą nie może przebijać przez jej nagłówek i treść.
 
 `vehicles.order` jest opcjonalną tablicą do 2000 unikatowych UUID w istniejących
 preferencjach konta z kontrolą wersji. Brak pola w starszym zapisie oznacza pusty
 porządek. `sort=custom` stosuje tę kolejność na serwerze przed paginacją.
 `GET /fleet/vehicle-order` zwraca pełny porządek aktywnych ID z bieżącego źródła;
 nowe auta trafiają po zapisanych, stabilnie A–Z. Usunięte auta nie pojawiają się.
+Po zmianie liczby wyników odświeżamy pełny porządek ID, aby nowo dodany pojazd
+można było przestawić od razu bez przełączania sortowania lub przeładowania.
 
 W sortowaniu „Własna kolejność” uchwyt na kafelku obsługuje przeciąganie wskaźnikiem
 (także dotykiem) i strzałki klawiatury; przyciski Wcześniej/Później działają również
 między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sortowania
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
+
+## Edycja układu i status zapisu — SCRUM-201
+
+Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.
+Zapis i anulowanie mają widoczne etykiety; opcje kafelków Pojazdów używają
+wariantu z suwakiem, a wybór widgetów Pulpitu wariantu z plusem. Zachowujemy
+wspólny rozmiar i miejsce na kontrolki, także przed rozpoczęciem edycji.
+
+Status preferencji jest niewielkim panelem przy dolnej krawędzi okna,
+renderowanym poza kontenerami szkła. Pełne tło `--surface`, tekst `--text`,
+ikona i opis zapewniają czytelność bez bocznych pasków. Panel nie zmienia
+położenia nagłówka ani kafelków. Po udanym zapisie pokazuje potwierdzenie
+przez 2,5 s; błąd lub konflikt nie mogą wywołać potwierdzenia sukcesu.
+Animacja postępu respektuje ograniczenie ruchu.

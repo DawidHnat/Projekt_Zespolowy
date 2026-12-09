@@ -305,7 +305,7 @@ for (const initialRead of ["failed", "cancelled"] as const) {
       releaseRead();
       await loginWithoutReload("editor-two");
       await page.evaluate(() => { window.location.hash = "#dashboard"; });
-      await expect(page.getByText("Pobieranie zapisanych ustawień: Pulpit…")).toHaveCount(0);
+      await expect(page.getByRole("status").filter({ hasText: "Wczytywanie ustawień…" })).toHaveCount(0);
       await expect(page.locator("[data-widget]")).toHaveCount(6);
       await page.goto("/#settings");
       await page.getByRole("button", { name: /Układ i moduły/ }).click();
@@ -1205,9 +1205,9 @@ for (const theme of ["light", "dark"]) {
     await opener.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText(/Tylko na tym urządzeniu i w tej przeglądarce, dla Twojego konta/)).toBeVisible();
-    await accessible(page, "local vehicle photo");
-    await page.screenshot({ path: test.info().outputPath(`local-photo-${theme}.png`) });
+    await expect(dialog.getByText(/Zdjęcie jest zapisane w Fleet-Flow i widzą je wszyscy użytkownicy/)).toBeVisible();
+    await accessible(page, "shared vehicle photo");
+    await page.screenshot({ path: test.info().outputPath(`shared-photo-${theme}.png`) });
     await page.keyboard.press("Escape");
     await expect(dialog).not.toBeVisible();
     await expect(opener).toBeFocused();

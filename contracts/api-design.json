@@ -899,11 +899,11 @@
             "annotation": {
               "purpose": null,
               "description": null,
-              "driver_id": null,
-              "driver": null,
               "version": 1,
               "updated_at": null,
-              "updated_by": null
+              "updated_by": null,
+              "driver_id": null,
+              "driver": null
             },
             "geometry": null
           }
@@ -1087,11 +1087,11 @@
         "annotation": {
           "purpose": null,
           "description": null,
-          "driver_id": null,
-          "driver": null,
           "version": 1,
           "updated_at": null,
-          "updated_by": null
+          "updated_by": null,
+          "driver_id": null,
+          "driver": null
         },
         "geometry": null
       },
@@ -1130,14 +1130,14 @@
       "response_example": {
         "purpose": "Cel testowy",
         "description": "Opis testowy",
-        "driver_id": null,
-        "driver": null,
         "version": 2,
         "updated_at": "2026-01-10T12:05:00Z",
         "updated_by": {
           "id": "33333333-3333-4333-8333-333333333333",
           "display_name": "Użytkownik testowy"
-        }
+        },
+        "driver_id": null,
+        "driver": null
       },
       "error_example": {
         "status": 409,
@@ -1513,7 +1513,7 @@
           }
         ],
         "compatibility": "evaluated",
-        "matrix_version": "pl-ustawa-o-kierujacych-v1-pending-po",
+        "matrix_version": "pl-2026-12-02-v2-proposal",
         "po_confirmed": false
       },
       "error_schema": {
@@ -1543,9 +1543,10 @@
             "missing_driver_categories": 0,
             "missing_vehicle_dmc": 0,
             "missing_passenger_seats": 0,
-            "missing_vehicle_requirements": 0
+            "missing_vehicle_requirements": 0,
+            "missing_vehicle_length": 0
           },
-          "matrix_version": "pl-ustawa-o-kierujacych-v1-pending-po",
+          "matrix_version": "pl-2026-12-02-v2-proposal",
           "po_confirmed": false
         },
         "scope": "current_source_and_filters"
@@ -1582,9 +1583,10 @@
               "missing_driver_categories": 0,
               "missing_vehicle_dmc": 0,
               "missing_passenger_seats": 0,
-              "missing_vehicle_requirements": 0
+              "missing_vehicle_requirements": 0,
+              "missing_vehicle_length": 0
             },
-            "matrix_version": "pl-ustawa-o-kierujacych-v1-pending-po",
+            "matrix_version": "pl-2026-12-02-v2-proposal",
             "po_confirmed": false
           },
           "scope": "current_source_and_filters"
@@ -1845,6 +1847,138 @@
     },
     {
       "method": "GET",
+      "path": "/observability/metrics",
+      "delivery": "SCRUM-114",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/ObservabilityMetrics"
+      },
+      "response_example": {
+        "api_up": 1,
+        "collected_at": "2026-10-28T12:00:00Z",
+        "http": {
+          "requests_total": 12,
+          "errors_5xx_total": 0,
+          "duration_p95_ms": 14.5,
+          "buckets_ms": {
+            "10": 8,
+            "25": 12,
+            "50": 12,
+            "100": 12,
+            "250": 12,
+            "500": 12,
+            "1000": 12,
+            "2500": 12,
+            "5000": 12,
+            "10000": 12
+          },
+          "by_route": [
+            {
+              "method": "GET",
+              "route": "/api/v1/fleet/summary",
+              "status_class": "2xx",
+              "requests_total": 12,
+              "duration_p95_ms": 14.5
+            }
+          ]
+        },
+        "db_pool": {
+          "db_up": true,
+          "pool_type": "QueuePool",
+          "size": 5,
+          "checked_in": 5,
+          "checked_out": 0,
+          "overflow": 0
+        },
+        "sync": {
+          "status": "not_configured",
+          "last_success_age_seconds": null,
+          "latest_measurement_age_seconds": null,
+          "last_error_code": null,
+          "max_age_seconds": 180,
+          "events_total": {
+            "ok": 0,
+            "busy": 0,
+            "rate_limited": 0,
+            "timeout": 0,
+            "connection_failed": 0,
+            "provider_rate_limit": 0,
+            "local_rate_limit": 0,
+            "INVALID_RECORDS": 0,
+            "INCOMPLETE_REPORT": 0,
+            "SOURCE_DEGRADED": 0,
+            "SYNC_INTERNAL_ERROR": 0,
+            "SYNC_CONTROL_FAILED": 0,
+            "OTHER": 0
+          }
+        },
+        "disk": {
+          "status": "ok",
+          "total_bytes": 100000000000,
+          "used_bytes": 25000000000,
+          "free_bytes": 75000000000,
+          "free_ratio": 0.75
+        },
+        "backup": {
+          "status": "not_configured",
+          "deferred_to": "SCRUM-84",
+          "last_success_age_seconds": null,
+          "max_age_seconds": 25200
+        },
+        "restore": {
+          "status": "not_configured",
+          "deferred_to": "SCRUM-84",
+          "last_success_age_seconds": null,
+          "max_age_seconds": 2764800
+        },
+        "tls": {
+          "status": "not_configured",
+          "days_remaining": null,
+          "warning_days": 21,
+          "critical_days": 7
+        },
+        "auth": {
+          "events_total": {
+            "login_failed": 0,
+            "rate_limited": 0,
+            "forbidden": 0,
+            "unauthenticated": 0,
+            "invalid_reset": 0,
+            "invalid_current_password": 0
+          }
+        },
+        "mail": {
+          "events_total": {
+            "delivered": 0,
+            "setup_failed": 0,
+            "smtp_failed": 0,
+            "state_failed": 0,
+            "notification_failed": 0
+          },
+          "queue": {
+            "status": "not_configured",
+            "deferred_to": "SCRUM-73",
+            "pending": null,
+            "oldest_age_seconds": null
+          }
+        }
+      },
+      "error_example": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "FORBIDDEN",
+            "message": "Ta operacja wymaga uprawnień administratora",
+            "correlation_id": "0123456789abcdef0123456789abcdef"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
       "path": "/fleet/vehicles/{id}/documents",
       "delivery": "SCRUM-58",
       "implementation_status": "implemented",
@@ -1873,6 +2007,48 @@
           "updated_at": null
         },
         "items": []
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicles/{id}/assignments",
+      "delivery": "SCRUM-59",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "query": {
+          "active": false,
+          "page": 1,
+          "page_size": 10
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/VehicleAssignmentHistory"
+      },
+      "response_example": {
+        "items": [
+          {
+            "id": "55555555-5555-4555-8555-555555555555",
+            "driver": {
+              "id": "66666666-6666-4666-8666-666666666666",
+              "display_name": "Kierowca Syntetyczny",
+              "active": false
+            },
+            "active": false,
+            "start_known": true,
+            "started_at": "2026-10-01T08:00:00+00:00",
+            "ended_at": "2026-11-01T08:00:00+00:00",
+            "recorded_at": "2026-10-01T08:00:00+00:00"
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 10
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -2035,131 +2211,64 @@
     },
     {
       "method": "GET",
-      "path": "/observability/metrics",
-      "delivery": "SCRUM-114",
+      "path": "/audit/actors",
+      "delivery": "SCRUM-87",
       "implementation_status": "implemented",
       "response_schema": {
-        "$ref": "#/$defs/ObservabilityMetrics"
+        "$ref": "#/$defs/AuditActorList"
       },
       "response_example": {
-        "api_up": 1,
-        "collected_at": "2026-10-28T12:00:00Z",
-        "http": {
-          "requests_total": 12,
-          "errors_5xx_total": 0,
-          "duration_p95_ms": 14.5,
-          "buckets_ms": {
-            "10": 8,
-            "25": 12,
-            "50": 12,
-            "100": 12,
-            "250": 12,
-            "500": 12,
-            "1000": 12,
-            "2500": 12,
-            "5000": 12,
-            "10000": 12
-          },
-          "by_route": [
-            {
-              "method": "GET",
-              "route": "/api/v1/fleet/summary",
-              "status_class": "2xx",
-              "requests_total": 12,
-              "duration_p95_ms": 14.5
-            }
-          ]
-        },
-        "db_pool": {
-          "db_up": true,
-          "pool_type": "QueuePool",
-          "size": 5,
-          "checked_in": 5,
-          "checked_out": 0,
-          "overflow": 0
-        },
-        "sync": {
-          "status": "not_configured",
-          "last_success_age_seconds": null,
-          "latest_measurement_age_seconds": null,
-          "last_error_code": null,
-          "max_age_seconds": 180,
-          "events_total": {
-            "ok": 0,
-            "busy": 0,
-            "rate_limited": 0,
-            "timeout": 0,
-            "connection_failed": 0,
-            "provider_rate_limit": 0,
-            "local_rate_limit": 0,
-            "INVALID_RECORDS": 0,
-            "INCOMPLETE_REPORT": 0,
-            "SOURCE_DEGRADED": 0,
-            "SYNC_INTERNAL_ERROR": 0,
-            "SYNC_CONTROL_FAILED": 0,
-            "OTHER": 0
+        "items": [
+          {
+            "id": "33333333-3333-4333-8333-333333333333",
+            "display_name": "Użytkownik testowy"
           }
-        },
-        "disk": {
-          "status": "ok",
-          "total_bytes": 100000000000,
-          "used_bytes": 25000000000,
-          "free_bytes": 75000000000,
-          "free_ratio": 0.75
-        },
-        "backup": {
-          "status": "not_configured",
-          "deferred_to": "SCRUM-84",
-          "last_success_age_seconds": null,
-          "max_age_seconds": 25200
-        },
-        "restore": {
-          "status": "not_configured",
-          "deferred_to": "SCRUM-84",
-          "last_success_age_seconds": null,
-          "max_age_seconds": 2764800
-        },
-        "tls": {
-          "status": "not_configured",
-          "days_remaining": null,
-          "warning_days": 21,
-          "critical_days": 7
-        },
-        "auth": {
-          "events_total": {
-            "login_failed": 0,
-            "rate_limited": 0,
-            "forbidden": 0,
-            "unauthenticated": 0,
-            "invalid_reset": 0,
-            "invalid_current_password": 0
-          }
-        },
-        "mail": {
-          "events_total": {
-            "delivered": 0,
-            "setup_failed": 0,
-            "smtp_failed": 0,
-            "state_failed": 0,
-            "notification_failed": 0
-          },
-          "queue": {
-            "status": "not_configured",
-            "deferred_to": "SCRUM-73",
-            "pending": null,
-            "oldest_age_seconds": null
-          }
-        }
+        ]
       },
-      "error_example": {
-        "status": 403,
-        "body": {
-          "error": {
-            "code": "FORBIDDEN",
-            "message": "Ta operacja wymaga uprawnień administratora",
-            "correlation_id": "0123456789abcdef0123456789abcdef"
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/audit/events",
+      "delivery": "SCRUM-87",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/AuditEventList"
+      },
+      "response_example": {
+        "items": [
+          {
+            "id": "55555555-5555-4555-8555-555555555555",
+            "occurred_at": "2026-10-28T12:00:00Z",
+            "actor_type": "user",
+            "actor": {
+              "id": "33333333-3333-4333-8333-333333333333",
+              "display_name": "Użytkownik testowy"
+            },
+            "entity_type": "vehicle",
+            "entity_id": "11111111-1111-4111-8111-111111111111",
+            "vehicle_id": "11111111-1111-4111-8111-111111111111",
+            "vehicle": {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "Pojazd testowy",
+              "license_plate": "TEST 001"
+            },
+            "operation": "vehicle.updated",
+            "outcome": "succeeded",
+            "correlation_id": "corr-synthetic-0001",
+            "changes": {
+              "make": {
+                "before": null,
+                "after": "Renault"
+              }
+            }
           }
-        }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 25
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -2706,6 +2815,69 @@
             }
           ]
         },
+        "link_candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VehicleLinkCandidate"
+          }
+        },
+        "position_address": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "year": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1900,
+              "maximum": 2100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "driver_preview": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "maxItems": 3
+        },
+        "card_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_active": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "archive": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VehicleArchiveInfo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        },
         "gross_weight_kg": {
           "anyOf": [
             {
@@ -2854,63 +3026,12 @@
         "license_requirement": {
           "$ref": "#/$defs/VehicleLicenseRequirement"
         },
-        "link_candidates": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/VehicleLinkCandidate"
-          }
-        },
-        "position_address": {
+        "vehicle_length_m": {
           "anyOf": [
             {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "year": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1900,
-              "maximum": 2100
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "driver_count": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "driver_preview": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Driver"
-          },
-          "maxItems": 3
-        },
-        "card_version": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "photo_version": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "source_active": {
-          "type": "boolean"
-        },
-        "archived": {
-          "type": "boolean"
-        },
-        "archive": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/VehicleArchiveInfo"
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 40
             },
             {
               "type": "null"
@@ -3002,6 +3123,10 @@
                   "type": "null"
                 }
               ]
+            },
+            "photo_version": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "required": [
@@ -3088,89 +3213,6 @@
         "offline",
         "unknown",
         "source"
-      ],
-      "additionalProperties": true
-    },
-    "VehicleLicenseRequirement": {
-      "type": "object",
-      "properties": {
-        "status": {
-          "type": "string",
-          "enum": [
-            "determined",
-            "unverified"
-          ]
-        },
-        "required_category": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "accepted_categories": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "override",
-            "vehicle_type",
-            "passenger_seats",
-            "dmc",
-            "missing"
-          ]
-        }
-      },
-      "required": [
-        "status",
-        "required_category",
-        "accepted_categories",
-        "reason",
-        "source"
-      ],
-      "additionalProperties": true
-    },
-    "AnnotationDriver": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "display_name": {
-          "type": "string"
-        },
-        "historical_warning": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "id",
-        "display_name"
       ],
       "additionalProperties": true
     },
@@ -4054,6 +4096,10 @@
                 "missing_vehicle_requirements": {
                   "type": "integer",
                   "minimum": 0
+                },
+                "missing_vehicle_length": {
+                  "type": "integer",
+                  "minimum": 0
                 }
               },
               "required": [
@@ -4061,7 +4107,8 @@
                 "missing_driver_categories",
                 "missing_vehicle_dmc",
                 "missing_passenger_seats",
-                "missing_vehicle_requirements"
+                "missing_vehicle_requirements",
+                "missing_vehicle_length"
               ],
               "additionalProperties": true
             },
@@ -4128,67 +4175,6 @@
         "total",
         "page",
         "page_size"
-      ],
-      "additionalProperties": true
-    },
-    "AssignmentCompatibility": {
-      "type": "object",
-      "properties": {
-        "status": {
-          "type": "string",
-          "enum": [
-            "compatible",
-            "incompatible",
-            "unverified"
-          ]
-        },
-        "reason": {
-          "type": "string"
-        },
-        "reasons": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "required_category": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "accepted_categories": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "message": {
-          "type": "string"
-        },
-        "historical_warning": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "status",
-        "reason",
-        "reasons",
-        "required_category",
-        "accepted_categories",
-        "message",
-        "historical_warning"
       ],
       "additionalProperties": true
     },
@@ -4807,288 +4793,6 @@
         "day_basis",
         "items",
         "summary"
-      ]
-    },
-    "VehicleDocumentLimits": {
-      "type": "object",
-      "properties": {
-        "max_file_bytes": {
-          "type": "integer",
-          "minimum": 1024
-        },
-        "max_files_per_kind": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "photo_max_edge_px": {
-          "type": "integer",
-          "minimum": 128
-        }
-      },
-      "required": [
-        "max_file_bytes",
-        "max_files_per_kind",
-        "photo_max_edge_px"
-      ]
-    },
-    "VehiclePhotoState": {
-      "type": "object",
-      "properties": {
-        "available": {
-          "type": "boolean"
-        },
-        "version": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "none",
-            "quarantined",
-            "clean",
-            "rejected",
-            "scanner_unavailable"
-          ]
-        },
-        "code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "mime_type": {
-          "anyOf": [
-            {
-              "type": "string",
-              "enum": [
-                "image/jpeg",
-                "image/png",
-                "image/webp"
-              ]
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "size_bytes": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "width_px": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "height_px": {
-          "anyOf": [
-            {
-              "type": "integer",
-              "minimum": 1
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "updated_at": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "date-time",
-              "pattern": "(Z|\\+00:00)$"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "available",
-        "version",
-        "status",
-        "code",
-        "mime_type",
-        "size_bytes",
-        "width_px",
-        "height_px",
-        "updated_at"
-      ]
-    },
-    "VehicleDocumentItem": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "vehicle_id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "kind": {
-          "type": "string",
-          "enum": [
-            "inspection",
-            "insurance"
-          ]
-        },
-        "name": {
-          "type": "string"
-        },
-        "mime_type": {
-          "type": "string",
-          "enum": [
-            "application/pdf",
-            "image/jpeg",
-            "image/png"
-          ]
-        },
-        "size_bytes": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "quarantined",
-            "clean",
-            "rejected",
-            "scanner_unavailable"
-          ]
-        },
-        "available": {
-          "type": "boolean"
-        },
-        "code": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "version": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "created_at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "(Z|\\+00:00)$"
-        },
-        "updated_at": {
-          "type": "string",
-          "format": "date-time",
-          "pattern": "(Z|\\+00:00)$"
-        }
-      },
-      "required": [
-        "id",
-        "vehicle_id",
-        "kind",
-        "name",
-        "mime_type",
-        "size_bytes",
-        "status",
-        "available",
-        "code",
-        "version",
-        "created_at",
-        "updated_at"
-      ]
-    },
-    "VehicleDocumentsState": {
-      "type": "object",
-      "properties": {
-        "vehicle_id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "card_version": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "inspection_due_on": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "date"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "insurance_due_on": {
-          "anyOf": [
-            {
-              "type": "string",
-              "format": "date"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "limits": {
-          "$ref": "#/$defs/VehicleDocumentLimits"
-        },
-        "photo": {
-          "$ref": "#/$defs/VehiclePhotoState"
-        },
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/VehicleDocumentItem"
-          }
-        }
-      },
-      "required": [
-        "vehicle_id",
-        "card_version",
-        "inspection_due_on",
-        "insurance_due_on",
-        "limits",
-        "photo",
-        "items"
-      ]
-    },
-    "VehiclePhotoDeleteResult": {
-      "type": "object",
-      "properties": {
-        "ok": {
-          "const": true
-        },
-        "photo_version": {
-          "type": "integer",
-          "minimum": 0
-        }
-      },
-      "required": [
-        "ok",
-        "photo_version"
       ]
     },
     "ObservabilityMetrics": {
@@ -5738,6 +5442,716 @@
         "last_success_age_seconds",
         "max_age_seconds"
       ]
+    },
+    "VehicleDocumentLimits": {
+      "type": "object",
+      "properties": {
+        "max_file_bytes": {
+          "type": "integer",
+          "minimum": 1024
+        },
+        "max_files_per_kind": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "photo_max_edge_px": {
+          "type": "integer",
+          "minimum": 128
+        }
+      },
+      "required": [
+        "max_file_bytes",
+        "max_files_per_kind",
+        "photo_max_edge_px"
+      ]
+    },
+    "VehiclePhotoState": {
+      "type": "object",
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "none",
+            "quarantined",
+            "clean",
+            "rejected",
+            "scanner_unavailable"
+          ]
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mime_type": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "image/jpeg",
+                "image/png",
+                "image/webp"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "size_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width_px": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "height_px": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(Z|\\+00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "available",
+        "version",
+        "status",
+        "code",
+        "mime_type",
+        "size_bytes",
+        "width_px",
+        "height_px",
+        "updated_at"
+      ]
+    },
+    "VehicleDocumentItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "inspection",
+            "insurance"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string",
+          "enum": [
+            "application/pdf",
+            "image/jpeg",
+            "image/png"
+          ]
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "quarantined",
+            "clean",
+            "rejected",
+            "scanner_unavailable"
+          ]
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        }
+      },
+      "required": [
+        "id",
+        "vehicle_id",
+        "kind",
+        "name",
+        "mime_type",
+        "size_bytes",
+        "status",
+        "available",
+        "code",
+        "version",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "VehicleDocumentsState": {
+      "type": "object",
+      "properties": {
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "card_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "inspection_due_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "insurance_due_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limits": {
+          "$ref": "#/$defs/VehicleDocumentLimits"
+        },
+        "photo": {
+          "$ref": "#/$defs/VehiclePhotoState"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VehicleDocumentItem"
+          }
+        }
+      },
+      "required": [
+        "vehicle_id",
+        "card_version",
+        "inspection_due_on",
+        "insurance_due_on",
+        "limits",
+        "photo",
+        "items"
+      ]
+    },
+    "VehiclePhotoDeleteResult": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "ok",
+        "photo_version"
+      ]
+    },
+    "VehicleLicenseRequirement": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "determined",
+            "unverified"
+          ]
+        },
+        "required_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_categories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "override",
+            "vehicle_type",
+            "passenger_seats",
+            "dmc",
+            "missing"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "required_category",
+        "accepted_categories",
+        "reason",
+        "source"
+      ],
+      "additionalProperties": true
+    },
+    "AnnotationDriver": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "display_name": {
+          "type": "string"
+        },
+        "historical_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "display_name"
+      ],
+      "additionalProperties": true
+    },
+    "AssignmentCompatibility": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "compatible",
+            "incompatible",
+            "unverified"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_category": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "accepted_categories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "message": {
+          "type": "string"
+        },
+        "historical_warning": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "reasons",
+        "required_category",
+        "accepted_categories",
+        "message",
+        "historical_warning"
+      ],
+      "additionalProperties": true
+    },
+    "AuditActorList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Author"
+          }
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "additionalProperties": true
+    },
+    "AuditVehicleRef": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "license_plate"
+      ],
+      "additionalProperties": true
+    },
+    "AuditEventItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(Z|\\+00:00)$"
+        },
+        "actor_type": {
+          "type": "string",
+          "enum": [
+            "user",
+            "import",
+            "system"
+          ]
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Author"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entity_type": {
+          "type": "string",
+          "enum": [
+            "vehicle",
+            "vehicle_odometer",
+            "vehicle_document",
+            "driver",
+            "driver_assignment",
+            "trip_annotation",
+            "user_account",
+            "user_session"
+          ]
+        },
+        "entity_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AuditVehicleRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "succeeded",
+            "denied",
+            "failed"
+          ]
+        },
+        "correlation_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "changes": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "id",
+        "occurred_at",
+        "actor_type",
+        "actor",
+        "entity_type",
+        "entity_id",
+        "vehicle_id",
+        "vehicle",
+        "operation",
+        "outcome",
+        "correlation_id",
+        "changes"
+      ],
+      "additionalProperties": true
+    },
+    "AuditEventList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AuditEventItem"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "additionalProperties": true
+    },
+    "VehicleAssignmentHistoryItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "driver": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "display_name": {
+              "type": "string"
+            },
+            "active": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "display_name",
+            "active"
+          ],
+          "additionalProperties": false
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "start_known": {
+          "type": "boolean"
+        },
+        "started_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "driver",
+        "active",
+        "start_known",
+        "started_at",
+        "ended_at",
+        "recorded_at"
+      ],
+      "additionalProperties": false
+    },
+    "VehicleAssignmentHistory": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/VehicleAssignmentHistoryItem"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "additionalProperties": false
     },
     "VehicleOrder": {
       "type": "object",

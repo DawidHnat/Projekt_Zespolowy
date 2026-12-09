@@ -91,6 +91,10 @@ class Vehicle(Base):
             name="ck_vehicles_passenger_seats",
         ),
         CheckConstraint(
+            "vehicle_length_m IS NULL OR (vehicle_length_m > 0 AND vehicle_length_m <= 40)",
+            name="ck_vehicles_length_m",
+        ),
+        CheckConstraint(
             "required_category_override IS NULL OR required_category_override IN "
             "('AM','A1','A2','A','B1','B','B+E','C1','C1+E','C','C+E','D1','D1+E','D','D+E','T')",
             name="ck_vehicles_req_cat_override",
@@ -171,6 +175,7 @@ class Vehicle(Base):
     photo_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     gross_weight_kg: Mapped[int | None] = mapped_column(Integer)
     passenger_seats: Mapped[int | None] = mapped_column(Integer)
+    vehicle_length_m: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     tows_heavy_trailer: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     required_category_override: Mapped[str | None] = mapped_column(String(5))
     # SCRUM-68: remaining manual card fields; WEBFLEET sync never writes them.
@@ -223,5 +228,6 @@ class SyncState(Base):
     error_code: Mapped[str | None] = mapped_column(String(80))
 
 
+import app.modules.audit.models  # noqa: E402, F401
 import app.modules.auth.models  # noqa: E402, F401
 import app.modules.fleet.documents  # noqa: E402, F401

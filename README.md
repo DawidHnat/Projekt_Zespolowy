@@ -179,7 +179,8 @@ i limit listy zapisują się per konto przez backend (SCRUM-91/SCRUM-148) i
 odtwarzają po zalogowaniu na innym urządzeniu. Import dawnych ustawień
 przeglądarki jest oddzielną, jednorazową akcją w Ustawieniach; zwykłe logowanie
 nie pyta o migrację, a zapis API ma kontrolę wersji. Własne tło jest
-przechowywane na koncie; zdjęcia pojazdów pozostają lokalne dla urządzenia.
+przechowywane na koncie. Zdjęcie pojazdu jest wspólne: zapisuje je API w
+prywatnym magazynie po kontroli bezpieczeństwa i widzą je wszystkie konta.
 Edycja Pojazdów pozwala zaznaczyć kilka kafelków i wspólnie zmienić ich rozmiar
 lub wyrównać całą flotę. Wspólna paginacja galerii, tabeli i listy przy mapie
 oferuje 10/25/50/100 elementów na stronę; mapa nadal pokazuje wszystkie

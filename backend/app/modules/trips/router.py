@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_session
 from app.core.errors import ApiError
 from app.core.models import Driver, Vehicle
+from app.modules.audit.service import build_diff, record_audit_event
 from app.modules.auth.models import User
 from app.modules.auth.service import aware, current_user, editor, now_utc
 from app.modules.drivers.compatibility import evaluate_driver_vehicle
@@ -265,26 +266,47 @@ def patch_annotation(
     session: SessionDep,
     user: Annotated[User, Depends(editor)],
 ):
-    trip = scoped_trip(session, request, trip_id, lock=True)
+    trip = scoped_trip(session, request, trip_id, lock=False)
     source = account_key(request.app.state.settings.webfleet_account)
-    annotation = session.get(TripAnnotation, trip.id)
+    vehicle = None
+    selected_driver = None
+    driver_provided = "driver_id" in body.model_fields_set and body.driver_id is not None
+    if driver_provided:
+        # Canonical lock order shared with fleet/drivers:
+        # Vehicle -> Driver -> Trip -> TripAnnotation.
+        vehicle = session.scalar(
+            select(Vehicle)
+            .where(Vehicle.id == trip.vehicle_id, Vehicle.source_account == source)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if vehicle is None:
+            raise ApiError(404, "NOT_FOUND", "Pojazd nie istnieje")
+        selected_driver = session.scalar(
+            select(Driver)
+            .where(
+                Driver.id == body.driver_id,
+                Driver.source_account == source,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    trip = scoped_trip(session, request, trip_id, lock=True)
+    annotation = session.scalar(
+        select(TripAnnotation)
+        .where(TripAnnotation.trip_id == trip.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
     version = annotation.version if annotation else 1
     if body.version != version:
         raise ApiError(
             409, "VERSION_CONFLICT", "Notatka została zmieniona. Odczytaj bieżącą wersję"
         )
-    selected_driver = None
-    if "driver_id" in body.model_fields_set and body.driver_id is not None:
-        selected_driver = session.scalar(
-            select(Driver).where(
-                Driver.id == body.driver_id,
-                Driver.source_account == source,
-                Driver.active.is_(True),
-            )
-        )
-        if selected_driver is None:
+    current_driver_id = annotation.driver_id if annotation else None
+    if driver_provided and body.driver_id != current_driver_id:
+        if selected_driver is None or not selected_driver.active:
             raise ApiError(404, "NOT_FOUND", "Wybrany kierowca jest niedostępny")
-        vehicle = session.get(Vehicle, trip.vehicle_id)
         driver_cats = list(
             session.scalars(
                 select(DriverCategory.category).where(
@@ -295,6 +317,12 @@ def patch_annotation(
         comp = evaluate_driver_vehicle(driver_cats, vehicle)
         if comp["status"] == "incompatible":
             raise ApiError(409, "LICENSE_INCOMPATIBLE", comp["message"])
+    before_ann = {
+        "purpose": annotation.purpose if annotation else None,
+        "description": annotation.description if annotation else None,
+        "driver_id": annotation.driver_id if annotation else None,
+        "version": version if annotation else None,
+    }
     if annotation is None:
         annotation = TripAnnotation(trip_id=trip.id)
         session.add(annotation)
@@ -304,6 +332,24 @@ def patch_annotation(
     annotation.version = version + 1
     annotation.updated_by = user.id
     annotation.updated_at = now_utc()
+    after_ann = {
+        "purpose": annotation.purpose,
+        "description": annotation.description,
+        "driver_id": annotation.driver_id,
+        "version": annotation.version,
+    }
+    record_audit_event(
+        session,
+        entity_type="trip_annotation",
+        entity_id=trip.id,
+        vehicle_id=trip.vehicle_id,
+        operation="trip_annotation.updated",
+        actor_id=user.id,
+        source_account=source,
+        changes=build_diff("trip_annotation", before_ann, after_ann),
+        request=request,
+        occurred_at=annotation.updated_at,
+    )
     session.commit()
     trip_driver = (
         selected_driver

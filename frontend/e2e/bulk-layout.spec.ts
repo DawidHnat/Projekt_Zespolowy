@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Request } from "@playwright/test";
 import type { Vehicle, VehicleList, FleetMap } from "../src/features/fleet/model/types";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -16,7 +16,9 @@ const sizePicker = (page: Page) => ({ selectOption: async (value: string) => {
 } });
 async function allVehicles(page: Page) {
   const dialog = await options(page);
-  await dialog.getByRole("button", { name: "Wszystkie pojazdy", exact: true }).click();
+  const scope = dialog.getByRole("button", { name: "Wszystkie pojazdy", exact: true });
+  await scope.click();
+  await expect(scope).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Gotowe", exact: true }).click();
 }
 async function selectedTwo(page: Page) {
@@ -102,7 +104,7 @@ async function fleet(page: Page, legacy = false) {
   }
   await expect(card(page, 1)).toBeVisible();
   await expect(search(page)).toBeEnabled();
-  return { key, add, mapRequests };
+  return { key, add, mapRequests, vehicles };
 }
 
 test.beforeEach(async ({ page }) => {
@@ -113,8 +115,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("SCRUM-46: selection spans pages and filters, one-axis edits preserve heights and migration keeps photos", async ({ page }) => {
-  await fleet(page, true);
+  const { vehicles } = await fleet(page, true);
   await expect(card(page, 1)).toHaveCSS("height", "500px");
+  // Synthetic vehicles exist only in the mocked list, so their shared photo API is mocked too.
+  let photoVersion = 0;
+  // A fixed valid 1x1 PNG stands in for the stored photo of the synthetic vehicle.
+  const photoBody = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQyVsBAAIMAUNPmq6sAAAAAElFTkSuQmCC", "base64");
+  await page.route(/\/api\/v1\/fleet\/vehicles\/[^/]+\/(photo|photo\/content|documents)(\?.*)?$/, async route => {
+    const url = new URL(route.request().url());
+    const state = { available: photoVersion > 0, version: photoVersion, status: photoVersion ? "clean" : "none", code: null,
+      mime_type: photoVersion ? "image/webp" : null, size_bytes: null, width_px: null, height_px: null, updated_at: null };
+    if (url.pathname.endsWith("/photo/content"))
+      return photoVersion ? route.fulfill({ contentType: "image/png", body: photoBody }) : route.fulfill({ status: 404, json: { error: { code: "NOT_FOUND" } } });
+    if (url.pathname.endsWith("/documents"))
+      return route.fulfill({ json: { vehicle_id: id(1), card_version: 1, inspection_due_on: null, insurance_due_on: null,
+        limits: { max_file_bytes: 10485760, max_files_per_kind: 3, photo_max_edge_px: 1024 }, photo: state, items: [] } });
+    if (route.request().method() === "PUT") {
+      photoVersion += 1;
+      // The mocked list reports the new shared photo version, like the real API.
+      vehicles[0].photo_version = photoVersion;
+      return route.fulfill({ json: { ...state, available: true, version: photoVersion, status: "clean" } });
+    }
+    return route.fallback();
+  });
   await card(page, 1).getByRole("button", { name: `Zdjęcie: ${name(1)}`, exact: true }).click();
   const png = await page.evaluate(() => {
     const canvas = document.createElement("canvas"); canvas.width = 8; canvas.height = 8;
@@ -175,11 +198,13 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   const fixture = await fleet(page);
   await pageSize(page).selectOption("10");
   await search(page).fill(name(1));
+  await expect(range(page)).toHaveText("1–1 z 1");
   await expect(card(page, 1)).toBeVisible();
   await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
   await allVehicles(page);
   await sizePicker(page).selectOption("Duże");
   await search(page).fill("");
+  await expect(range(page)).toHaveText("1–10 z 26");
   await next(page).click();
   await storedWidth(page, 11, 480);
   await page.getByRole("button", { name: "Anuluj", exact: true }).click();
@@ -208,22 +233,26 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   await allVehicles(page);
   await sizePicker(page).selectOption("Małe");
 
+  await storedWidth(page, 26, 280);
+
   let releaseLayoutWrite!: () => void;
   const layoutWriteGate = new Promise<void>(resolve => { releaseLayoutWrite = resolve; });
-  let signalLayoutWrite!: () => void;
-  const layoutWriteStarted = new Promise<void>(resolve => { signalLayoutWrite = resolve; });
-  await page.route("**/api/v1/preferences/vehicles", async route => {
-    const request = route.request();
-    if (request.method() === "PUT" && request.postDataJSON().value.layout.defaultSize.width === 280) {
-      signalLayoutWrite();
-      await layoutWriteGate;
-    }
+  const preferencesUrl = "**/api/v1/preferences/vehicles";
+  const isLayoutWrite = (request: Request) =>
+    request.method() === "PUT" &&
+    new URL(request.url()).pathname === "/api/v1/preferences/vehicles" &&
+    request.postDataJSON().value.layout.defaultSize.width === 280;
+  await page.route(preferencesUrl, async route => {
+    if (isLayoutWrite(route.request())) await layoutWriteGate;
     await route.fallback();
   });
   try {
-    await page.getByRole("button", { name: "Zapisz układ", exact: true }).click();
-    await layoutWriteStarted;
+    await Promise.all([
+      page.waitForRequest(isLayoutWrite, { timeout: 10_000 }),
+      page.getByRole("button", { name: "Zapisz układ", exact: true }).click(),
+    ]);
     await search(page).fill("");
+    await expect(range(page)).toHaveText("1–10 z 26");
   } finally {
     releaseLayoutWrite();
   }

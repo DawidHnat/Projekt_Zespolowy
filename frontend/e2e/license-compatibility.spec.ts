@@ -189,7 +189,9 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
     .first()
     .click();
   const tripForm = vehicleDialog.getByRole("form", { name: "Cel i opis przejazdu", exact: true });
-  await tripForm.getByLabel(/Kierowca w ewidencji/).selectOption({ label: "Marek KategoriaB" });
+  await tripForm.getByRole("button", { name: /^Kierowca w ewidencji/ }).click();
+  await tripForm.getByLabel("Szukaj kierowcy", { exact: true }).fill("Marek");
+  await tripForm.getByRole("radio", { name: /Marek KategoriaB/ }).check();
   await tripForm.getByRole("button", { name: "Zapisz cel i opis", exact: true }).click();
   await expect(tripForm.getByRole("alert")).toContainText(
     "Wybrany kierowca nie posiada wymaganej kategorii prawa jazdy dla tego pojazdu.",
@@ -206,5 +208,5 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
   await page.goto("/#drivers");
   await expect(page.getByRole("heading", { name: "Kartoteka kierowców", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Dodaj kierowcę", exact: true })).toBeDisabled();
-  await expect(page.getByText(/Masz dostęp tylko do odczytu/)).toBeVisible();
+  await expect(page.getByText("Masz dostęp tylko do odczytu.")).toBeVisible();
 });

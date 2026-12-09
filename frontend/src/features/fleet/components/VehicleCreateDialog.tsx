@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
-import type { DriverList } from "../../../shared/api/generated/contracts";
+import { DriverPicker } from "../../drivers/components/DriverPicker";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { trapDialogFocus } from "../../../shared/components/dialog-focus";
 import type { Vehicle } from "../model/types";
@@ -30,6 +30,7 @@ type ManualDraft = {
   manual_odometer_date: string;
   gross_weight_kg: string;
   passenger_seats: string;
+  vehicle_length_m: string;
   tows_heavy_trailer: boolean;
   required_category_override: string;
   driver_id: string;
@@ -53,6 +54,7 @@ const emptyDraft = (): ManualDraft => ({
   manual_odometer_date: "",
   gross_weight_kg: "",
   passenger_seats: "",
+  vehicle_length_m: "",
   tows_heavy_trailer: false,
   required_category_override: "",
   driver_id: "",
@@ -70,7 +72,7 @@ export function VehicleCreateDialog({
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<ManualDraft>(emptyDraft);
-  const [drivers, setDrivers] = useState<Array<{ id: string; display_name: string }>>([]);
+  const [driverName, setDriverName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -85,6 +87,7 @@ export function VehicleCreateDialog({
     if (!dialog) return;
     if (open && !dialog.open) {
       setDraft(emptyDraft());
+      setDriverName("");
       setError("");
       setFieldErrors({});
       setSourceConflict(false);
@@ -94,19 +97,6 @@ export function VehicleCreateDialog({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    api<DriverList>("/drivers?active=true&page_size=100", { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted)
-          setDrivers(res.items.map((item) => ({ id: item.id, display_name: item.display_name })));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDrivers([]);
-      });
-    return () => controller.abort();
-  }, [open]);
 
   const requestClose = () => {
     if (saving) return;
@@ -167,6 +157,9 @@ export function VehicleCreateDialog({
             : null,
           passenger_seats: draft.passenger_seats.trim()
             ? Number(draft.passenger_seats)
+            : null,
+          vehicle_length_m: draft.vehicle_length_m.trim()
+            ? Number(draft.vehicle_length_m.replace(",", "."))
             : null,
           tows_heavy_trailer: draft.tows_heavy_trailer,
           required_category_override: draft.required_category_override || null,
@@ -366,6 +359,19 @@ export function VehicleCreateDialog({
               {fieldErrors.passenger_seats && (
                 <span id={`${id}-seats-error`} className="form-error">{fieldErrors.passenger_seats}</span>
               )}
+              <label className="field">
+                Długość pojazdu w m (opcjonalnie, dla D1/D)
+                <input
+                  id={`${id}-length-m`}
+                  type="number"
+                  step="0.01"
+                  min={0.5}
+                  max={40}
+                  value={draft.vehicle_length_m}
+                  readOnly={saving}
+                  onChange={(event) => setField("vehicle_length_m", event.target.value)}
+                />
+              </label>
               <label htmlFor={`${id}-cat-override`}>
                 Wymagana kategoria — wyjątek (opcjonalnie)
                 <select
@@ -392,25 +398,14 @@ export function VehicleCreateDialog({
                 />
                 Przyczepa ciężka (+E)
               </label>
-              <label htmlFor={`${id}-driver`}>
-                Przypisz kierowcę (opcjonalnie)
-                <select
-                  id={`${id}-driver`}
-                  value={draft.driver_id}
-                  disabled={saving}
-                  onChange={(event) => setField("driver_id", event.target.value)}
-                >
-                  <option value="">Bez przypisania</option>
-                  {drivers.map((drv) => (
-                    <option key={drv.id} value={drv.id}>
-                      {drv.display_name}
-                    </option>
-                  ))}
-                </select>
+              <div>
+                <DriverPicker label="Przypisz kierowcę (opcjonalnie)" disabled={saving} emptyLabel="Bez przypisania"
+                  selected={draft.driver_id ? { id: draft.driver_id, name: driverName } : null}
+                  onSelect={(value) => { setField("driver_id", value?.id ?? ""); setDriverName(value?.name ?? ""); }} />
                 {fieldErrors.driver_id && (
                   <span className="form-error">{fieldErrors.driver_id}</span>
                 )}
-              </label>
+              </div>
             </div>
             {error && (
               <p className="form-error" role="alert">

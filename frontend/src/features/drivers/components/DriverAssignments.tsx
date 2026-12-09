@@ -227,7 +227,6 @@ export function DriverAssignments({
                 <div className="driver-actions">
                   <button
                     className="button button-secondary"
-                    disabled={!item.vehicle.active && !item.vehicle.archived}
                     onClick={() => fleet.inspect(item.vehicle.id)}
                   >
                     Szczegóły pojazdu

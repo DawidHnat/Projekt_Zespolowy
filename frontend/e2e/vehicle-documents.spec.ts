@@ -7,6 +7,30 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 const vehicle = "11111111-1111-4111-8111-111111111111";
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPQyVsBAAIMAUNPmq6sAAAAAElFTkSuQmCC", "base64");
 const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 synthetic") });
+
+/** Smallest valid one-page PDF: the server parses it strictly, so offsets must be exact.
+ * A marker goes into the page content stream, where the server keeps it for the synthetic
+ * scanner (the same place as the backend tests); it is never real malware. */
+function realPdf(marker = "") {
+  const content = marker ? `% ${marker}\n` : "";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << >>${marker ? " /Contents 4 0 R" : ""} >>`,
+    ...(marker ? [`<< /Length ${content.length} >>\nstream\n${content}endstream`] : []),
+  ];
+  let text = "%PDF-1.4\n";
+  const offsets = objects.map((body, index) => {
+    const offset = text.length;
+    text += `${index + 1} 0 obj\n${body}\nendobj\n`;
+    return offset;
+  });
+  const xref = text.length;
+  const size = objects.length + 1;
+  text += `xref\n0 ${size}\n0000000000 65535 f \n${offsets.map(value => `${String(value).padStart(10, "0")} 00000 n \n`).join("")}`;
+  text += `trailer\n<< /Size ${size} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(text, "latin1");
+}
 type Item = { id: string; kind: string; name: string; mime_type: string; status: string; available: boolean; [key: string]: unknown };
 
 function item(id: string, kind: string, name: string, extra: Partial<Item> = {}): Item {
@@ -145,6 +169,10 @@ test("SCRUM-59: scans are added, downloaded, replaced and removed only after con
   expect((await downloading).suggestedFilename()).toBe(long);
 
   // A failed replacement keeps the previous document.
+  hooks.next = fail(503, "STORAGE_WRITE_FAILED");
+  await dialog.getByLabel("Dodaj skan: Polisa").setInputFiles(pdf("druga.pdf"));
+  await expect(dialog.getByRole("alert")).toContainText("Nie udało się zapisać pliku w magazynie");
+  await expect(dialog.getByRole("alert")).not.toContainText("Poprzedni dokument");
   hooks.next = fail(503, "SCANNER_UNAVAILABLE");
   await dialog.getByLabel(`Zastąp: ${long}`).setInputFiles(pdf("nowe.pdf"));
   await expect(dialog.getByText(/Zastąpić/)).toBeVisible();
@@ -207,16 +235,38 @@ test("SCRUM-59: viewer reads without edit controls and a failed read can be retr
   await expect(dialog.locator("input[type=file]")).toHaveCount(0);
 });
 
-test("SCRUM-59 integration: the real API stores a scan and blocks it until it is checked", async ({ page }) => {
+test("SCRUM-59 integration: the real API stores scans, holds unchecked files and keeps the previous scan", async ({ page }) => {
+  // The E2E server uses the deterministic synthetic scanner: plain files are clean,
+  // the quarantine marker keeps a file pending. Production keeps the fail-closed scanner.
   const dialog = await open(page);
-  await dialog.getByLabel("Dodaj skan: Polisa").setInputFiles({ name: "skan ąę.png", mimeType: "image/png", buffer: png });
+  const add = dialog.getByLabel("Dodaj skan: Polisa");
   const list = dialog.getByRole("list", { name: "Skany: Polisa" });
+  await add.setInputFiles({ name: "skan ąę.png", mimeType: "image/png", buffer: png });
   await expect(list).toContainText("skan ąę.png");
-  await expect(list).toContainText("pobieranie zablokowane");
+  await expect(list).toContainText("Sprawdzony");
+  await expect(dialog.getByRole("button", { name: "Pobierz: skan ąę.png" })).toBeVisible();
+  await add.setInputFiles(pdf("uszkodzony.pdf"));
+  await expect(dialog.getByRole("alert")).toContainText("Plik jest uszkodzony");
+  await add.setInputFiles({ name: "polisa.pdf", mimeType: "application/pdf", buffer: realPdf("FLEET-FLOW-SYNTHETIC-QUARANTINE-PENDING") });
+  await expect(list).toContainText("polisa.pdf");
+  await expect(list).toContainText("Oczekuje na kontrolę bezpieczeństwa");
+  await expect(dialog.getByRole("button", { name: "Pobierz: polisa.pdf" })).toHaveCount(0);
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+
+  // An unchecked replacement is refused and the stored, checked scan stays.
+  await dialog.getByLabel("Zastąp: skan ąę.png").setInputFiles({ name: "nowa.pdf", mimeType: "application/pdf", buffer: realPdf("FLEET-FLOW-SYNTHETIC-QUARANTINE-PENDING") });
+  await dialog.getByRole("button", { name: "Zastąp plik" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Poprzedni dokument został zachowany");
+
   await page.reload();
   await page.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true }).click();
   await dialog.getByRole("tab", { name: "Przegląd" }).click();
-  await dialog.getByRole("button", { name: "Usuń: skan ąę.png" }).click();
-  await dialog.getByRole("button", { name: "Usuń plik" }).click();
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: "Pobierz: skan ąę.png" })).toBeVisible();
+  for (const name of ["skan ąę.png", "polisa.pdf"]) {
+    await dialog.getByRole("button", { name: `Usuń: ${name}` }).click();
+    await dialog.getByRole("button", { name: "Usuń plik" }).click();
+    await expect(list.getByText(name)).toHaveCount(0);
+  }
   await expect(list).toHaveCount(0);
 });
