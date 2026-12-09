@@ -127,16 +127,16 @@ for (const hash of ["dashboard", "vehicles", "drivers"])
     await page.evaluate(() => scrollTo(0, 0));
     // Outside bounded lists the wheel moves the document to its real end,
     // including over tile frames and tables that fit their content.
-    for (let step = 0, last = -1; step < 80; step += 1) {
-      const position = await page.evaluate(() => scrollY);
-      if (position === last) break;
-      last = position;
+    // Wheel events are asynchronous: do not stop after one unchanged scroll
+    // sample while Chromium is still processing the event or laying out content.
+    await expect.poll(async () => {
+      const atEnd = () => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1);
+      if (await atEnd()) return true;
       const grip = await pageGrip(page);
       await page.mouse.move(grip.x, grip.y);
       await page.mouse.wheel(0, 900);
-      await page.waitForTimeout(60);
-    }
-    await expect.poll(() => page.evaluate(() => Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 1)).toBe(true);
+      return atEnd();
+    }, { timeout: 15_000, intervals: [100, 200, 300] }).toBe(true);
   });
 
 test("keyboard scrolling and list ends still work", async ({ page }) => {
