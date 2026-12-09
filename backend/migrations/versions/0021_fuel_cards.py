@@ -3,8 +3,8 @@
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0018_fuel_cards"
-down_revision = "0017_oil_service"
+revision = "0021_fuel_cards"
+down_revision = "0020_merge_oil_audit_full_card"
 
 
 def upgrade():

@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, func, inspect, select, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -56,10 +56,11 @@ def test_fuel_migration_concurrent_create_version_conflict_restart_and_rollback(
             text=True,
         )
 
+    engine = create_engine(url)
     assert migration("upgrade", "head").returncode == 0
     assert migration("downgrade", "0020_merge_oil_audit_full_card").returncode == 0
+    assert not inspect(engine).has_table("fuel_cards")
     assert migration("upgrade", "head").returncode == 0
-    engine = create_engine(url)
     suffix = uuid4().hex
     account = "fuel-" + suffix
     with Session(engine) as session:

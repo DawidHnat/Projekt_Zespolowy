@@ -40,7 +40,8 @@ Nie przechowujemy pełnego numeru, CVV ani haseł portali.
 Biblioteka: [Fernet/MultiFernet](https://cryptography.io/en/latest/fernet/),
 przypięte cryptography 51.0.0, zweryfikowane w PyPI 2.12.2026.
 
-Migracja `0018_fuel_cards` dodaje rejestr po migracji serwisu olejowego. `0021_merge_fuel_and_oil` łączy ją z dotychczasowym schematem `0020_merge_oil_audit_full_card` w jedną głowę. Rejestr dodaje także
+Migracja `0021_fuel_cards` dodaje rejestr po wspólnym schemacie
+`0020_merge_oil_audit_full_card`. Dodaje także
 niezależny moduł preferencji `fuel-cards` z profilami desktop/compact. Downgrade
 pustych tabel jest odwracalny; dane rejestru lub preferencji blokują stratny
 rollback. Można cofnąć aplikację przy zachowaniu addytywnego schematu.
