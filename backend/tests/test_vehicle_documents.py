@@ -1039,3 +1039,56 @@ def test_documents_and_photo_readable_after_archive_sync_deactivate_and_restore(
         )
 
     engine.dispose()
+
+
+def test_large_binary_scan_pdf_does_not_false_positive_on_stream_bytes():
+    import io
+
+    from pypdf import PdfWriter
+    from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, NameObject
+
+    from app.modules.fleet.documents import _validate_and_sanitize_pdf
+
+    # Build a valid PDF with a large (~3 MB) embedded image stream whose binary bytes
+    # deliberately contain /aa, /js, /JavaScript and /OpenAction sequences that occur
+    # naturally in multi-megabyte JPEG/Flate scans.
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=595, height=842)
+    raw_scan_bytes = b"\xff\xd8\xff\xe0/aa/AA/js/JS/JavaScript/OpenAction" + (
+        b"\x13\x7a/aa/js\x9c" * 350_000
+    )
+    img_stream = DecodedStreamObject()
+    img_stream.set_data(raw_scan_bytes)
+    img_stream[NameObject("/Type")] = NameObject("/XObject")
+    img_stream[NameObject("/Subtype")] = NameObject("/Image")
+    img_stream[NameObject("/Width")] = NameObject("/1")
+    img_stream[NameObject("/Height")] = NameObject("/1")
+    img_stream[NameObject("/ColorSpace")] = NameObject("/DeviceRGB")
+    img_stream[NameObject("/BitsPerComponent")] = NameObject("/8")
+    img_stream[NameObject("/Filter")] = NameObject("/DCTDecode")
+    img_ref = writer._add_object(img_stream)
+
+    flate_pixels = zlib.compress(b"/aa/js/JavaScript/OpenAction" + (b"\x01\x02\x03/aa" * 20_000))
+    flate_img = DecodedStreamObject()
+    flate_img._data = flate_pixels
+    flate_img[NameObject("/Type")] = NameObject("/XObject")
+    flate_img[NameObject("/Subtype")] = NameObject("/Image")
+    flate_img[NameObject("/Filter")] = NameObject("/FlateDecode")
+    flate_ref = writer._add_object(flate_img)
+
+    page[NameObject("/Resources")] = DictionaryObject(
+        {
+            NameObject("/XObject"): DictionaryObject(
+                {NameObject("/Im1"): img_ref, NameObject("/Im2"): flate_ref}
+            )
+        }
+    )
+    page[NameObject("/Contents")] = ArrayObject()
+
+    buf = io.BytesIO()
+    writer.write(buf)
+    pdf_bytes = buf.getvalue()
+    assert len(pdf_bytes) > 3_000_000
+
+    sanitized = _validate_and_sanitize_pdf(pdf_bytes, max_bytes=10 * 1024 * 1024)
+    assert sanitized.startswith(b"%PDF-")

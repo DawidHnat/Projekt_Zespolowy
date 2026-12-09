@@ -27,5 +27,13 @@ Scenariusze do zbiorczego QA (Marcel):
   klawiatura i zamknięcie z niezapisanym szkicem kartoteki/celu przejazdu.
 
 Limit własnego porządku: 2000 aktywnych aut. Większa flota otrzymuje komunikat
-zamiast częściowo działającego przestawiania. Zdjęcia aut zachowują dotychczasowy
-lokalny zakres; kolejność jest preferencją konta w PostgreSQL.
+zamiast częściowo działającego przestawiania. Zdjęcie jest wspólne dla osób
+z dostępem do pojazdu (API SCRUM-57/59), kolejność jest preferencją konta
+w PostgreSQL. Dodanie nowego auta odświeża pełną listę ID do przestawiania;
+dotychczasowe zapisane pozycje pozostają, nowe auto trafia za nimi.
+
+Integracja etapu08 zachowuje kartotekę68, dokumenty57/59, współdzielone zdjęcie,
+historię kierowców i audyt87 z etapu07. Sprawdzić te zakładki także po zmianie
+kolejności i przy powrocie fokusu z większego dialogu. Dodawanie kierowcy jest
+dostępne dla admin/editor poza edycją układu; w edycji widoczne jest wyjaśnienie,
+że trzeba najpierw zapisać albo anulować szkic. Viewer pozostaje tylko do odczytu.

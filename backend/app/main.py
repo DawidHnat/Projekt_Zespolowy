@@ -21,6 +21,7 @@ from app.core.observability import (
 from app.core.observability import router as observability_router
 from app.core.settings import Settings
 from app.modules.analytics.router import router as analytics_router
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.accounts import router as accounts_router
 from app.modules.auth.profile import router as profile_router
 from app.modules.auth.reset import router as reset_router
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(trips_router)
     app.include_router(preferences_router)
     app.include_router(observability_router)
+    app.include_router(audit_router)
 
     @app.middleware("http")
     async def private_responses(request: Request, call_next):
