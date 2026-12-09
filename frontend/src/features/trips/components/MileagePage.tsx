@@ -12,6 +12,8 @@ import { initialPeriod, periodError } from "../model/mileage-period";
 import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
+import { TripDictionaryPanel } from "./TripDictionaryPanel";
+import type { TripDictionaryEntry } from "../model/dictionary";
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { withErrorReference } from "../../../shared/api/error-reference";
 
@@ -36,6 +38,7 @@ export function MileagePage() {
   const [recheck, setRecheck] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [purposes, setPurposes] = useState<TripDictionaryEntry[]>([]);
 
   useEffect(() => {
     // An invalid range or no vehicle means no active request: clear any pending status.
@@ -158,8 +161,9 @@ export function MileagePage() {
             onPageSize={size => { resetView(); setPageSize(size); }} />}
         </section>
         {edited && <aside className="widget mileage-editor"><TripAnnotationEditor key={edited.id} trip={edited}
-          canEdit={canEdit} onDirty={setDirty} onSaved={() => setRecheck(value => value + 1)} /></aside>}
+          canEdit={canEdit} purposes={purposes} onDirty={setDirty} onSaved={() => setRecheck(value => value + 1)} /></aside>}
       </div>
     </section>}
+    <TripDictionaryPanel canEdit={canEdit} onPurposesChanged={setPurposes} />
   </div>;
 }
