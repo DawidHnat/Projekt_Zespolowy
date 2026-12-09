@@ -1,10 +1,16 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
-import type { DriverList } from "../../../shared/api/generated/contracts";
+import { DriverPicker } from "../../drivers/components/DriverPicker";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { trapDialogFocus } from "../../../shared/components/dialog-focus";
 import type { Vehicle } from "../model/types";
+
+import { vehicleCardFieldMessages } from "../model/vehicle-card-validation";
+
+const LICENSE_CATEGORIES = [
+  "AM", "A1", "A2", "A", "B1", "B", "B+E", "C1", "C1+E", "C", "C+E", "D1", "D1+E", "D", "D+E", "T",
+] as const;
 
 type ManualDraft = {
   name: string;
@@ -22,6 +28,11 @@ type ManualDraft = {
   insurance_due_on: string;
   manual_odometer_km: string;
   manual_odometer_date: string;
+  gross_weight_kg: string;
+  passenger_seats: string;
+  vehicle_length_m: string;
+  tows_heavy_trailer: boolean;
+  required_category_override: string;
   driver_id: string;
 };
 
@@ -41,6 +52,11 @@ const emptyDraft = (): ManualDraft => ({
   insurance_due_on: "",
   manual_odometer_km: "",
   manual_odometer_date: "",
+  gross_weight_kg: "",
+  passenger_seats: "",
+  vehicle_length_m: "",
+  tows_heavy_trailer: false,
+  required_category_override: "",
   driver_id: "",
 });
 
@@ -56,19 +72,22 @@ export function VehicleCreateDialog({
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState<ManualDraft>(emptyDraft);
-  const [drivers, setDrivers] = useState<Array<{ id: string; display_name: string }>>([]);
+  const [driverName, setDriverName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [sourceConflict, setSourceConflict] = useState(false);
 
-  const dirty = Object.values(draft).some((v) => v.trim().length > 0);
+  const dirty = Object.entries(draft).some(([key, v]) =>
+    key === "tows_heavy_trailer" ? Boolean(v) : String(v).trim().length > 0,
+  );
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       setDraft(emptyDraft());
+      setDriverName("");
       setError("");
       setFieldErrors({});
       setSourceConflict(false);
@@ -78,19 +97,6 @@ export function VehicleCreateDialog({
     }
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    api<DriverList>("/drivers?active=true&page_size=100", { signal: controller.signal })
-      .then((res) => {
-        if (!controller.signal.aborted)
-          setDrivers(res.items.map((item) => ({ id: item.id, display_name: item.display_name })));
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setDrivers([]);
-      });
-    return () => controller.abort();
-  }, [open]);
 
   const requestClose = () => {
     if (saving) return;
@@ -99,7 +105,7 @@ export function VehicleCreateDialog({
     }
   };
 
-  const setField = (key: keyof ManualDraft, value: string) => {
+  const setField = <K extends keyof ManualDraft>(key: K, value: ManualDraft[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
     setFieldErrors((prev) => ({ ...prev, [key]: "" }));
     if (key === "license_plate" || key === "vin") setSourceConflict(false);
@@ -108,14 +114,9 @@ export function VehicleCreateDialog({
   const submit = async (event: FormEvent, allowSourceDuplicate = false) => {
     event.preventDefault();
     if (saving) return;
-    const invalid: Record<string, string> = {};
+    const invalid = vehicleCardFieldMessages(draft);
     if (!draft.name.trim()) invalid.name = "Podaj nazwę pojazdu.";
     if (!draft.license_plate.trim()) invalid.license_plate = "Podaj numer rejestracyjny.";
-    if (draft.year.trim()) {
-      const yr = Number(draft.year);
-      if (!Number.isInteger(yr) || yr < 1900 || yr > 2100)
-        invalid.year = "Podaj rok z zakresu 1900–2100.";
-    }
     if ((draft.manual_odometer_km.trim() !== "") !== (draft.manual_odometer_date !== "")) {
       if (!draft.manual_odometer_km.trim())
         invalid.manual_odometer_km = "Podaj przebieg dla wybranej daty odczytu.";
@@ -151,6 +152,17 @@ export function VehicleCreateDialog({
             ? Number(draft.manual_odometer_km.replace(",", "."))
             : null,
           manual_odometer_date: draft.manual_odometer_date || null,
+          gross_weight_kg: draft.gross_weight_kg.trim()
+            ? Number(draft.gross_weight_kg)
+            : null,
+          passenger_seats: draft.passenger_seats.trim()
+            ? Number(draft.passenger_seats)
+            : null,
+          vehicle_length_m: draft.vehicle_length_m.trim()
+            ? Number(draft.vehicle_length_m.replace(",", "."))
+            : null,
+          tows_heavy_trailer: draft.tows_heavy_trailer,
+          required_category_override: draft.required_category_override || null,
           driver_id: draft.driver_id || null,
           allow_source_duplicate: allowSourceDuplicate,
         }),
@@ -311,25 +323,89 @@ export function VehicleCreateDialog({
                   <span className="form-error">{fieldErrors.manual_odometer_date}</span>
                 )}
               </div>
-              <label htmlFor={`${id}-driver`}>
-                Przypisz kierowcę (opcjonalnie)
+              <label htmlFor={`${id}-dmc`}>
+                DMC w kg (opcjonalnie)
+                <input
+                  id={`${id}-dmc`}
+                  type="number"
+                  aria-invalid={Boolean(fieldErrors.gross_weight_kg)}
+                  aria-describedby={fieldErrors.gross_weight_kg ? `${id}-dmc-error` : undefined}
+                  step="1"
+                  min={1}
+                  max={120000}
+                  value={draft.gross_weight_kg}
+                  readOnly={saving}
+                  onChange={(event) => setField("gross_weight_kg", event.target.value)}
+                />
+              </label>
+              {fieldErrors.gross_weight_kg && (
+                <span id={`${id}-dmc-error`} className="form-error">{fieldErrors.gross_weight_kg}</span>
+              )}
+              <label htmlFor={`${id}-seats`}>
+                Miejsca pasażerskie (opcjonalnie)
+                <input
+                  id={`${id}-seats`}
+                  type="number"
+                  aria-invalid={Boolean(fieldErrors.passenger_seats)}
+                  aria-describedby={fieldErrors.passenger_seats ? `${id}-seats-error` : undefined}
+                  step="1"
+                  min={0}
+                  max={120}
+                  value={draft.passenger_seats}
+                  readOnly={saving}
+                  onChange={(event) => setField("passenger_seats", event.target.value)}
+                />
+              </label>
+              {fieldErrors.passenger_seats && (
+                <span id={`${id}-seats-error`} className="form-error">{fieldErrors.passenger_seats}</span>
+              )}
+              <label className="field">
+                Długość pojazdu w m (opcjonalnie, dla D1/D)
+                <input
+                  id={`${id}-length-m`}
+                  type="number"
+                  step="0.01"
+                  min={0.5}
+                  max={40}
+                  value={draft.vehicle_length_m}
+                  readOnly={saving}
+                  onChange={(event) => setField("vehicle_length_m", event.target.value)}
+                />
+              </label>
+              <label htmlFor={`${id}-cat-override`}>
+                Wymagana kategoria — wyjątek (opcjonalnie)
                 <select
-                  id={`${id}-driver`}
-                  value={draft.driver_id}
+                  id={`${id}-cat-override`}
+                  value={draft.required_category_override}
                   disabled={saving}
-                  onChange={(event) => setField("driver_id", event.target.value)}
+                  onChange={(event) => setField("required_category_override", event.target.value)}
                 >
-                  <option value="">Bez przypisania</option>
-                  {drivers.map((drv) => (
-                    <option key={drv.id} value={drv.id}>
-                      {drv.display_name}
+                  <option value="">Wg DMC / liczby miejsc</option>
+                  {LICENSE_CATEGORIES.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
                     </option>
                   ))}
                 </select>
+              </label>
+              <label htmlFor={`${id}-trailer`} className="driver-checkbox">
+                <input
+                  id={`${id}-trailer`}
+                  type="checkbox"
+                  checked={draft.tows_heavy_trailer}
+                  disabled={saving}
+                  onChange={(event) => setField("tows_heavy_trailer", event.target.checked)}
+                />
+                Przyczepa ciężka (+E)
+              </label>
+              <div>
+                <DriverPicker label="Przypisz kierowcę (opcjonalnie)" disabled={saving} emptyLabel="Bez przypisania"
+                  selected={draft.driver_id ? { id: draft.driver_id, name: driverName } : null}
+                  onSelect={(value) => { setField("driver_id", value?.id ?? ""); setDriverName(value?.name ?? ""); }} />
                 {fieldErrors.driver_id && (
                   <span className="form-error">{fieldErrors.driver_id}</span>
                 )}
-              </label>
+              </div>
             </div>
             {error && (
               <p className="form-error" role="alert">
