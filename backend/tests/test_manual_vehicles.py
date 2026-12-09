@@ -1063,3 +1063,53 @@ def test_postgres_link_source_migrates_trips_stops_and_history_days_with_collisi
             for col_name in reversed(added_trip_cols):
                 conn.execute(drop_col_sql[col_name])
         engine.dispose()
+
+
+def test_link_source_preserves_source_card_fields_dates_and_manual_odometer(logged_in):
+    from datetime import date
+
+    app, client = logged_in
+    created = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={"name": "Auto z kartoteki WEBFLEET", "license_plate": "GD-88112"},
+    )
+    assert created.status_code == 201
+    manual_id = created.json()["id"]
+
+    with app.state.sessions() as session:
+        wf_car = Vehicle(
+            source_account=account_key(app.state.settings.webfleet_account),
+            external_uid="wf-card-preserve-1",
+            is_manual=False,
+            name="WF Auto",
+            number="WF-881",
+            license_plate="GD 88112",
+            fuel_type="Diesel",
+            leasing_company="mLeasing",
+            leasing_contract_no="ML-2026-99",
+            leasing_end_on=date(2028, 6, 30),
+            inspection_due_on=date(2027, 4, 15),
+            insurance_due_on=date(2027, 5, 20),
+            manual_odometer_km=Decimal("45123.5"),
+            manual_odometer_date=date(2026, 11, 15),
+        )
+        session.add(wf_car)
+        session.commit()
+        wf_id = str(wf_car.id)
+
+    linked = client.post(
+        f"/api/v1/fleet/vehicles/{manual_id}/link-source",
+        headers=ORIGIN,
+        json={"card_version": 1, "source_vehicle_id": wf_id},
+    )
+    assert linked.status_code == 200
+    body = linked.json()
+    assert body["fuel_type"] == "Diesel"
+    assert body["leasing_company"] == "mLeasing"
+    assert body["leasing_contract_no"] == "ML-2026-99"
+    assert body["leasing_end_on"] == "2028-06-30"
+    assert body["inspection_due_on"] == "2027-04-15"
+    assert body["insurance_due_on"] == "2027-05-20"
+    assert body["manual_odometer_km"] == 45123.5
+    assert body["manual_odometer_date"] == "2026-11-15"

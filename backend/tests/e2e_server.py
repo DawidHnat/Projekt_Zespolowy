@@ -2,6 +2,7 @@
 
 import os
 import sys
+import tempfile
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -11,7 +12,7 @@ from zoneinfo import ZoneInfo
 import uvicorn
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, delete, or_, select, update
+from sqlalchemy import create_engine, delete, or_, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
@@ -21,10 +22,12 @@ from app.core.settings import Settings
 from app.integrations.mail.client import SmtpError
 from app.main import create_app
 from app.modules.analytics.models import Alert, AlertReceipt, DailyDistance, Rule
+from app.modules.audit.models import AuditEvent
 from app.modules.auth import accounts, profile
 from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, User
 from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
+from app.modules.fleet.documents import SyntheticMalwareScanner, VehicleAttachment
 from app.modules.fleet.sync import account_key
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
@@ -265,9 +268,18 @@ def main():
         return
     if sys.argv[1:] == ["reset-case"]:
         with Session(engine) as session:
+            if engine.dialect.name == "postgresql":
+                session.execute(text("GRANT fleet_flow_audit_retention TO CURRENT_USER"))
+                session.execute(text("SET LOCAL ROLE fleet_flow_audit_retention"))
+                session.execute(text("SET LOCAL fleet_flow.audit_maintenance = 'allow'"))
+            session.execute(delete(AuditEvent))
+            if engine.dialect.name == "postgresql":
+                session.execute(text("RESET ROLE"))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
+            # Shared photos/scans of the previous case (SCRUM-57/59); files live in a temp dir.
+            session.execute(delete(VehicleAttachment))
             for user in session.scalars(
                 select(User).where(
                     User.username.in_(("e2e-editor", "e2e-viewer", "e2e-editor-two"))
@@ -277,10 +289,17 @@ def main():
             session.execute(
                 update(Vehicle).values(
                     driver_id=None,
+                    make=None,
                     archived=False,
                     archived_at=None,
                     archived_by=None,
                     archived_reason=None,
+                    photo_version=0,
+                    gross_weight_kg=None,
+                    passenger_seats=None,
+                    vehicle_length_m=None,
+                    tows_heavy_trailer=False,
+                    required_category_override=None,
                 )
             )
             session.flush()
@@ -422,8 +441,15 @@ def main():
     config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
     command.upgrade(config, "head")
     seed(engine)
-    settings = Settings(database_url, origins=("http://127.0.0.1:54173",), webfleet_account=ACCOUNT)
+    settings = Settings(
+        database_url,
+        origins=("http://127.0.0.1:54173",),
+        webfleet_account=ACCOUNT,
+        upload_storage_dir=tempfile.mkdtemp(prefix="fleet-flow-e2e-uploads-"),
+    )
     app = create_app(settings, engine=engine)
+    # Deterministic synthetic scanner (marker bytes only), never a real malware sample.
+    app.state.malware_scanner = SyntheticMalwareScanner()
     install_account_mail_fixture(app)
     uvicorn.run(app, host="127.0.0.1", port=58000, access_log=False)
 
