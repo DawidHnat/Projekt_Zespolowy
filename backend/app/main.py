@@ -1,3 +1,4 @@
+
 import time
 from contextlib import asynccontextmanager
 
@@ -34,8 +35,10 @@ from app.modules.fleet.documents import (
     UnconfiguredMalwareScanner,
 )
 from app.modules.fleet.router import router as fleet_router
+from app.modules.fleet.search import router as search_router
 from app.modules.maintenance.router import router as maintenance_router
 from app.modules.preferences.router import router as preferences_router
+from app.modules.privacy.export import router as privacy_export_router
 from app.modules.privacy.retention import router as privacy_retention_router
 from app.modules.trips.router import router as trips_router
 
@@ -92,10 +95,12 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(reset_router)
     app.include_router(profile_router)
     app.include_router(fleet_router)
+    app.include_router(search_router)
     app.include_router(analytics_router)
     app.include_router(maintenance_router)
     app.include_router(trips_router)
     app.include_router(preferences_router)
+    app.include_router(privacy_export_router)
     app.include_router(privacy_retention_router)
     app.include_router(observability_router)
     app.include_router(audit_router)
