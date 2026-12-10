@@ -51,7 +51,9 @@ function ExcludeForm({ entry, onDone, onCancel }: { entry: LedgerEntry; onDone: 
   </form>;
 }
 
-export function LedgerView({ canEdit, purposes, today }: { canEdit: boolean; purposes: TripDictionaryEntry[]; today: string }) {
+export function LedgerView({ canEdit, purposes, today, onDirty }: {
+  canEdit: boolean; purposes: TripDictionaryEntry[]; today: string; onDirty: (value: boolean) => void;
+}) {
   const fleet = useFleet();
   const { photos } = useVehiclePreferences();
   const [month, setMonth] = useState(() => currentMonth());
@@ -62,7 +64,8 @@ export function LedgerView({ canEdit, purposes, today }: { canEdit: boolean; pur
   const [excluded, setExcluded] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
-  const [data, setData] = useState<Ledger | null>(null);
+  // The result is tied to its query: another month/filter never shows these rows.
+  const [result, setResult] = useState<{ key: string; data: Ledger } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [recheck, setRecheck] = useState(0);
@@ -70,6 +73,7 @@ export function LedgerView({ canEdit, purposes, today }: { canEdit: boolean; pur
   const [editing, setEditing] = useState<string | null>(null);
   const [excluding, setExcluding] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const [notice, setNotice] = useState("");
   const [year, monthNumber] = month.split("-").map(Number);
   const currentYear = Number(today.slice(0, 4));
@@ -79,21 +83,24 @@ export function LedgerView({ canEdit, purposes, today }: { canEdit: boolean; pur
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  const params = new URLSearchParams({ month, sort, page: String(page), page_size: String(pageSize) });
+  if (vehicle) params.set("vehicle_id", vehicle.id);
+  if (search) params.set("q", search);
+  if (excluded) params.set("excluded", "true");
+  const key = params.toString();
+  const data = result?.key === key ? result.data : null;
+
   useEffect(() => {
     const request = new AbortController();
-    const params = new URLSearchParams({ month, sort, page: String(page), page_size: String(pageSize) });
-    if (vehicle) params.set("vehicle_id", vehicle.id);
-    if (search) params.set("q", search);
-    if (excluded) params.set("excluded", "true");
     setLoading(true); setError("");
-    api<Ledger>(`/trips/ledger?${params}`, { signal: request.signal })
-      .then(value => { if (!request.signal.aborted) setData(value); })
+    api<Ledger>(`/trips/ledger?${key}`, { signal: request.signal })
+      .then(value => { if (!request.signal.aborted) setResult({ key, data: value }); })
       .catch((failure: unknown) => {
         if (!request.signal.aborted) setError(withErrorReference("Nie można pobrać ewidencji miesiąca.", failure));
       })
       .finally(() => { if (!request.signal.aborted) setLoading(false); });
     return () => request.abort();
-  }, [month, vehicle, search, sort, excluded, page, pageSize, recheck]);
+  }, [key, recheck]);
 
   const reset = (apply: () => void) => { setEditing(null); setExcluding(null); setNotice(""); setPage(1); apply(); };
   const refresh = () => setRecheck(value => value + 1);
@@ -141,9 +148,9 @@ export function LedgerView({ canEdit, purposes, today }: { canEdit: boolean; pur
         })}>
           {yearOptions(currentYear).map(value => <option key={value} value={value}>{value}</option>)}
         </select></label>
-        <label>Szukaj <input type="search" value={query} placeholder="Miejsce, cel, kierowca, pojazd"
+        <label>Szukaj <input type="search" value={query} placeholder="Miejsce, cel, kierowca, pojazd" disabled={dirty}
           onChange={e => setQuery(e.target.value)} /></label>
-        <label>Sortowanie <select value={sort} onChange={e => reset(() => setSort(e.target.value as LedgerSort))}>
+        <label>Sortowanie <select value={sort} disabled={dirty} onChange={e => reset(() => setSort(e.target.value as LedgerSort))}>
           {(Object.keys(SORT_LABELS) as LedgerSort[]).map(key => <option key={key} value={key}>{SORT_LABELS[key]}</option>)}
         </select></label>
       </div>

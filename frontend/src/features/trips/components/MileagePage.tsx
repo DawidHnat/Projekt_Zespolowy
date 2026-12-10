@@ -47,20 +47,26 @@ export function MileagePage() {
   const { user } = useAuth();
   const [mode, setMode] = useState<MileageMode>("period");
   const [purposes, setPurposes] = useState<TripDictionaryEntry[]>([]);
+  // An unsaved draft of either view blocks switching: the other view would unmount it.
+  const [viewDirty, setViewDirty] = useState(false);
   const canEdit = user?.role === "editor" || user?.role === "admin";
   const modes: [MileageMode, string][] = [["period", "Okres pojazdu"], ["month", "Miesiąc (wszystkie pojazdy)"]];
   return <div className="mileage-page">
     <div role="tablist" aria-label="Widok ewidencji" className="ledger-mode">
       {modes.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value}
-        className={`button ${mode === value ? "button-primary" : "button-secondary"}`} onClick={() => setMode(value)}>{label}</button>)}
+        className={`button ${mode === value ? "button-primary" : "button-secondary"}`}
+        disabled={viewDirty && mode !== value} onClick={() => setMode(value)}>{label}</button>)}
     </div>
-    {mode === "period" ? <PeriodView canEdit={canEdit} purposes={purposes} />
-      : <LedgerView canEdit={canEdit} purposes={purposes} today={warsawDay()} />}
+    {viewDirty && <p className="mileage-help">Zapisz albo anuluj edycję wpisu przed zmianą widoku.</p>}
+    {mode === "period" ? <PeriodView canEdit={canEdit} purposes={purposes} onDirty={setViewDirty} />
+      : <LedgerView canEdit={canEdit} purposes={purposes} today={warsawDay()} onDirty={setViewDirty} />}
     <TripDictionaryPanel canEdit={canEdit} onPurposesChanged={setPurposes} />
   </div>;
 }
 
-function PeriodView({ canEdit, purposes }: { canEdit: boolean; purposes: TripDictionaryEntry[] }) {
+function PeriodView({ canEdit, purposes, onDirty }: {
+  canEdit: boolean; purposes: TripDictionaryEntry[]; onDirty: (value: boolean) => void;
+}) {
   const [initial] = useState(() => initialPeriod());
   // Recomputed on render: the page may stay open past Warsaw midnight.
   const today = warsawDay();
@@ -74,6 +80,7 @@ function PeriodView({ canEdit, purposes }: { canEdit: boolean; purposes: TripDic
   const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const [recheck, setRecheck] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");

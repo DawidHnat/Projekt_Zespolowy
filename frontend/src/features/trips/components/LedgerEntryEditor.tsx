@@ -94,15 +94,17 @@ export function LedgerEntryEditor({ entry, day, today, canEdit, purposes, onSave
     if (!base) return;
     setBusy(true);
     try {
-      const month = base.day.slice(0, 7);
-      const query = new URLSearchParams({ month, vehicle_id: base.vehicle.id, excluded: "true", page_size: "100" });
-      const list = await api<{ items: LedgerEntry[] }>(`/trips/ledger?${query}`);
-      const current = list.items.find(item => item.id === base.id)
-        ?? (await api<{ items: LedgerEntry[] }>(`/trips/ledger?${new URLSearchParams({ month, vehicle_id: base.vehicle.id, page_size: "100" })}`))
-          .items.find(item => item.id === base.id);
-      if (!current) { setError(ledgerErrorMessage("NOT_FOUND", "")); return; }
-      setBase(current); setInitial(draftFromEntry(current)); setConflict(false); setError("");
-      setNotice("Wczytano bieżącą wersję. Twoje pola zostały w formularzu — sprawdź je i zapisz ponownie.");
+      // By id, independent of the list filters, page or a move to another month/vehicle.
+      const current = await api<LedgerEntry>(`/trips/${encodeURIComponent(base.id)}/entry`);
+      const next = draftFromEntry(current);
+      // Fields the user changed stay; untouched fields take the current values, so a
+      // save does not silently erase what someone else wrote.
+      const merged = Object.fromEntries(Object.keys(next).map(key => {
+        const name = key as keyof EntryDraft;
+        return [name, JSON.stringify(draft[name]) === JSON.stringify(initial[name]) ? next[name] : draft[name]];
+      })) as EntryDraft;
+      setBase(current); setInitial(next); setDraft(merged); setConflict(false); setError("");
+      setNotice("Wczytano bieżącą wersję. Twoje zmienione pola zostały w formularzu, pozostałe pokazują bieżące wartości — sprawdź i zapisz ponownie.");
       onSaved(current);
     } catch (err) { setError(failure(err, "Nie można wczytać bieżącej wersji.")); }
     finally { setBusy(false); }

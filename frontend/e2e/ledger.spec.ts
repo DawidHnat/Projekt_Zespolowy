@@ -25,6 +25,9 @@ async function openMileage(page: Page) {
   await expect(page.getByRole("heading", { level: 1, name: /^Ewidencja przebiegu\.?$/ })).toBeVisible();
 }
 
+const warsawDay = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw" }).format(new Date());
+
 const tile = (page: Page, label: string) =>
   page.getByRole("region", { name: "Podsumowanie miesiąca" }).locator("dt", { hasText: label }).locator("+ dd");
 
@@ -126,4 +129,67 @@ test("SCRUM-71: a viewer reads the monthly view without edit actions", async ({ 
   await expect(row.getByRole("button", { name: "Wyłącz", exact: true })).toHaveCount(0);
   await row.getByRole("button", { name: "Szczegóły", exact: true }).click();
   await expect(page.getByText("Masz dostęp tylko do odczytu.")).toBeVisible();
+});
+
+test("SCRUM-71: drafts are protected, a failed month shows no stale rows, a conflict reloads by id", async ({ page }) => {
+  await openMileage(page);
+  await page.getByRole("tab", { name: "Miesiąc (wszystkie pojazdy)", exact: true }).click();
+  const list = page.getByRole("list", { name: "Wpisy ewidencji miesiąca" });
+  await expect(list.getByRole("listitem").filter({ hasText: "Pojazd E2E" }).first()).toBeVisible();
+
+  // An unsaved draft blocks every way out: sorting, searching and switching the view.
+  await page.getByRole("button", { name: "Dodaj ręczny wpis", exact: true }).click();
+  const form = page.getByRole("form", { name: "Nowy ręczny wpis" });
+  await form.getByLabel(/^Cel przejazdu/).fill("Szkic testowy");
+  await expect(page.getByLabel("Sortowanie")).toBeDisabled();
+  await expect(page.getByLabel("Szukaj", { exact: true })).toBeDisabled();
+  await expect(page.getByRole("tab", { name: "Okres pojazdu", exact: true })).toBeDisabled();
+  await form.getByRole("button", { name: "Anuluj zmiany", exact: true }).click();
+  await form.getByRole("button", { name: "Zamknij", exact: true }).click();
+  await expect(page.getByLabel("Sortowanie")).toBeEnabled();
+
+  // A conflict is resolved from the entry itself, read by its id.
+  const manual = await page.request.post("/api/v1/trips/manual", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { vehicle_id: "11111111-1111-4111-8111-111111111111", day: warsawDay(), start_label: "Konflikt start" },
+  });
+  expect(manual.status()).toBe(201);
+  const created = await manual.json();
+  await page.getByLabel("Sortowanie").selectOption("newest");
+  const row = list.getByRole("listitem").filter({ hasText: "Konflikt start" });
+  await row.getByRole("button", { name: "Edytuj", exact: true }).click();
+  const editor = page.getByRole("form", { name: "Ręczny wpis" });
+  const other = await page.request.patch(`/api/v1/trips/${created.id}/entry`, {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { version: created.version, purpose: "Zmiana innej osoby" },
+  });
+  expect(other.status()).toBe(200);
+  await editor.getByLabel(/^Opis/).fill("Mój opis");
+  await editor.getByRole("button", { name: "Zapisz wpis", exact: true }).click();
+  await expect(editor.getByRole("alert")).toContainText("Ktoś zmienił ten wpis");
+  await editor.getByRole("button", { name: "Wczytaj bieżącą wersję", exact: true }).click();
+  await expect(editor.getByText(/Wczytano bieżącą wersję/)).toBeVisible();
+  await expect(editor.getByLabel(/^Opis/)).toHaveValue("Mój opis");
+  // A field the user did not touch takes the other person's value instead of erasing it.
+  await expect(editor.getByLabel(/^Cel przejazdu/)).toHaveValue("Zmiana innej osoby");
+  await editor.getByRole("button", { name: "Zapisz wpis", exact: true }).click();
+  await expect(editor.getByText("Zmiany wpisu zostały zapisane.")).toBeVisible();
+  await editor.getByRole("button", { name: "Zamknij", exact: true }).click();
+
+  // A failed read of another month never leaves the previous rows under the new heading.
+  await page.route("**/api/v1/trips/ledger?*", async route => {
+    const month = new URL(route.request().url()).searchParams.get("month")!;
+    if (month !== warsawDay().slice(0, 7)) {
+      await route.fulfill({ status: 503, json: { error: { code: "DATABASE_UNAVAILABLE", message: "x" } } });
+      return;
+    }
+    await route.fallback();
+  });
+  const monthSelect = page.getByRole("combobox", { name: /^Miesiąc/ });
+  const current = Number(await monthSelect.inputValue());
+  if (current > 1) await monthSelect.selectOption(String(current - 1));
+  else await page.getByRole("combobox", { name: /^Rok/ }).selectOption(String(Number(warsawDay().slice(0, 4)) - 1));
+  await expect(page.getByRole("alert").filter({ hasText: "Nie można pobrać ewidencji miesiąca." })).toBeVisible();
+  await expect(list).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Podsumowanie miesiąca" })).toHaveCount(0);
 });
