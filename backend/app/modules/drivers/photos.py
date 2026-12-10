@@ -124,8 +124,9 @@ def delete_photo(driver_id: UUID, request: Request, user: Annotated[User, Depend
     with request.app.state.sessions() as session:
         driver = find_driver(session, source, driver_id, lock=True)
         photo = session.get(DriverPhoto, driver.id)
-        if photo is not None:
-            session.delete(photo)
+        if photo is None:
+            raise ApiError(404, "NOT_FOUND", "Nie dodano zdjęcia kierowcy")
+        session.delete(photo)
         before = driver.photo_version
         driver.photo_version += 1
         record_audit_event(

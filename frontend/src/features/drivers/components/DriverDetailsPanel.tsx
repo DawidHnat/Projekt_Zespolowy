@@ -165,6 +165,7 @@ export function DriverDetailsPanel({
             </button>
           </FeedbackMessage>
         )}
+        <div role={profile ? "tabpanel" : undefined} id={`${titleId}-content-0`} aria-labelledby={profile ? `${titleId}-tab-0` : undefined} hidden={mode === "assignments"}>
         {((mode === "create" && !panel.id) || (mode === "edit" && profile)) &&
         canEdit ? (
           <DriverForm
@@ -182,7 +183,6 @@ export function DriverDetailsPanel({
         ) : (
           profile && (
             <>
-              <div role="tabpanel" id={`${titleId}-content-0`} aria-labelledby={`${titleId}-tab-0`} hidden={mode === "assignments"}>
               <div className="driver-section-heading"><h3>Dane kontaktowe i uprawnienia</h3></div>
               <p>
                 {profile.active ? "Aktywny" : "Nieaktywny"}
@@ -248,12 +248,14 @@ export function DriverDetailsPanel({
                 Brak danych nie oznacza zgody.
               </p>
               <div className="driver-actions">
-              {canEdit && profile.active && <button className="button button-secondary" onClick={() => {
+              {canEdit && profile.active && <button className="button button-secondary" disabled={busy} onClick={() => {
+                if (busy) return;
                 setMode("assignments"); setAssignRequest(value => value + 1);
               }}>Przejdź do przypisania pojazdu</button>}
-              <PermissionButton allowed={canEdit}
+              <PermissionButton allowed={canEdit} disabled={busy}
                   className="button button-primary"
                   onClick={() => {
+                    if (busy) return;
                     if (
                       assignmentDirty &&
                       !window.confirm(
@@ -269,20 +271,20 @@ export function DriverDetailsPanel({
                 </PermissionButton>
               </div>
               {canEdit && <DriverPhotoEditor profile={profile} onProfile={updated} onBusy={setPhotoBusy} />}
-              </div>
-              {mode === "assignments" && <section role="tabpanel" id={`${titleId}-content-1`} aria-labelledby={`${titleId}-tab-1`}>
-                <DriverAssignments
-                  startRequest={assignRequest}
-                  profile={profile}
-                  canEdit={canEdit}
-                  onProfile={updated}
-                  onBusy={setAssignmentBusy}
-                  onDirty={setAssignmentDirty}
-                />
-              </section>}
             </>
           )
         )}
+        </div>
+        {profile && <section role="tabpanel" id={`${titleId}-content-1`} aria-labelledby={`${titleId}-tab-1`} hidden={mode !== "assignments"}>
+          {mode === "assignments" && <DriverAssignments
+            startRequest={assignRequest}
+            profile={profile}
+            canEdit={canEdit}
+            onProfile={updated}
+            onBusy={setAssignmentBusy}
+            onDirty={setAssignmentDirty}
+          />}
+        </section>}
       </div>
     </dialog>
   );

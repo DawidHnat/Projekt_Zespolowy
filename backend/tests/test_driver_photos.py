@@ -81,6 +81,8 @@ def test_private_driver_photo_survives_failed_replacement(logged_in, tmp_path):
     assert deleted.status_code == 200 and deleted.json()["photo_version"] == 2
     assert client.get(path + "/content").status_code == 404
     assert not client.get(f"/api/v1/drivers/{created['id']}").json()["has_photo"]
+    assert client.delete(path, headers=ORIGIN).status_code == 404
+    assert client.get(f"/api/v1/drivers/{created['id']}").json()["photo_version"] == 2
     client.post("/api/v1/auth/logout", headers=ORIGIN)
     assert client.get(path + "/content").status_code == 401
     assert not [path for path in tmp_path.rglob("*") if path.is_file()]

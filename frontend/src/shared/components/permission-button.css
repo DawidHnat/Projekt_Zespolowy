@@ -12,3 +12,5 @@
 .permission-dialog::backdrop { background: #07132355; }
 .permission-dialog h2 { margin-bottom: 16px; font-size: 20px; }
 .permission-dialog > .button { margin-top: 16px; }
+.permission-denied { cursor: help; }
+.permission-denied.button { background: var(--surface); color: var(--muted); box-shadow: none; }

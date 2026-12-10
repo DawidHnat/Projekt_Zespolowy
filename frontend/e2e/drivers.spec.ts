@@ -706,3 +706,55 @@ test("SCRUM-209: centered profile, required international phone and durable driv
   await expect(dialog.getByText("Zdjęcie kierowcy zostało usunięte.", { exact: true })).toBeVisible();
   await expect(dialog.locator(".driver-photo img")).toHaveCount(0);
 });
+
+test("review: permission dialog isolates keyboard events from the driver profile", async ({ page }) => {
+  fixture("drivers-case");
+  await login(page, "viewer");
+  await page.getByRole("button", { name: "Anna Test00", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: "Anna Test00", exact: true });
+  const edit = profile.getByRole("button", { name: "Edytuj kierowcę", exact: true });
+  await edit.focus();
+  await edit.press("Enter");
+  const notice = page.getByRole("dialog", { name: "Brak uprawnień", exact: true });
+  const close = notice.getByRole("button", { name: "Zamknij komunikat", exact: true });
+  await expect(close).toBeFocused();
+  await close.press("Tab");
+  await expect(close).toBeFocused();
+  await close.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await close.press("Escape");
+  await expect(notice).not.toBeVisible();
+  await expect(profile).toBeVisible();
+  await expect(edit).toBeFocused();
+  await expect(profile.getByRole("tab", { name: "Dane kierowcy", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("review: photo upload blocks view changes and retains a safe error reference", async ({ page }) => {
+  fixture("drivers-case");
+  await login(page);
+  await page.getByRole("button", { name: "Anna Test00", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: "Anna Test00", exact: true });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/drivers/*/photo", async route => {
+    await pending;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "UNKNOWN", message: "Internal implementation detail", correlation_id: "review-photo-123" } }) });
+  });
+  await profile.getByLabel("Plik zdjęcia kierowcy", { exact: true }).setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: Buffer.from("synthetic upload") });
+  const edit = profile.getByRole("button", { name: "Edytuj kierowcę", exact: true });
+  await expect(edit).toBeDisabled();
+  await expect(profile.getByRole("button", { name: "Przejdź do przypisania pojazdu", exact: true })).toBeDisabled();
+  await expect(profile.getByRole("tab", { name: /Pojazdy/ })).toBeDisabled();
+  release();
+  await expect(profile.getByRole("alert")).toContainText("Nie zapisano zdjęcia. Spróbuj ponownie.");
+  await expect(profile.getByRole("alert")).toContainText("review-photo-123");
+  await expect(profile.getByRole("alert")).not.toContainText("Internal implementation detail");
+  await expect(edit).toBeEnabled();
+  await edit.click();
+  const tabs = profile.getByRole("tab");
+  for (const tab of await tabs.all()) {
+    const id = await tab.getAttribute("aria-controls");
+    await expect(profile.locator(`[id="${id}"]`)).toHaveCount(1);
+  }
+  await axe(page, "editing driver tab panels");
+});

@@ -1,5 +1,7 @@
 import { useId, useRef, type ButtonHTMLAttributes } from "react";
+import { createPortal } from "react-dom";
 import { FeedbackMessage } from "./FeedbackMessage";
+import { trapDialogFocus } from "./dialog-focus";
 import "./permission-button.css";
 
 /** A denied action explains its permission requirement without opening a write form. */
@@ -16,12 +18,13 @@ export function PermissionButton({
     <>
       <button
         {...props}
+        className={[props.className, !allowed && "permission-denied"].filter(Boolean).join(" ")}
         type={props.type ?? "button"}
         aria-disabled={!allowed || props.disabled || undefined}
         onClick={(event) => {
           if (!allowed) {
             event.preventDefault();
-            dialog.current?.showModal();
+            if (dialog.current && !dialog.current.open) dialog.current.showModal();
             return;
           }
           onClick?.(event);
@@ -29,8 +32,11 @@ export function PermissionButton({
       >
         {children}
       </button>
-      {!allowed && (
-        <dialog ref={dialog} className="permission-dialog" aria-labelledby={titleId}>
+      {!allowed && createPortal(
+        <dialog ref={dialog} className="permission-dialog" aria-labelledby={titleId}
+          onKeyDown={event => { event.stopPropagation(); trapDialogFocus(event); }}
+          onCancel={event => { event.stopPropagation(); }}
+          onClose={event => { event.stopPropagation(); }}>
           <h2 id={titleId}>Brak uprawnień</h2>
           <FeedbackMessage tone="error">
             Nie masz uprawnień do tej operacji. Wymagana jest rola Administrator lub Kierownik floty.
@@ -40,7 +46,7 @@ export function PermissionButton({
             onClick={() => dialog.current?.close()}>
             Zamknij komunikat
           </button>
-        </dialog>
+        </dialog>, document.body
       )}
     </>
   );

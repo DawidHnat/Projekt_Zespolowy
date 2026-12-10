@@ -712,6 +712,8 @@ dialog „Brak uprawnień” ze wspólnym `FeedbackMessage` i wskazaniem wymagan
 roli. Dialog jest w górnej warstwie przeglądarki, więc pozostaje czytelny
 w kafelku i wewnątrz szczegółów. Zamknięcie przywraca fokus do akcji.
 Wywołanie formularza i zapis nadal wymagają uprawnień do edycji.
+Dialog jest portalem do `body`, ma własną pułapkę fokusu i zatrzymuje
+zdarzenia klawiatury, cancel i close przed obsługą nadrzędnego profilu.
 
 ## Profil kierowcy — SCRUM-209
 
