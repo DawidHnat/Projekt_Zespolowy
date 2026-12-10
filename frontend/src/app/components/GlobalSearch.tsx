@@ -24,6 +24,7 @@ export function GlobalSearch({
   const [result, setResult] = useState<GlobalSearchResult | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const seqRef = useRef(0);
+  const resultsRef = useRef<HTMLElement>(null);
   const query = normalizeSearchQuery(rawQuery);
 
   useEffect(() => {
@@ -63,6 +64,11 @@ export function GlobalSearch({
   }, [query]);
 
   const hits: FlatSearchHit[] = result ? flattenSearchHits(result) : [];
+  useEffect(() => {
+    if (open && !loading && !error) {
+      resultsRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [open, loading, error, activeIndex, result]);
 
   const selectHit = (hit: FlatSearchHit) => {
     if (onSelectHit) {
@@ -79,7 +85,7 @@ export function GlobalSearch({
       setOpen(false);
       return;
     }
-    if (!hits.length) return;
+    if (!hits.length || loading || error) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
@@ -88,7 +94,7 @@ export function GlobalSearch({
       event.preventDefault();
       setOpen(true);
       setActiveIndex((idx) => (idx - 1 + hits.length) % hits.length);
-    } else if (event.key === "Enter" && hits[activeIndex]) {
+    } else if (event.key === "Enter" && open && hits[activeIndex]) {
       event.preventDefault();
       selectHit(hits[activeIndex]);
     }
@@ -113,6 +119,7 @@ export function GlobalSearch({
       </label>
       {open && query && (
         <section
+          ref={resultsRef}
           aria-label="Wyniki wyszukiwania globalnego"
           className="global-search-results"
         >
@@ -131,7 +138,7 @@ export function GlobalSearch({
                     type="button"
                     className="global-search-hit"
                     data-active={idx === activeIndex}
-                    onPointerEnter={() => setActiveIndex(idx)}
+                    onPointerMove={event => { if (event.pointerType === "mouse") setActiveIndex(idx); }}
                     onClick={() => selectHit(hit)}
                   >
                     <span className="global-search-identity">
