@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { api } from "../../../shared/api/client";
 import type { TripStopList } from "../../../shared/api/generated/contracts";
@@ -29,10 +30,10 @@ export function TripStops({ vehicleId, day, through }: { vehicleId: string; day:
 
   return <section>
     <h3>Postoje od 5 minut</h3>
-    {error ? <div role="alert">
+    {error ? <FeedbackMessage tone="error">
       <p><ErrorText message={error} /></p>
       <button className="button button-secondary" onClick={() => setRetry(value => value + 1)}>Ponów postoje</button>
-    </div> : !data ? <p role="status">Pobieranie postojów…</p> : <>
+    </FeedbackMessage> : !data ? <FeedbackMessage tone="info">Pobieranie postojów…</FeedbackMessage> : <>
       {data.items.length ? <ul className="trip-stop-list" aria-label="Postoje pojazdu">
         {data.items.map(stop => <li key={stop.start_at}>
           <strong>{tripTime(stop.start_at)} → {tripTime(stop.end_at)}</strong>

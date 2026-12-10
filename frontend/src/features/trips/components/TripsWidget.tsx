@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { Route } from "lucide-react";
 import { api } from "../../../shared/api/client";
@@ -33,11 +34,11 @@ export function TripsWidget() {
       <div className="trips-day-view">
         <TripDayPicker value={day.value} today={day.today} onChange={day.select} label="Dzień ostatnich przejazdów" />
         {failed ? (
-          <div role="alert">
+          <FeedbackMessage tone="error">
             <p><ErrorText message={failed} /></p>
             <button className="button button-secondary" onClick={() => setRetry(value => value + 1)}>Spróbuj ponownie</button>
-          </div>
-        ) : !data ? <p role="status">Pobieranie przejazdów…</p> : data.items.length ? (
+          </FeedbackMessage>
+        ) : !data ? <FeedbackMessage tone="info">Pobieranie przejazdów…</FeedbackMessage> : data.items.length ? (
           <ul className="trip-stop-list" aria-label="Ostatnie zapisane przejazdy">
             {data.items.map(trip => <li key={trip.id}>
               <strong>{trip.vehicle_name ?? "Pojazd"} · {tripTime(trip.start_at)}</strong>

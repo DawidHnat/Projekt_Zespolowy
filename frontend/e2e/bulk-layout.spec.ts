@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Request } from "@playwright/test";
 import type { Vehicle, VehicleList, FleetMap } from "../src/features/fleet/model/types";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -16,7 +16,9 @@ const sizePicker = (page: Page) => ({ selectOption: async (value: string) => {
 } });
 async function allVehicles(page: Page) {
   const dialog = await options(page);
-  await dialog.getByRole("button", { name: "Wszystkie pojazdy", exact: true }).click();
+  const scope = dialog.getByRole("button", { name: "Wszystkie pojazdy", exact: true });
+  await scope.click();
+  await expect(scope).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: "Gotowe", exact: true }).click();
 }
 async function selectedTwo(page: Page) {
@@ -196,11 +198,16 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   const fixture = await fleet(page);
   await pageSize(page).selectOption("10");
   await search(page).fill(name(1));
+  await expect(range(page)).toHaveText("1–1 z 1");
   await expect(card(page, 1)).toBeVisible();
   await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
   await allVehicles(page);
   await sizePicker(page).selectOption("Duże");
-  await search(page).fill("");
+  // Use the explicit clear action after the native modal has closed (also on touch).
+  await expect(page.getByRole("dialog", { name: "Opcje kafelków", exact: true })).not.toBeVisible();
+  await page.getByRole("button", { name: "Wyczyść filtry", exact: true }).click();
+  await expect(search(page)).toHaveValue("");
+  await expect(range(page)).toHaveText("1–10 z 26");
   await next(page).click();
   await storedWidth(page, 11, 480);
   await page.getByRole("button", { name: "Anuluj", exact: true }).click();
@@ -229,22 +236,27 @@ test("SCRUM-46: all scope includes filtered, unloaded and future vehicles; cance
   await allVehicles(page);
   await sizePicker(page).selectOption("Małe");
 
+  await storedWidth(page, 26, 280);
+
   let releaseLayoutWrite!: () => void;
   const layoutWriteGate = new Promise<void>(resolve => { releaseLayoutWrite = resolve; });
-  let signalLayoutWrite!: () => void;
-  const layoutWriteStarted = new Promise<void>(resolve => { signalLayoutWrite = resolve; });
-  await page.route("**/api/v1/preferences/vehicles", async route => {
-    const request = route.request();
-    if (request.method() === "PUT" && request.postDataJSON().value.layout.defaultSize.width === 280) {
-      signalLayoutWrite();
-      await layoutWriteGate;
-    }
+  const preferencesUrl = "**/api/v1/preferences/vehicles";
+  const isLayoutWrite = (request: Request) =>
+    request.method() === "PUT" &&
+    new URL(request.url()).pathname === "/api/v1/preferences/vehicles" &&
+    request.postDataJSON().value.layout.defaultSize.width === 280;
+  await page.route(preferencesUrl, async route => {
+    if (isLayoutWrite(route.request())) await layoutWriteGate;
     await route.fallback();
   });
   try {
-    await page.getByRole("button", { name: "Zapisz układ", exact: true }).click();
-    await layoutWriteStarted;
-    await search(page).fill("");
+    await Promise.all([
+      page.waitForRequest(isLayoutWrite, { timeout: 10_000 }),
+      page.getByRole("button", { name: "Zapisz układ", exact: true }).click(),
+    ]);
+    await page.getByRole("button", { name: "Wyczyść filtry", exact: true }).click();
+    await expect(search(page)).toHaveValue("");
+    await expect(range(page)).toHaveText("1–10 z 26");
   } finally {
     releaseLayoutWrite();
   }
