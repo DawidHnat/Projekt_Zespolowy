@@ -169,6 +169,8 @@ def mileage(
         Trip.start_at >= lower,
         Trip.start_at < upper,
         Trip.withdrawn_at.is_(None),
+        # Entries excluded from the mileage log (SCRUM-71) are kept but not counted.
+        TripAnnotation.excluded_at.is_(None),
     )
     missing_purpose = or_(TripAnnotation.purpose.is_(None), func.trim(TripAnnotation.purpose) == "")
     known_distance = and_(Trip.distance_km.is_not(None), Trip.distance_km >= 0)

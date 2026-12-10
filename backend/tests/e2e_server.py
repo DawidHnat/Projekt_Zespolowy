@@ -303,6 +303,21 @@ def main():
                 )
             )
             session.flush()
+            # SCRUM-71: manual entries, corrections and exclusions start clean in each case.
+            manual_trips = select(Trip.id).where(Trip.origin == "manual")
+            session.execute(delete(TripAnnotation).where(TripAnnotation.trip_id.in_(manual_trips)))
+            session.execute(delete(Trip).where(Trip.origin == "manual"))
+            session.execute(
+                update(TripAnnotation).values(
+                    start_label=None,
+                    end_label=None,
+                    distance_km=None,
+                    excluded_at=None,
+                    excluded_by=None,
+                    excluded_reason=None,
+                )
+            )
+            session.flush()
             for model in (DriverAssignment, DriverCategory, Driver):
                 session.execute(delete(model))
             session.execute(
