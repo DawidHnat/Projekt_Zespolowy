@@ -33,6 +33,7 @@ router = APIRouter(prefix="/api/v1/trips", tags=["trips"])
 SessionDep = Annotated[Session, Depends(get_session)]
 EditorDep = Annotated[User, Depends(editor)]
 MONTH = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
+MIN_YEAR, MAX_YEAR = 2000, 2999
 TIME = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 MAX_DISTANCE = Decimal("99999999.999")
 
@@ -113,6 +114,9 @@ def month_window(month: str) -> tuple[datetime, datetime]:
     if not match:
         raise ApiError(422, "VALIDATION_ERROR", "Podaj miesiąc w formacie RRRR-MM")
     year, number = int(match.group(1)), int(match.group(2))
+    # The next month must exist too: 9999-12 would need year 10000.
+    if not MIN_YEAR <= year <= MAX_YEAR:
+        raise ApiError(422, "VALIDATION_ERROR", f"Podaj rok z zakresu {MIN_YEAR}–{MAX_YEAR}")
     first = date(year, number, 1)
     last = (date(year + number // 12, number % 12 + 1, 1)) - timedelta(days=1)
     return calendar_window(first, last)
@@ -408,7 +412,7 @@ def ledger(
     }
 
 
-def _locked_entry(session, source, trip_id):
+def _probe_entry(session, source, trip_id) -> Trip:
     probe = session.scalar(
         select(Trip)
         .join(Vehicle, Vehicle.id == Trip.vehicle_id)
@@ -416,6 +420,11 @@ def _locked_entry(session, source, trip_id):
     )
     if probe is None:
         raise ApiError(404, "NOT_FOUND", "Wpis ewidencji nie istnieje")
+    return probe
+
+
+def _locked_entry(session, source, trip_id):
+    probe = _probe_entry(session, source, trip_id)
     # Canonical lock order: Vehicle -> Driver -> Trip -> TripAnnotation.
     vehicle = _vehicle(session, source, probe.vehicle_id, lock=True)
     return probe, vehicle
@@ -501,7 +510,7 @@ def update_entry(
     trip_id: UUID, body: EntryPatch, request: Request, session: SessionDep, user: EditorDep
 ):
     source = _source(request)
-    probe, vehicle = _locked_entry(session, source, trip_id)
+    probe = _probe_entry(session, source, trip_id)
     fields = body.model_fields_set - {"version"}
     if probe.origin == "webfleet" and fields & {"day", "start_time", "end_time", "vehicle_id"}:
         raise ApiError(
@@ -509,12 +518,20 @@ def update_entry(
             "SOURCE_FIELD_READ_ONLY",
             "Data, godziny i pojazd przejazdu WEBFLEET pochodzą ze źródła i nie podlegają edycji",
         )
-    target = vehicle
-    if "vehicle_id" in fields and body.vehicle_id and body.vehicle_id != vehicle.id:
-        target = _vehicle(session, source, body.vehicle_id, lock=True)
-        if target.archived:
-            raise ApiError(409, "VEHICLE_ARCHIVED", "Wybrany pojazd jest w archiwum")
+    # Both vehicles are locked in one fixed order (UUID) before Driver/Trip/TripAnnotation,
+    # so A->B and B->A moves of different entries cannot deadlock each other.
+    wanted = {probe.vehicle_id}
+    if "vehicle_id" in fields and body.vehicle_id:
+        wanted.add(body.vehicle_id)
+    locked = {ident: _vehicle(session, source, ident, lock=True) for ident in sorted(wanted)}
+    vehicle = locked[probe.vehicle_id]
+    target = locked.get(body.vehicle_id, vehicle) if "vehicle_id" in fields else vehicle
+    if target is not vehicle and target.archived:
+        raise ApiError(409, "VEHICLE_ARCHIVED", "Wybrany pojazd jest w archiwum")
     trip, annotation = _lock_trip(session, trip_id)
+    if trip is None or trip.vehicle_id != probe.vehicle_id:
+        # Moved by someone else between the probe and the locks.
+        raise ApiError(409, "VERSION_CONFLICT", "Wpis został zmieniony. Odczytaj bieżącą wersję")
     version = annotation.version if annotation else 1
     if body.version != version:
         raise ApiError(409, "VERSION_CONFLICT", "Wpis został zmieniony. Odczytaj bieżącą wersję")
@@ -627,3 +644,15 @@ def restore_entry(
     trip_id: UUID, body: ExclusionBody, request: Request, session: SessionDep, user: EditorDep
 ):
     return _set_exclusion(trip_id, body, request, session, user, exclude=False)
+
+
+@router.get("/{trip_id}/entry", dependencies=[Depends(current_user)])
+def read_entry(trip_id: UUID, request: Request, session: SessionDep):
+    """Current version of one entry by its id, independent of list filters (conflicts)."""
+    source = _source(request)
+    trip = _probe_entry(session, source, trip_id)
+    if trip.withdrawn_at is not None:
+        raise ApiError(404, "NOT_FOUND", "Wpis ewidencji nie istnieje")
+    vehicle = _vehicle(session, source, trip.vehicle_id)
+    annotation = session.get(TripAnnotation, trip.id)
+    return entry_payload(session, trip, annotation, vehicle)
