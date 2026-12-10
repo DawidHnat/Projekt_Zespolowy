@@ -332,8 +332,8 @@ def sync_source_cases(session: Session, source: str, *, now: datetime) -> None:
     with_active = select(DeadlineCase.vehicle_id).where(
         DeadlineCase.source_account == source, DeadlineCase.state.in_(ACTIVE_STATES)
     )
-    vehicles = session.scalars(
-        select(Vehicle)
+    candidates = session.scalars(
+        select(Vehicle.id)
         .where(
             Vehicle.source_account == source,
             or_(
@@ -344,8 +344,17 @@ def sync_source_cases(session: Session, source: str, *, now: datetime) -> None:
         )
         .order_by(Vehicle.id)
     ).all()
-    for vehicle in vehicles:
-        sync_vehicle_cases(session, source, vehicle, now=now)
+    for vehicle_id in candidates:
+        # Decide on the current card under its lock (Vehicle -> DeadlineCase): a date
+        # changed after the candidate query must not reopen the previous cycle.
+        vehicle = session.scalar(
+            select(Vehicle)
+            .where(Vehicle.id == vehicle_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if vehicle is not None:
+            sync_vehicle_cases(session, source, vehicle, now=now)
 
 
 def _payload(item, vehicle, user_name, read_at, today):

@@ -475,3 +475,41 @@ def test_review_fixes_link_source_final_resolution_and_archived_escalation(logge
             )
             == 0
         )
+
+
+def test_worker_pass_reads_the_current_card_date_not_a_stale_object(logged_in):
+    """Review of #290: a date changed after the vehicle was loaded keeps only its new case."""
+    from app.modules.analytics.deadlines import sync_source_cases
+
+    app, client = logged_in
+    day = today()
+    first, second = day + timedelta(days=5), day + timedelta(days=10)
+    vehicle_id = add_vehicle(app, "Przeplot PR", inspection=first)
+    assert client.get(DEADLINES).json()["total"] == 1
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions(expire_on_commit=False) as worker:
+        # The worker holds the card with the old date A in its identity map...
+        stale = worker.get(Vehicle, UUID(vehicle_id))
+        assert stale.inspection_due_on == first
+        worker.commit()
+        docs = f"/api/v1/fleet/vehicles/{vehicle_id}/documents"
+        version = client.get(docs).json()["card_version"]
+        # ...while another request moves it to B.
+        changed = client.patch(
+            f"{docs}/dates",
+            headers=ORIGIN,
+            json={"inspection_due_on": second.isoformat(), "card_version": version},
+        )
+        assert changed.status_code == 200
+        sync_source_cases(worker, source, now=datetime.now(UTC))
+        worker.commit()
+        del stale
+    # Checked in the database, before any read would re-sync the cases again.
+    with app.state.sessions() as session:
+        active = session.scalars(
+            select(DeadlineCase.due_on).where(
+                DeadlineCase.vehicle_id == UUID(vehicle_id),
+                DeadlineCase.state.in_(("open", "todo")),
+            )
+        ).all()
+    assert active == [second]
