@@ -3,6 +3,7 @@ from sqlalchemy import create_engine, pool
 
 from app.core.models import Base
 from app.core.settings import Settings
+from app.modules.analytics import email_alerts as analytics_email_alerts  # noqa: F401
 from app.modules.analytics import models as analytics_models  # noqa: F401
 from app.modules.audit import models as audit_models  # noqa: F401
 from app.modules.auth import models as auth_models  # noqa: F401

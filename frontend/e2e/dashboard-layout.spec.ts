@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { test, expect, type Page } from "@playwright/test";
 import { defaultPreferences } from "../src/app/preference-model";
+import { GRID } from "../src/features/dashboard/model/widget-sizing";
 
 let browserErrors: string[];
 
@@ -162,22 +163,28 @@ test("SCRUM-38: desktop and compact edits persist independently and cancel resto
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
   const original = await preferences(page);
+  // The inactive profile only measures its wrapped text when first rendered.
+  // Check each keyboard resize against that profile's actual visible height.
+  const renderedHeight = () => page.locator('[data-widget="map"]').evaluate((element, grid) =>
+    (element.getBoundingClientRect().height + grid.gap) / (grid.rowHeight + grid.gap), GRID);
+  const before = { desktop: await renderedHeight(), compact: 0 };
   await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
   await page.getByRole("button", { name: "Przesuń: Mapa floty", exact: true }).press("Shift+ArrowDown");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".dashboard-canvas")).toHaveAttribute("data-profile", "compact");
+  await expect.poll(() => layoutProblems(page)).toEqual([]);
+  before.compact = await renderedHeight();
   await page.getByRole("button", { name: "Przesuń: Mapa floty", exact: true }).press("Shift+ArrowDown");
   await page.getByRole("button", { name: "Zapisz układ", exact: true }).click();
   await expect.poll(async () => {
     const saved = await preferences(page);
     return ["desktop", "compact"].map(profile =>
       saved.layouts.dashboard[profile].find((item: { i: string }) => item.i === "map").h);
-  }).toEqual(["desktop", "compact"].map(profile =>
-    original.layouts.dashboard[profile].find((item: { i: string }) => item.i === "map").h + 0.5));
+  }).toEqual([before.desktop + 0.5, before.compact + 0.5]);
   const saved = await preferences(page);
-  for (const profile of ["desktop", "compact"])
+  for (const profile of ["desktop", "compact"] as const)
     expect(saved.layouts.dashboard[profile].find((item: { i: string }) => item.i === "map").h)
-      .toBe(original.layouts.dashboard[profile].find((item: { i: string }) => item.i === "map").h + 0.5);
+      .toBe(before[profile] + 0.5);
   expect(saved.layouts.map).toEqual(original.layouts.map);
   // Reload renders a valid default layout before the account GET completes.
   // Hold that response so this check also covers a slow network deterministically.
@@ -189,7 +196,7 @@ test("SCRUM-38: desktop and compact edits persist independently and cancel resto
   }, { times: 1 });
   try {
     await page.reload();
-    await expect(page.getByText("Pobieranie zapisanych ustawień: Pulpit…", { exact: true })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "Wczytywanie ustawień…" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Edytuj układ", exact: true })).toBeDisabled();
   } finally {
     releasePreferences();

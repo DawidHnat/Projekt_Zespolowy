@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useRef, useState } from "react";
 import { Settings2 } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
@@ -83,9 +84,9 @@ export function RulesPanel({ onChanged }: { onChanged: () => void }) {
   return <WidgetFrame title="Reguły dziennego dystansu" icon={Settings2}>
     <p className="alert-note">Próg dotyczy dystansu zaobserwowanego w polskim dniu kalendarzowym. Równość nie tworzy alertu. Pokrycie pomiarami może być niepełne.</p>
     {!canEdit && <p>Masz dostęp do reguł tylko do odczytu. Możesz oznaczać własne alerty jako przeczytane.</p>}
-    {loading && !data && <p role="status">Pobieranie reguł…</p>}
-    {error && <p role="alert"><ErrorText message={error} /></p>}
-    {saved && <p role="status">Reguła została zapisana.</p>}
+    {loading && !data && <FeedbackMessage tone="info">Pobieranie reguł…</FeedbackMessage>}
+    {error && <FeedbackMessage tone="error"><ErrorText message={error} /></FeedbackMessage>}
+    {saved && <FeedbackMessage tone="success">Reguła została zapisana.</FeedbackMessage>}
     <div className="alert-controls">
       <button type="button" className="button button-secondary" disabled={loading || busy || !!editing} onClick={() => setRevision(v => v + 1)}>Odśwież reguły</button>
       {canEdit && <button ref={addButton} className="button button-primary" disabled={busy || !!editing} onClick={e => edit("new", e.currentTarget)}>Dodaj regułę</button>}

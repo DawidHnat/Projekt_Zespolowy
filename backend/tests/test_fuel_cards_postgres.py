@@ -58,7 +58,7 @@ def test_fuel_migration_concurrent_create_version_conflict_restart_and_rollback(
 
     engine = create_engine(url)
     assert migration("upgrade", "head").returncode == 0
-    assert migration("downgrade", "0020_merge_oil_audit_full_card").returncode == 0
+    assert migration("downgrade", "0022_merge_trip_dict_oil_email").returncode == 0
     assert not inspect(engine).has_table("fuel_cards")
     assert migration("upgrade", "head").returncode == 0
     suffix = uuid4().hex
@@ -117,7 +117,7 @@ def test_fuel_migration_concurrent_create_version_conflict_restart_and_rollback(
         results = list(pool.map(lambda body: call("PUT", f"{base}/{identity}", body), requests))
     assert sorted(result[0] for result in results) == [200, 409]
     assert call("POST", base, payload)[0] == 201
-    rollback = migration("downgrade", "0020_merge_oil_audit_full_card")
+    rollback = migration("downgrade", "0022_merge_trip_dict_oil_email")
     assert rollback.returncode != 0 and "keep the additive schema" in rollback.stderr
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(FuelCard)) == 1
