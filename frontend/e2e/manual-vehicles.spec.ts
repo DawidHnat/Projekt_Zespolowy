@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -38,6 +39,9 @@ test("SCRUM-85: editor adds manual vehicle without WEBFLEET GPS, validates field
   await dialog.getByLabel("Marka").fill("Toyota");
   await dialog.getByLabel("Model").fill("Corolla");
   await dialog.getByLabel("Paliwo").fill("hybryda");
+  await dialog.locator("summary").filter({ hasText: "Leasing" }).click();
+  await dialog.locator("summary").filter({ hasText: "Terminy i przebieg" }).click();
+  await dialog.locator("summary").filter({ hasText: "Parametry i prawo jazdy" }).click();
   await dialog.getByLabel("Firma leasingowa").fill("EFL Leasing");
   await dialog.getByLabel("Przebieg ręczny w km (opcjonalnie)").fill("34500");
 
@@ -90,3 +94,50 @@ test("SCRUM-85: editor adds manual vehicle without WEBFLEET GPS, validates field
   await expect(page.getByRole("dialog", { name: "Dodaj pojazd bez lokalizatora" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Toyota Corolla Ręczna" })).toBeVisible();
 });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`SCRUM-210: clear vehicle form and grouped source details ${theme}`, async ({ page }) => {
+    await page.goto("/#vehicles");
+    await page.getByLabel("Login", { exact: true }).fill("e2e-editor");
+    await page.getByLabel("Hasło", { exact: true }).fill("synthetic-e2e-password");
+    await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
+    await page.goto("/#settings");
+    await page.getByRole("button", { name: theme === "dark" ? "Ciemny" : "Jasny", exact: true }).click();
+    await page.getByRole("button", { name: theme === "dark" ? "Szkło" : "Klasyczny", exact: true }).click();
+    await page.goto("/#vehicles");
+    await page.getByRole("button", { name: "Dodaj pojazd ręcznie", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Dodaj pojazd bez lokalizatora", exact: true });
+    await expect(form.getByLabel("Nazwa pojazdu", { exact: true })).toBeFocused();
+    await expect(form.locator("details[open]")).toHaveCount(0);
+    expect((await form.boundingBox())!.width).toBeLessThanOrEqual(800);
+    const check = async () => {
+      const result = await new AxeBuilder({ page }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(result.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
+      expect(await form.evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();
+    };
+    await check();
+    await page.screenshot({ path: test.info().outputPath(`vehicle-create-${theme}.png`) });
+    await form.getByLabel("Nazwa pojazdu", { exact: true }).fill("Syntetyczny pojazd");
+    await form.getByLabel("Numer rejestracyjny", { exact: true }).fill("SYN 210");
+    await form.locator("summary").filter({ hasText: "Parametry i prawo jazdy" }).click();
+    await form.getByLabel("DMC w kg (opcjonalnie)", { exact: true }).fill("0");
+    await form.locator("summary").filter({ hasText: "Parametry i prawo jazdy" }).click();
+    await form.getByRole("button", { name: "Utwórz pojazd", exact: true }).click();
+    await expect(form.getByLabel("DMC w kg (opcjonalnie)", { exact: true })).toBeFocused();
+    await expect(form.getByLabel("DMC w kg (opcjonalnie)", { exact: true })).toHaveAttribute("aria-invalid", "true");
+    page.once("dialog", prompt => prompt.accept());
+    await form.getByRole("button", { name: "Anuluj", exact: true }).click();
+    const path = "/api/v1/fleet/vehicles/11111111-1111-4111-8111-111111111111";
+    const original = await (await page.request.get(path)).json();
+    await page.route(`**${path}`, route => route.fulfill({ json: { ...original, name: "????", license_plate: "PY48794", make: null, model: null, vehicle_type: "heavyweight_truck_trailer" } }));
+    await page.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true }).click();
+    const details = page.getByRole("dialog", { name: "PY48794", exact: true });
+    await expect(details.getByText("Zestaw ciężarowy", { exact: true })).toBeVisible();
+    await expect(details.getByText("????", { exact: true })).toHaveCount(0);
+    await expect(details.getByRole("button", { name: "Edytuj kartotekę", exact: true })).toBeInViewport();
+    const a11y = await new AxeBuilder({ page }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(a11y.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
+    expect(await details.evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();
+    await page.screenshot({ path: test.info().outputPath(`vehicle-details-${theme}.png`) });
+  });
+}
