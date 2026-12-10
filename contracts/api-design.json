@@ -6508,7 +6508,8 @@
             "driver_assignment",
             "trip_annotation",
             "user_account",
-            "user_session"
+            "user_session",
+            "deadline_case"
           ]
         },
         "entity_id": {
