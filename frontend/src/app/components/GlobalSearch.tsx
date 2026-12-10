@@ -37,6 +37,8 @@ export function GlobalSearch({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    setResult(null);
+    setActiveIndex(0);
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({ q: query, limit: "5" });
       api<GlobalSearchResult>(`/search?${params}`, { signal: controller.signal })
@@ -47,6 +49,7 @@ export function GlobalSearch({
         })
         .catch((err) => {
           if (!isLatestSearch(seq, seqRef.current) || controller.signal.aborted) return;
+          setResult(null);
           setError(withErrorReference("Nie udało się wykonać wyszukiwania.", err));
         })
         .finally(() => {
@@ -61,7 +64,10 @@ export function GlobalSearch({
     };
   }, [query]);
 
-  const hits: FlatSearchHit[] = result ? flattenSearchHits(result) : [];
+  const hits: FlatSearchHit[] =
+    !loading && !error && result && normalizeSearchQuery(result.query) === query
+      ? flattenSearchHits(result)
+      : [];
 
   const selectHit = (hit: FlatSearchHit) => {
     if (onSelectHit) {
@@ -74,10 +80,11 @@ export function GlobalSearch({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       setOpen(false);
       return;
     }
-    if (!hits.length) return;
+    if (!open || loading || error || !hits.length) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setActiveIndex((idx) => (idx + 1) % hits.length);
