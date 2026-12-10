@@ -644,3 +644,15 @@ def restore_entry(
     trip_id: UUID, body: ExclusionBody, request: Request, session: SessionDep, user: EditorDep
 ):
     return _set_exclusion(trip_id, body, request, session, user, exclude=False)
+
+
+@router.get("/{trip_id}/entry", dependencies=[Depends(current_user)])
+def read_entry(trip_id: UUID, request: Request, session: SessionDep):
+    """Current version of one entry by its id, independent of list filters (conflicts)."""
+    source = _source(request)
+    trip = _probe_entry(session, source, trip_id)
+    if trip.withdrawn_at is not None:
+        raise ApiError(404, "NOT_FOUND", "Wpis ewidencji nie istnieje")
+    vehicle = _vehicle(session, source, trip.vehicle_id)
+    annotation = session.get(TripAnnotation, trip.id)
+    return entry_payload(session, trip, annotation, vehicle)

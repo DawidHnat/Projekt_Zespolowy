@@ -94,6 +94,7 @@ export type Responses = {
   "PATCH /trips/{id}/entry": LedgerEntry;
   "POST /trips/{id}/exclude": LedgerEntry;
   "POST /trips/{id}/restore": LedgerEntry;
+  "GET /trips/{id}/entry": LedgerEntry;
   "GET /trips/stops": TripStopList;
   "GET /trips/{id}": Trip;
   "PATCH /trips/{id}/annotation": Annotation;

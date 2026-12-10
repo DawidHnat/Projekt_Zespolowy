@@ -2,7 +2,7 @@
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
@@ -283,6 +283,10 @@ def test_review_period_view_uses_corrections_month_bounds_and_lock_order(logged_
     monthly = next(i for i in ledger(client)["items"] if i["id"] == trip_id)
     assert monthly["distance_km"] == row["distance_km"]
     assert monthly["source"]["distance_km"] == 12.5
+    # One entry by id, whatever the list filters (used to resolve a version conflict).
+    single = client.get(f"/api/v1/trips/{trip_id}/entry").json()
+    assert single["version"] == monthly["version"] and single["distance_km"] == 99
+    assert client.get(f"/api/v1/trips/{uuid4()}/entry").status_code == 404
 
     for month in ("0000-01", "9999-12", "1999-12", "3000-01"):
         response = client.get(LEDGER, params={"month": month})

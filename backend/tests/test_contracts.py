@@ -375,6 +375,7 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         f"/trips/{manual['id']}/restore",
         json={"version": excluded["version"]},
     )
+    check("GET", "/trips/{id}/entry", f"/trips/{manual['id']}/entry")
     assert detail["annotation"]["updated_at"] is None and detail["geometry"] is None
     check(
         "PATCH",
