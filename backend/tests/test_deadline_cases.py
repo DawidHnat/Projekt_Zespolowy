@@ -308,3 +308,63 @@ def test_alert_tiles_are_a_validated_account_preference(logged_in):
         response = client.put(path, headers=ORIGIN, json={"version": 1, "value": bad})
         assert response.status_code == 422
     assert client.get(path).json()["value"] == {"hiddenTiles": ["todo"], "ring": "urgency"}
+
+
+def test_escalation_and_reopening_notify_again_and_the_worker_pass_needs_no_visit(logged_in):
+    from app.modules.analytics.deadlines import evaluate_deadlines_once
+
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        admin = session.scalar(select(User).where(User.username == "test-user"))
+        now = datetime.now(UTC)
+        session.add(
+            AlertEmailSubscription(
+                source_account=source,
+                recipient_email="flota@example.test",
+                normalized_email="flota@example.test",
+                alert_types="document_expiry",
+                severities="urgent,warning",
+                frequency="daily_digest",
+                active=True,
+                version=1,
+                created_at=now,
+                updated_at=now,
+                updated_by=admin.id,
+            )
+        )
+        session.commit()
+    due = today() + timedelta(days=20)
+    vehicle = add_vehicle(app, "Auto A1", insurance=due)
+
+    def queued():
+        with app.state.sessions() as session:
+            return sorted(session.scalars(select(AlertEmailOutbox.severity)).all())
+
+    # Nobody opens the page: the worker pass raises the case (20 days: warning for OC).
+    engine = app.state.engine
+    evaluate_deadlines_once(engine, source)
+    assert queued() == ["warning"]
+    evaluate_deadlines_once(engine, source)
+    assert queued() == ["warning"]
+    # Ten days later OC is inside the 14-day urgent window: one more, urgent message.
+    later = datetime.now(UTC) + timedelta(days=10)
+    evaluate_deadlines_once(engine, source, now=later)
+    evaluate_deadlines_once(engine, source, now=later)
+    assert queued() == ["urgent", "warning"]
+
+    # Date moved away and back: the reopened cycle notifies again.
+    docs = f"/api/v1/fleet/vehicles/{vehicle}/documents"
+    for value in ((today() + timedelta(days=200)).isoformat(), due.isoformat()):
+        version = client.get(docs).json()["card_version"]
+        assert (
+            client.patch(
+                f"{docs}/dates",
+                headers=ORIGIN,
+                json={"insurance_due_on": value, "card_version": version},
+            ).status_code
+            == 200
+        )
+    assert len(queued()) == 3
+    with app.state.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(DeadlineCase)) == 1

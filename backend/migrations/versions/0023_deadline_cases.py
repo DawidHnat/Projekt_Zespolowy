@@ -31,6 +31,7 @@ def upgrade() -> None:
         sa.Column("reason", sa.String(length=500), nullable=True),
         sa.Column("resolution", sa.String(length=20), nullable=True),
         sa.Column("new_due_on", sa.Date(), nullable=True),
+        sa.Column("notified_severity", sa.String(length=10), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_by", sa.Uuid(), nullable=True),

@@ -98,6 +98,8 @@ class DeadlineCase(Base):
     reason: Mapped[str | None] = mapped_column(String(500))
     resolution: Mapped[str | None] = mapped_column(String(20))
     new_due_on: Mapped[date | None] = mapped_column(Date)
+    # Highest severity already queued for e-mail, so warning -> urgent notifies once more.
+    notified_severity: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))

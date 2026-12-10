@@ -6,7 +6,7 @@ Thresholds are the PO decision of 09.12.2026: urgent 7 days for the inspection,
 14 days for OC, and a warning window of 30 days.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
@@ -128,7 +128,8 @@ def _notify(session, item: DeadlineCase, vehicle: Vehicle, today: date, now: dat
         alert_id=item.id,
         alert_type="document_expiry",
         severity=severity_of(urgency),
-        period_key=f"{item.kind}:{item.due_on.isoformat()}",
+        # One message per cycle, severity and reopening; escalation is a new message.
+        period_key=f"{item.kind}:{item.due_on.isoformat()}:{severity_of(urgency)}:v{item.version}",
         title=f"{KIND_LABEL[item.kind]}: termin {due}",
         summary=f"Pojazd {_vehicle_label(vehicle)} — {KIND_LABEL[item.kind].lower()} do {due}.",
         vehicle_label=_vehicle_label(vehicle),
@@ -136,6 +137,7 @@ def _notify(session, item: DeadlineCase, vehicle: Vehicle, today: date, now: dat
         due_label=due,
         now=now,
     )
+    item.notified_severity = severity_of(urgency)
 
 
 def _resolve_by_date(session, item, new_due, now, actor_id, request) -> None:
@@ -192,6 +194,12 @@ def sync_vehicle_cases(
             # A cleared date keeps the case: a missing date is not a handled deadline.
             if current is not None and current != item.due_on:
                 _resolve_by_date(session, item, current, now, actor_id, request)
+            elif (
+                severity_of(urgency_of(kind, item.due_on, today)) == "urgent"
+                and item.notified_severity != "urgent"
+            ):
+                # Time passed the urgent threshold since the warning: notify once more.
+                _notify(session, item, vehicle, today, now)
         if current is None or vehicle.archived or (current - today).days > SOON_DAYS:
             continue
         existing = session.scalar(
@@ -223,6 +231,7 @@ def sync_vehicle_cases(
                     actor_id,
                     request,
                 )
+                _notify(session, existing, vehicle, today, now)
             continue
         inserted = session.scalar(
             insert_for(session, DeadlineCase)
@@ -535,3 +544,10 @@ def set_receipt(session: Session, source: str, case_id: UUID, read: bool, user: 
         )
     )
     return {"read_at": None}
+
+
+def evaluate_deadlines_once(engine, source: str, *, now: datetime | None = None) -> None:
+    """Background pass of the worker: cases follow the clock even when nobody opens Alerty."""
+    with Session(engine) as session:
+        sync_source_cases(session, source, now=now or datetime.now(UTC))
+        session.commit()
