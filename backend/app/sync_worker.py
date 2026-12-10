@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from app.core.config import ConfigurationError, WebfleetSettings, load_environment
+from app.core.config import ConfigurationError, SmtpSettings, WebfleetSettings, load_environment
 from app.core.database import make_engine
 from app.core.observability import (
     MetricsRegistry,
@@ -140,9 +140,27 @@ async def run_worker(
                 except OSError:
                     logger.warning("worker_metrics_write_failed")
 
+        smtp_settings = (
+            SmtpSettings.from_environment(env) if settings.alert_email_dispatch_enabled else None
+        )
+
+        def _dispatch_alert_emails() -> None:
+            if smtp_settings is None:
+                return
+            from app.modules.analytics.email_alerts import dispatch_once_for_worker
+
+            try:
+                counts = dispatch_once_for_worker(engine, smtp_settings)
+                if any(counts.values()):
+                    log_worker_event("alert_email_dispatch", **counts)
+            except Exception:
+                logger.warning("alert_email_dispatch_failed")
+
         def _on_heartbeat(mode: str) -> None:
             write_heartbeat(hb_path, mode)
             _flush_metrics()
+            if mode == "active":
+                _dispatch_alert_emails()
 
         try:
             await sync_worker(

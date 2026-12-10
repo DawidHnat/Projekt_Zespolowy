@@ -188,9 +188,6 @@ def receipt(
         )
         session.execute(statement)
         read_at = session.get(AlertReceipt, (alert_id, user.id)).read_at
-        from app.modules.analytics.email_alerts import invalidate_pending_for_alert
-
-        invalidate_pending_for_alert(session, alert_id, "done")
     else:
         session.execute(
             delete(AlertReceipt).where(
