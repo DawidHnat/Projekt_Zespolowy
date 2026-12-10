@@ -640,6 +640,21 @@ cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
 dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
 To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
 
+### Ewidencja miesiąca — SCRUM-71
+
+Ekran Ewidencji ma przełącznik `role="tablist"`: „Okres pojazdu” (domyślny,
+SCRUM-62/186 bez zmian) i „Miesiąc (wszystkie pojazdy)”. Widok miesiąca używa tych
+samych powierzchni `.mileage-*`: filtrów (miesiąc, rok, wyszukiwanie, sortowanie,
+opcjonalny VehiclePicker, „Pokaż tylko wyłączone”), czterech kafelków (Trasy, Suma
+kompletnych km, Brak kierowcy, Brak celu) i listy `.ledger-row` z helperami
+SCRUM-81. Odznaki `.ledger-badge` mówią tekstem: Ręczny, Skorygowany, Wyłączony
+z powodem i nazwane braki w tonie `--warning`. Suma obejmuje tylko kompletne wpisy;
+braków nie zastępujemy zerami. Link „Wskazówki” prowadzi do Google Maps między
+zapisanymi miejscami i ma opis, że nie jest rzeczywistym śladem; bez obu miejsc
+linku nie ma. Edytor wpisu stoi obok listy (pod nią na telefonie); dla WEBFLEET
+data, godziny i pojazd są tylko do odczytu, a pod polami widać wartości źródła.
+Wyłączenie wymaga powodu i jest odwracalne. To widok strony, bez nowych widgetów.
+
 ### Czytelne przestrzenie i kolejność floty — SCRUM-188
 
 Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni
