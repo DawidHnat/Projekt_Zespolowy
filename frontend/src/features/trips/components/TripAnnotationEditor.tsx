@@ -1,18 +1,21 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api } from "../../../shared/api/client";
 import { DriverPicker } from "../../drivers/components/DriverPicker";
 import { annotationDraft, annotationError, annotationValidation, type Annotation, type Trip } from "../model/annotations";
+import { filterActivePurposes, type TripDictionaryEntry } from "../model/dictionary";
 import { ErrorText } from "../../../shared/components/ErrorText";
 
 const modifiedTime = (value: string) => new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short",
 }).format(new Date(value));
 
-export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
+export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty, purposes = [] }: {
   trip: Trip;
   canEdit: boolean;
   onSaved: (value: Annotation) => void;
   onDirty: (value: boolean) => void;
+  purposes?: TripDictionaryEntry[];
 }) {
   const id = useId();
   const [base, setBase] = useState(trip.annotation);
@@ -23,6 +26,7 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
   const [conflict, setConflict] = useState(false);
   const [latest, setLatest] = useState<Annotation | null>(null);
   const [driverName, setDriverName] = useState<string | null>(trip.annotation.driver?.display_name ?? null);
+  const matchingPurposes = canEdit ? filterActivePurposes(purposes, draft.purpose) : [];
   const dirty =
     draft.purpose !== (base.purpose ?? "") ||
     draft.description !== (base.description ?? "") ||
@@ -78,6 +82,21 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
       <label htmlFor={`${id}-purpose`}>Cel przejazdu <span>do 200 znaków</span></label>
       <input id={`${id}-purpose`} maxLength={200} value={draft.purpose} readOnly={!canEdit || busy}
         onChange={e => { setDraft({ ...draft, purpose: e.target.value }); setNotice(null); }} />
+      {canEdit && matchingPurposes.length > 0 && (
+        <div role="group" aria-label="Podpowiedzi ze słownika celów" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {matchingPurposes.slice(0, 8).map(entry => (
+            <button
+              key={entry.id}
+              type="button"
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => { setDraft({ ...draft, purpose: entry.name }); setNotice(null); }}
+            >
+              {entry.name}
+            </button>
+          ))}
+        </div>
+      )}
       <label htmlFor={`${id}-description`}>Opis przejazdu <span>do 2000 znaków</span></label>
       <textarea id={`${id}-description`} rows={4} maxLength={2000} value={draft.description} readOnly={!canEdit || busy}
         onChange={e => { setDraft({ ...draft, description: e.target.value }); setNotice(null); }} />
@@ -87,8 +106,8 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty }: {
       {base.driver?.historical_warning && <small>{base.driver.historical_warning}</small>}
       <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>
       {base.updated_at && <small>Ostatnia zmiana: {base.updated_by?.display_name ?? "Użytkownik"} · {modifiedTime(base.updated_at)}</small>}
-      {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
-      {notice && <p className="auth-notice" role="status">{notice}</p>}
+      {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
+      {notice && <FeedbackMessage tone="success" className="auth-notice">{notice}</FeedbackMessage>}
       {conflict && <section className="trip-conflict" aria-label="Konflikt edycji">
         <button className="button button-secondary" type="button" onClick={readLatest} disabled={busy}>Sprawdź bieżącą wersję</button>
         {latest && <>

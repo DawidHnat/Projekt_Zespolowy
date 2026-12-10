@@ -193,6 +193,7 @@ test("SCRUM-173: failed layout save preserves the draft and retry writes that dr
   await expect(
     page.locator(".vehicle-layout-feedback [role=alert]"),
   ).toBeVisible();
+  await expect(page.locator(".preference-progress[data-completed]")).toHaveCount(0);
   await expect(button(page, "Opcje kafelków")).toBeEnabled();
   await stable(page, before);
   await button(page, "Ponów zapis").click();
@@ -240,4 +241,53 @@ test("SCRUM-173/188: custom order keeps geometry stable while editing sizes", as
     await stable(page, before);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
+});
+
+
+test("SCRUM-201: layout actions have labels and saving feedback stays visible", async ({ page }) => {
+  await page.goto("/#vehicles");
+  await page.getByLabel("Login", { exact: true }).fill("e2e-editor");
+  await page.getByLabel("Hasło", { exact: true }).fill("synthetic-e2e-password");
+  await button(page, "Zaloguj się").click();
+  await expect(button(page, "Edytuj układ")).toBeEnabled();
+  await button(page, "Edytuj układ").click();
+  await expect(button(page, "Anuluj")).toHaveText("Anuluj");
+  await expect(button(page, "Zapisz układ")).toHaveText("Zapisz układ");
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/preferences/vehicles", async route => {
+    if (route.request().method() === "PUT") await gate;
+    await route.fallback();
+  });
+  try {
+    await button(page, "Zapisz układ").click();
+    const notice = page.getByRole("status").filter({ hasText: "Zapisywanie ustawień…" });
+    await expect(notice).toBeVisible();
+    await expect(notice).toContainText("Pojazdy");
+    for (const theme of ["light", "dark"]) {
+      for (const material of ["solid", "glass"]) {
+        await page.evaluate(({ theme, material }) => {
+          document.documentElement.dataset.theme = theme;
+          document.documentElement.dataset.material = material;
+        }, { theme, material });
+        const box = (await notice.boundingBox())!;
+        expect(box.width).toBeGreaterThan(250);
+        expect(box.height).toBeGreaterThan(60);
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+        expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+        const colors = await notice.evaluate(el => {
+          const css = getComputedStyle(el);
+          return { color: css.color, background: css.backgroundColor, clip: css.clipPath };
+        });
+        expect(colors.color).not.toBe(colors.background);
+        expect(colors.background).not.toBe("rgba(0, 0, 0, 0)");
+        expect(colors.clip).toBe("none");
+        await page.screenshot({path: test.info().outputPath(`saving-${theme}-${material}.png`)});
+      }
+    }
+  } finally { release(); }
+  await expect(button(page, "Edytuj układ")).toBeVisible();
+  await expect(page.locator(".preference-progress")).toContainText("Ustawienia zapisane");
+  await expect(page.locator(".preference-progress")).toHaveCount(0);
 });

@@ -1,0 +1,136 @@
+/* A quiet tonal surface stays opaque over wallpaper and glass. State belongs
+   to the small icon tile; the outline has the same weight on every side. */
+.feedback-message {
+  --feedback-tone: var(--muted);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius-card) + 4px);
+  background: var(--surface);
+  background: color-mix(in srgb, var(--feedback-tone) 4%, var(--surface));
+  box-shadow: var(--shadow-card);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.feedback-message-success { --feedback-tone: var(--success); }
+.feedback-message-warning { --feedback-tone: var(--warning); }
+.feedback-message-error { --feedback-tone: var(--danger); }
+.feedback-message-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 10px;
+  color: var(--feedback-tone);
+  background: color-mix(in srgb, var(--feedback-tone) 10%, var(--surface));
+}
+.feedback-message-content {
+  min-width: 0;
+  flex: 1;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+  padding-block: 3px;
+}
+.feedback-message-content > div > button { display: flex; width: fit-content; }
+.feedback-message-content > strong { display: block; margin-bottom: 4px; font-weight: 650; }
+.feedback-message .feedback-message-content :is(p, small) {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
+.feedback-message .button {
+  min-height: 40px;
+  margin-block-start: 8px;
+  font-size: 13px;
+  white-space: normal;
+}
+.feedback-message button:not(.button-primary, .icon-button) {
+  min-height: 40px;
+  margin-block-start: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--surface-muted);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+/* Field errors and compact updates keep their place in forms, map overlays
+   and stable headers instead of acquiring a second notification panel. */
+span.form-error {
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.fleet-notice:not(.feedback-message) {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+:is(.fleet-update, .fleet-refresh-feedback, .map-preview-loading),
+.vehicle-layout-dialog .vehicle-layout-status {
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.login-card .login-loading,
+.vehicle-details-loading,
+.app-error-fallback p {
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.account-preference-notice > p,
+.account-preference-notice section {
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.profile-email > .auth-feedback:not(:empty) { width: 100%; }
+.empty-state {
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.empty-state h3 { font-size: 14px; }
+.empty-state p.empty-description {
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.map-status { font-size: 13px; }
+.map-status p { color: var(--text); }
+.map-load-fallback {
+  overflow: auto;
+  overscroll-behavior: contain;
+  justify-content: safe center;
+}
+.auth-feedback:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media (max-width: 480px) {
+  .feedback-message { gap: 10px; padding: 12px; }
+}
+@media (forced-colors: active) {
+  .feedback-message { border-color: CanvasText; background: Canvas; color: CanvasText; box-shadow: none; }
+  .feedback-message-icon { color: CanvasText; background: Canvas; }
+}

@@ -74,6 +74,32 @@ klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
 z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
 tło i ukrywa ilustrację; grafika nie ma animacji.
 
+## Komunikaty — SCRUM-174
+
+`shared/components/FeedbackMessage` jest wspólną powierzchnią błędu,
+potwierdzenia, ostrzeżenia i informacji w formularzach, kartotekach, ustawieniach,
+ewidencji i analityce. Treść używa `--text` na pełnej powierzchni z delikatną
+domieszką tokenu stanu, także w szkle i nad tapetą; minimum 14 px i interlinia
+1,6. Mała ikona na tonalnym tle rozróżnia stany. Obramowanie jest neutralne,
+równe ze wszystkich stron, bez bocznych pasków. Znaczenie wynika też z tekstu,
+nie wyłącznie z koloru.
+Zachowuj `ErrorText` i kopiowanie ID błędu oraz istniejące akcje ponowienia.
+
+Błędy mają `role="alert"`, pozostałe komunikaty `role="status"`. Gdy nadrzędny
+region już ogłasza zmiany, użyj `announce={false}` bez zagnieżdżania regionów
+live. Puste regiony przy resecie hasła i zmianie e-maila pozostają w DOM;
+pojawienie się potwierdzenia jest aktualizacją istniejącego regionu.
+Nie stosuj dużego panelu do każdej zmiany czasu GPS lub zapisu układu:
+kompaktowe statusy zachowują geometrię mapy i nagłówka, a błędy przy polach
+mają osobny tekst o rozmiarze co najmniej 13 px.
+
+Reset hasła potwierdza przyjęcie prośby przy przycisku, z tą samą treścią dla
+każdego loginu. Kolejna próba i zmiana loginu czyszczą poprzedni wynik.
+Błąd nie zostawia starego potwierdzenia, zachowuje login i pozwala ponowić.
+Oczekujące żądanie blokuje ponowne wysłanie i zmianę formularza; przejście
+do innego widoku unieważnia jego spóźnioną odpowiedź. Komunikat przewija się
+do widocznego miejsca bez przenoszenia fokusu.
+
 ## Komponenty i rejestr
 
 - `Brand` składa wybrany przez zespół monogram FF ze strzałką i napis
@@ -589,6 +615,16 @@ Suwak i strzałki są alternatywą dla przeciągania; różne rozmiary są opisa
 Dialog chroni niezapisany formularz/wybór auta przy zamknięciu, a Escape
 i powrót fokusu są objęte E2E. Odbiór Safari i niezależny QA należą do SCRUM-54.
 
+### Wiersz ewidencji — SCRUM-81
+
+`trips/model/mileage-row.ts` formatuje wiersz ewidencji: `rowDay` (data kalendarzowa
+`YYYY-MM-DD` bez przesunięcia strefy albo znacznik czasu jako dzień Europe/Warsaw,
+polski skrót dnia tygodnia, `weekend`), `formatDistance` („Brak dystansu”, nigdy
+„0 km” dla braku) i `missingDetails` („Brak celu”, „Brak kierowcy”, braki mogą się
+nakładać). Sobota i niedziela mają tekstową etykietę `.mileage-weekend` w tonie
+`--warning` — to oznaczenie, nie błąd; kolor nie jest jedyną informacją. SCRUM-71
+używa tych samych helperów w nowym wierszu ewidencji.
+
 ### Ewidencja przebiegu — SCRUM-186
 
 Filtry są jednym kompaktowym panelem: zwijany VehiclePicker z wyszukiwaniem
@@ -619,6 +655,9 @@ nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy d
 Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
 pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
 tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+Pod miarami rozwijany blok „Jak liczymy wskaźniki” definiuje dystans, przejazdy,
+dni z przejazdem i raporty (SCRUM-61); brak raportu opisujemy jako brak danych,
+nie zerowe wykorzystanie, a kosztów i spalania nie szacujemy.
 Pięć zakładek karty (z historią zmian) pozostaje w jednym wierszu, bez
 przenoszenia ostatniej pod pozostałe. Współdzielone zdjęcie i stan skanów
 pozostają niezależne od preferencji kolejności/rozmiaru. Informacja o blokadzie
@@ -651,3 +690,16 @@ Rejestr ma własne preferencje konta (`fuel-cards`), niezależne od Pulpitu
 oraz Pojazdów, z profilami desktop/compact. Kafelki mają trzy rozmiary;
 lista zachowuje gęstość tekstową. Przesuwanie działa przyciskami klawiatury,
 a nie wyłącznie przeciąganiem. Nie dodaje nowego kafelka do Pulpitu.
+## Edycja układu i status zapisu — SCRUM-201
+
+Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.
+Zapis i anulowanie mają widoczne etykiety; opcje kafelków Pojazdów używają
+wariantu z suwakiem, a wybór widgetów Pulpitu wariantu z plusem. Zachowujemy
+wspólny rozmiar i miejsce na kontrolki, także przed rozpoczęciem edycji.
+
+Status preferencji jest niewielkim panelem przy dolnej krawędzi okna,
+renderowanym poza kontenerami szkła. Pełne tło `--surface`, tekst `--text`,
+ikona i opis zapewniają czytelność bez bocznych pasków. Panel nie zmienia
+położenia nagłówka ani kafelków. Po udanym zapisie pokazuje potwierdzenie
+przez 2,5 s; błąd lub konflikt nie mogą wywołać potwierdzenia sukcesu.
+Animacja postępu respektuje ograniczenie ruchu.
