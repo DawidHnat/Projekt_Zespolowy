@@ -14,7 +14,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import WebfleetSettings
-from app.core.models import Vehicle
+from app.core.models import Measurement, SyncState, Vehicle
 from app.modules.fleet import sync
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -37,9 +37,11 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
     )
     assert up.returncode == 0, up.stderr or up.stdout
 
-    source = sync.account_key(f"scrum169-{uuid4().hex[:8]}")
+    raw_account = f"scrum169-{uuid4().hex[:8]}"
+    source = sync.account_key(raw_account)
     uid = f"wf-169-{uuid4().hex[:8]}"
     engine = create_engine(url)
+    vehicle_id = None
     try:
         with Session(engine) as session:
             vehicle = Vehicle(
@@ -54,7 +56,7 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
             session.commit()
             vehicle_id = vehicle.id
 
-        # Simulate legacy backend (pre-0011) PATCH: updates name/plate and bumps version,
+        # Simulate legacy backend (pre-0011) PATCH: updates name/plate and bumps card_version,
         # WITHOUT setting manual_name / manual_license_plate flags.
         with engine.begin() as conn:
             conn.execute(
@@ -79,7 +81,13 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
             def __init__(self, _settings):
                 pass
 
-            def show_vehicle_report_extern(self):
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *_exc):
+                return None
+
+            async def fetch_vehicles(self):
                 return [
                     {
                         "objectuid": uid,
@@ -90,11 +98,11 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
                     }
                 ]
 
-            def show_object_report_extern(self):
+            async def fetch_objects(self):
                 return []
 
         webfleet = WebfleetSettings(
-            account=source,
+            account=raw_account,
             username="synthetic",
             password="synthetic",
             api_key="synthetic",
@@ -116,12 +124,12 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
             assert final.vehicle_type == "ciezarowy"
     finally:
         with Session(engine) as session:
-            session.execute(
-                text("DELETE FROM audit_events WHERE vehicle_id = :vid"), {"vid": vehicle_id}
-            )
-            session.execute(text("DELETE FROM vehicles WHERE id = :vid"), {"vid": vehicle_id})
-            session.execute(
-                text("DELETE FROM sync_state WHERE source_account = :src"), {"src": source}
-            )
+            if vehicle_id is not None:
+                session.execute(
+                    text("DELETE FROM audit_events WHERE vehicle_id = :vid"), {"vid": vehicle_id}
+                )
+                session.query(Measurement).filter(Measurement.vehicle_id == vehicle_id).delete()
+                session.query(Vehicle).filter(Vehicle.id == vehicle_id).delete()
+            session.query(SyncState).filter(SyncState.source_account == source).delete()
             session.commit()
         engine.dispose()
