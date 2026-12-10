@@ -125,9 +125,6 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
     finally:
         with Session(engine) as session:
             if vehicle_id is not None:
-                session.execute(
-                    text("DELETE FROM audit_events WHERE vehicle_id = :vid"), {"vid": vehicle_id}
-                )
                 session.query(Measurement).filter(Measurement.vehicle_id == vehicle_id).delete()
                 session.query(Vehicle).filter(Vehicle.id == vehicle_id).delete()
             session.query(SyncState).filter(SyncState.source_account == source).delete()
