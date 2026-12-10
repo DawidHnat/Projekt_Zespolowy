@@ -20,7 +20,7 @@ from app.core.models import Driver, Vehicle
 from app.core.observability import current_correlation_id
 from app.modules.auth.models import User
 from app.modules.auth.service import administrator, now_utc
-from app.modules.drivers.models import DriverAssignment
+from app.modules.drivers.models import DriverAssignment, DriverPhoto
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip
 
@@ -285,6 +285,11 @@ def execute_erasure(
     if payload.mode == "anonymize_and_detach_trips" and trip_ids:
         res = session.execute(update(Trip).where(Trip.id.in_(trip_ids)).values(driver_id=None))
         detached_trips = res.rowcount or 0
+
+    photo = session.get(DriverPhoto, driver.id)
+    if photo is not None:
+        session.delete(photo)
+        driver.photo_version += 1
 
     anonymized = 0
     if not plan["already_anonymized"]:

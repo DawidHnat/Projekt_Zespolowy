@@ -1,3 +1,5 @@
+import { DriverPhoto } from "./DriverPhoto";
+import { formatPhone } from "../model/phone";
 import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { Grip, MoveDiagonal2, Settings2 } from "lucide-react";
 import type { CSSProperties } from "react";
@@ -61,6 +63,7 @@ export function DriverCard({
       }}
     >
       <header>
+        <DriverPhoto profile={profile} />
         <span className="driver-status">
           {profile.active ? "Aktywny" : "Nieaktywny"}
         </span>
@@ -89,9 +92,9 @@ export function DriverCard({
             {profile.phone ? (
               <a
                 href={`tel:${profile.phone.replace(/[^+0-9]/g, "")}`}
-                title={profile.phone}
+                title={formatPhone(profile.phone)}
               >
-                {profile.phone}
+                {formatPhone(profile.phone)}
               </a>
             ) : (
               "Nie podano"
