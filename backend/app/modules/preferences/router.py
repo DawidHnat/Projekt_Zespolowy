@@ -215,7 +215,7 @@ def _validate_fuel_cards(value):
         ):
             raise ValueError("Invalid card sizes")
         if any(not isinstance(key, str) or not VEHICLE_ID.fullmatch(key) for key in order) or len(
-            set(order)
+            {key.lower() for key in order}
         ) != len(order):
             raise ValueError("Invalid card order")
 

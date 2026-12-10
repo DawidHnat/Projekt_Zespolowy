@@ -6,7 +6,8 @@ import { DatePicker } from "../../../shared/components/DatePicker";
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { ListPagination } from "../../../shared/components/ListPagination";
 import { warsawDay } from "../../trips/model/trip-day";
-import { day, number, timestamp, warningLabel } from "./service-format";
+import { trapDialogFocus } from "../../../shared/components/dialog-focus";
+import { day, number, quantity, timestamp, warningLabel } from "./service-format";
 
 export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilService; mode: "interval" | "change" | "history"; onClose: () => void; onSaved: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -25,7 +26,12 @@ export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilServi
   const [revision, setRevision] = useState(0);
   const write = useRef<AbortController | null>(null);
   const attempt = useRef<{ content: string; id: string } | null>(null);
-  useEffect(() => { dialog.current?.showModal(); firstInput.current?.focus(); return () => write.current?.abort(); }, []);
+  useEffect(() => {
+    const node = dialog.current;
+    if (node && !node.open) node.showModal();
+    firstInput.current?.focus();
+    return () => { write.current?.abort(); node?.close(); };
+  }, []);
   useEffect(() => {
     if (mode !== "history") return;
     const controller = new AbortController(); setHistory(null); setError(null);
@@ -62,7 +68,7 @@ export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilServi
     } finally { write.current = null; if (!controller.signal.aborted) setBusy(false); }
   };
   const title = mode === "interval" ? "Ustaw interwał" : mode === "change" ? "Potwierdź wymianę oleju" : "Historia wymian oleju";
-  return <dialog ref={dialog} className="service-dialog" aria-labelledby="service-dialog-title" onCancel={event => { if (busy) event.preventDefault(); else onClose(); }}>
+  return <dialog ref={dialog} className="service-dialog" aria-labelledby="service-dialog-title" onKeyDown={trapDialogFocus} onCancel={event => { if (busy) event.preventDefault(); else onClose(); }}>
     <h2 id="service-dialog-title">{title}</h2><p>{item.name}{item.license_plate ? ` · ${item.license_plate}` : ""}</p>
     {error && <p role="alert"><ErrorText message={error} /></p>}
     {mode === "history" ? <>
@@ -72,7 +78,7 @@ export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilServi
       {history && <ListPagination label="Historia serwisu" page={page} pageSize={size} total={history.total} loading={false} onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />}
       <button className="button button-secondary" onClick={onClose}>Zamknij historię</button>
     </> : <form onSubmit={submit} aria-label={title} className="service-form">
-      <p>Aktualna podstawa: {day(current.last_service_day)} · {number(current.last_service_odometer_km)} km. Interwał: {number(current.interval_km)} km / {current.interval_days} dni.</p>
+      <p>Aktualna podstawa: {day(current.last_service_day)} · {quantity(current.last_service_odometer_km, "km")}. Interwał: {number(current.interval_km)} km / {current.interval_days} dni.</p>
       {notice && <p role="status">Wczytano aktualny stan. Sprawdź go powyżej — Twój szkic pozostał w polach.</p>}
       {mode === "interval" ? <>
         <label>Interwał kilometrów<input ref={firstInput} type="number" min="0.1" max="9999999999999.9" step="0.1" required value={km} disabled={busy} onChange={e => setKm(e.target.value)} /></label>
@@ -82,7 +88,7 @@ export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilServi
         <div><span>Data wykonania wymiany</span><DatePicker label="Data wykonania wymiany" value={performed} onChange={setPerformed} minDate="1900-01-01" maxDate={warsawDay()} required disabled={busy} /></div>
         <label>Przebieg przy wymianie (km)<input ref={firstInput} type="number" min="0" max="9999999999999.9" step="0.1" required value={km} disabled={busy} onChange={e => setKm(e.target.value)} /></label>
         <p>Zakres: wymiana oleju.</p>
-        <p>Podpowiedź z API: {number(current.current_odometer_km)} km · {timestamp(current.observed_at)} (czas polski). Wpisz rzeczywisty przebieg z dnia serwisu; może być niższy od obecnego.</p>
+        <p>Podpowiedź z API: {quantity(current.current_odometer_km, "km")} · {timestamp(current.observed_at)} (czas polski). Wpisz rzeczywisty przebieg z dnia serwisu; może być niższy od obecnego.</p>
         {current.odometer_warning && <p className="service-warning">{warningLabel[current.odometer_warning]}. Możesz wpisać rzeczywisty przebieg ręcznie, również większy od starego odczytu.</p>}
         <p>Data wykonania jest oddzielona od czasu wpisania. Ten formularz nie zmienia pomiaru WEBFLEET.</p>
       </>}

@@ -124,3 +124,36 @@ for (const theme of ["light", "dark"]) for (const material of ["solid", "glass"]
     await page.keyboard.press("Escape"); await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 }
+
+test("review: StrictMode dialog can close and reopen without an application error", async ({ page }) => {
+  await login(page);
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("http://127.0.0.1:54174/e2e/fixtures/service-dialog.html");
+  const open = page.getByRole("button", { name: "Otwórz interwał w StrictMode" });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await open.click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByLabel("Interwał kilometrów", { exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Anuluj", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});
+
+test("review: refresh failure preserves the current list and a save restores focus", async ({ page }) => {
+  await login(page);
+  const before = await page.locator(".service-list").textContent();
+  await expect(page.locator(".service-list")).not.toContainText(/Brak danych (km|dni)/);
+  await page.route("**/maintenance/oil?*", route => route.fulfill({ status: 503, body: "{}", contentType: "application/json" }));
+  await page.getByRole("button", { name: "Odśwież serwis", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator(".service-list")).toHaveText(before ?? "");
+  await page.unroute("**/maintenance/oil?*");
+  await page.getByRole("button", { name: "Ustaw interwał", exact: true }).click();
+  await page.getByLabel("Interwał kilometrów", { exact: true }).fill("15000");
+  await page.getByRole("button", { name: "Zapisz serwis", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Szukaj pojazdu", { exact: true })).toBeFocused();
+  await expect(page.locator(".service-list")).toContainText("15 000 km");
+});

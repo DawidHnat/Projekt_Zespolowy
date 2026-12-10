@@ -2,23 +2,23 @@
 .service-controls, .service-actions, .service-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .service-controls { margin-block: 18px; align-items: end; }
 .service-controls label, .service-form label { display: grid; gap: 6px; }
-.service-controls input, .service-controls select, .service-form input { min-width: 0; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; }
+.service-controls input, .service-controls select, .service-form input { min-width: 0; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--text); font: inherit; }
 .service-list { list-style: none; padding: 0; display: grid; gap: 16px; }
-.service-list > li { padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow-wrap: anywhere; }
+.service-list > li { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); overflow-wrap: anywhere; }
 .service-heading h3 { margin: 0; flex: 1; min-width: 140px; }
-.service-status { border: 1px solid currentColor; border-radius: 12px; padding: 4px 10px; }
+.service-status { border: 1px solid currentColor; border-radius: var(--radius-card); padding: 4px 10px; }
 .service-status[data-status="overdue"], .service-warning { color: var(--danger); }
 .service-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
 .service-metrics dt { color: var(--muted); }
 .service-metrics dd { margin: 2px 0 0; font-weight: 600; }
-.service-dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; }
+.service-dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; overscroll-behavior: contain; }
 .service-dialog::backdrop { background: color-mix(in srgb, var(--text) 48%, transparent); }
 .service-dialog h2 { margin-top: 0; }
 .service-form { display: grid; gap: 14px; }
 .service-form p { margin: 0; }
 .service-history { padding-left: 24px; }
 .service-history li { padding-block: 12px; border-bottom: 1px solid var(--border); }
-.service-dialog [role="alert"] { border: 1px solid var(--danger); padding: 12px; border-radius: 12px; }
+.service-dialog [role="alert"] { border: 1px solid var(--danger); padding: 12px; border-radius: var(--radius-card); }
 @media (max-width: 600px) {
   .service-page .widget-content-inner, .service-list > li { padding: 12px; }
   .service-controls > label { flex: 1 1 100%; }

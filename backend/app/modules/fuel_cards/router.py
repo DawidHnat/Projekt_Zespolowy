@@ -169,6 +169,7 @@ def update(card_id: UUID, body: CardUpdate, request: Request, session: SessionDe
     try:
         return finish(session, card, body, candidates[0])
     except IntegrityError:
+        session.rollback()
         raise ApiError(
             409, "CARD_IDENTIFIER_TAKEN", "Wewnętrzny identyfikator karty jest już używany"
         ) from None

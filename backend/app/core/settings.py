@@ -144,18 +144,19 @@ class Settings:
 
 
 def _fuel_pin_keys(values):
-    from cryptography.fernet import Fernet
-
     try:
-        keys = json.loads(values.get("FUEL_CARD_PIN_KEYS", "[]") or "[]")
+        keys = json.loads(values.get("FUEL_CARD_PIN_KEYS", "").strip() or "[]")
         if (
             not isinstance(keys, list)
             or len(keys) > 4
             or any(not isinstance(key, str) for key in keys)
         ):
             raise ValueError
-        for key in keys:
-            Fernet(key)
+        if keys:
+            from cryptography.fernet import Fernet
+
+            for key in keys:
+                Fernet(key)
         return tuple(keys)
     except (ValueError, TypeError):
         raise ConfigurationError(

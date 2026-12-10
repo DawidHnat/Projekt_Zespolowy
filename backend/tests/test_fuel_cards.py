@@ -266,3 +266,35 @@ def test_private_layout_custom_order_and_conflicts(logged_in):
         == 422
     )
     assert client.get("/api/v1/preferences/vehicles").json()["version"] == 0
+
+
+def test_card_order_rejects_case_variant_duplicates_without_replacing_saved_layout(logged_in):
+    _, client = logged_in
+    identity = create(client)
+    path = "/api/v1/preferences/fuel-cards"
+    saved = client.put(path, headers=ORIGIN, json={"version": 0, "value": layout([identity])})
+    assert saved.status_code == 200
+    before = client.get(path).json()
+    invalid = client.put(
+        path,
+        headers=ORIGIN,
+        json={
+            "version": before["version"],
+            "value": layout([identity, identity.upper()]),
+        },
+    )
+    assert invalid.status_code == 422
+    assert client.get(path).json() == before
+
+
+def test_pin_configuration_accepts_blank_and_rejects_invalid_keys():
+    import pytest
+
+    from app.core.settings import ConfigurationError, _fuel_pin_keys
+
+    assert _fuel_pin_keys({}) == ()
+    assert _fuel_pin_keys({"FUEL_CARD_PIN_KEYS": "  \t "}) == ()
+    key = Fernet.generate_key().decode()
+    assert _fuel_pin_keys({"FUEL_CARD_PIN_KEYS": json.dumps([key])}) == (key,)
+    with pytest.raises(ConfigurationError):
+        _fuel_pin_keys({"FUEL_CARD_PIN_KEYS": '["invalid"]'})
