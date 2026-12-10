@@ -1,4 +1,4 @@
-.topbar { position: relative; z-index: 25; }
+.topbar { position: relative; z-index: 18; }
 .global-search { position: relative; min-width: 0; }
 .global-search-results {
   position: absolute;
