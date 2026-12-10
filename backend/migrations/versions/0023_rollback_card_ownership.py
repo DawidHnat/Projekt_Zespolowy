@@ -2,7 +2,7 @@
 
 When an older backend runs on an expanded schema (0011+), its PATCH updates
 ``vehicles.name`` / ``license_plate`` / ``vehicle_type`` and increments
-``vehicles.version`` without setting ``manual_name`` / ``manual_license_plate`` /
+``vehicles.card_version`` without setting ``manual_name`` / ``manual_license_plate`` /
 ``manual_vehicle_type``. This PostgreSQL BEFORE UPDATE trigger preserves field
 ownership automatically so resuming sync on the newer backend never overwrites
 those manual edits.
@@ -27,7 +27,7 @@ def upgrade() -> None:
         LANGUAGE plpgsql
         AS $$
         BEGIN
-            IF NEW.version > OLD.version THEN
+            IF NEW.card_version > OLD.card_version THEN
                 IF NEW.name IS DISTINCT FROM OLD.name
                    AND NEW.manual_name = OLD.manual_name THEN
                     NEW.manual_name := TRUE;

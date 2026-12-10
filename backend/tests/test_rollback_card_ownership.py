@@ -60,7 +60,7 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
             conn.execute(
                 text(
                     "UPDATE vehicles "
-                    "SET name = :name, license_plate = :plate, version = version + 1 "
+                    "SET name = :name, license_plate = :plate, card_version = card_version + 1 "
                     "WHERE id = :vid"
                 ),
                 {"name": "Ręczna Nazwa Rollback", "plate": "GD 99169", "vid": vehicle_id},
