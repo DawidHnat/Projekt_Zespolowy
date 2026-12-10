@@ -1,5 +1,40 @@
 # SCRUM-48 — końcowa ocena kont, aktywacji i ról
 
+## Aktualne rozliczenie kroku 04 — 08.12.2026
+
+Ta sekcja zastępuje plan dalszych działań z 30.11 zachowany niżej jako historię.
+Codex na polecenie Jakuba Czai rozlicza dostarczoną implementację; nie podpisuje
+za niezależnych reviewerów ani za Marcela wykonującego QA w kroku 05.
+
+| AC | Dostarczony kod i testy | Niezależna ocena i usunięcie wcześniejszego braku |
+| --- | --- | --- |
+| Panel, dane i cztery stany | `accounts.py`, `UsersPage`, `AccountDialog`; `test_accounts.py` i `account-administration.spec.ts` (szczegółowe odnośniki niżej) | #161: Approved Dawida; ocena Nazarewicza [48/10674](https://fleet-flow.atlassian.net/browse/SCRUM-48?focusedCommentId=10674); błędy sieci/404 dostarczone przez #224 |
+| Jednorazowa aktywacja i pierwsze hasło | Osobny link/hash, wygaśnięcie i współbieżność PostgreSQL w `test_accounts.py` | Ocena 10674 potwierdziła mechanizm; brak komunikatu dla hasła Unicode naprawiony w #224 |
+| Login/e-mail i neutralne odmowy | `router.login`, `test_accounts.py`, `test_auth.py` | PASS funkcjonalny w 10674; brak nowej żywej wysyłki |
+| Macierz ról w API | `policies.py`, test wszystkich operacji administracji i E2E 403 | Obowiązuje techniczna macierz PO z 21.11; pełne decyzje o danych zachowuje otwarty SCRUM-198, krótka karta SCRUM-113 dostarczona w #265 |
+| Zmiana roli/blokada, ostatni admin | Unieważnienie sesji i dwa testy współbieżności PostgreSQL w `test_accounts.py` | PASS funkcjonalny w 10674; obecne CI integracji obejmuje te testy |
+| Testy API/UI, CI i review | #161, pakiet #215 dostarczony z #208 oraz poprawka #224; bieżące testy integracji #244 | #224 końcowy head `66ca9170`: Approved Marcela, Dawida i Czai; ręczne Q01 pozostaje w SCRUM-152 |
+
+Dostawa #208: merge `b1397b0ea9ca1c302e7eaa3d100894ba855033fa`,
+Approved Dawida; SCRUM-182 już Gotowe. Pakiet #215 wszedł tą drogą do main,
+więc nie tworzymy pustego PR do zmiany statusu 185.
+Dostawa #224: merge `43e8b6f12b9c92b744177e29c898cec09afe42f9`.
+Kod tych PR jest przodkiem wspólnego wydania #244:
+`8d0e589709a8a776c923be96cb76e545d39012f8`.
+
+Poprawka integracji #244 ma niezależne [Approved Nazarewicza na 557d4c50](https://github.com/DawidHnat/Projekt_Zespolowy/pull/244#pullrequestreview-6249125325)
+i [zielone CI PR](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/48153175224).
+[CI wydania main, deploy i smoke](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/48156620335)
+mają własny wynik; dokładny stan i finalny main są zapisane w POSTEP-S3 i SCRUM-152.
+Nie przypisujemy autorowi poprawki jego własnej niezależnej akceptacji.
+
+Kryteria dostarczonej implementacji 48/185 rozlicza PO ręcznie na podstawie
+powyższej mapy i faktycznych wyników. Otwarta regresja SCRUM-152 zachowuje
+odrębny wynik. [Zakres S3, odroczenia i przygotowanie #209/128](../evidence/S3-step04-scope-2026-12-08.md)
+wiążą tę mapę z jednym wydaniem i oboma istniejącymi pomiarami.
+
+## Historia przygotowania — 30.11.2026
+
 [Story SCRUM-48](https://fleet-flow.atlassian.net/browse/SCRUM-48) pozostaje
 **W trakcie weryfikacji**. Ten pakiet skupia końcową ocenę pełnego zakresu
 Story w jednym miejscu. Nie dopisuje odbioru QA ani decyzji reviewera.

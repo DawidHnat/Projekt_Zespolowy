@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../shared/api/client";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -556,7 +557,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
           {hidesStoredLeasing(draftCategory, draft.base) && (
             <small>Dane leasingu pozostają zapisane i są ukryte, dopóki kategoria pojazdu nie jest „Leasing”.</small>
           )}
-          {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
+          {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
           <div className="vehicle-card-actions">
             {conflict && <button type="button" className="button button-secondary" disabled={saving}
               onClick={readLatest}>Wczytaj bieżącą wersję</button>}
@@ -620,7 +621,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
           {hidesStoredLeasing(visible.ownership_category ?? "", visible) && (
             <small>Dane leasingu pozostają zapisane i są ukryte, dopóki kategoria pojazdu nie jest „Leasing”.</small>
           )}
-          {error && !archiving && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
+          {error && !archiving && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
           {editable && visible.card_version && !visible.archived && !archiving && (
             <div className="vehicle-card-actions">
               <button type="button" className="button button-secondary"
@@ -650,7 +651,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
               <small>
                 Bieżące przypisania kierowców zostaną zakończone z zachowaniem historii. Kolejna synchronizacja WEBFLEET nie przywróci pojazdu.
               </small>
-              {error && <p className="form-error" role="alert"><ErrorText message={error} /></p>}
+              {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
               <div className="vehicle-card-actions">
                 <button className="button button-primary" disabled={saving}>
                   Potwierdź archiwizację
@@ -668,7 +669,7 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
           )}
         </>
       )}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <FeedbackMessage tone="success">{notice}</FeedbackMessage>}
     </div>
   );
 }
