@@ -75,12 +75,18 @@ test("SCRUM-85: editor adds manual vehicle without WEBFLEET GPS, validates field
   await expect(details.getByText("EFL Leasing")).toBeVisible();
   await details.getByRole("button", { name: "Zamknij szczegóły pojazdu" }).click();
 
-  // Viewer sees manual vehicle in read-only mode without creation button.
+  // A viewer can request an explanation, while creation stays inaccessible.
   await logout(page);
   await page.getByLabel("Login").fill("e2e-viewer");
   await page.getByLabel("Hasło").fill("synthetic-e2e-password");
   await page.getByRole("button", { name: "Zaloguj się" }).click();
   await page.goto("/#vehicles");
-  await expect(page.getByRole("button", { name: "Dodaj pojazd ręcznie" })).toHaveCount(0);
+  const add = page.getByRole("button", { name: "Dodaj pojazd ręcznie" });
+  await expect(add).toHaveAttribute("aria-disabled", "true");
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Brak uprawnień" }).getByRole("alert")).toContainText("Nie masz uprawnień do tej operacji");
+  await page.getByRole("button", { name: "Zamknij komunikat" }).click();
+  await expect(page.getByRole("dialog", { name: "Dodaj pojazd bez lokalizatora" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Toyota Corolla Ręczna" })).toBeVisible();
 });

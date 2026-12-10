@@ -1,3 +1,4 @@
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { Grip, MoveDiagonal2, Settings2 } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { DriverProfile } from "../../../shared/api/generated/contracts";
@@ -161,8 +162,8 @@ export function DriverCard({
             </button>
             {canEdit && <>
               <button className="button button-secondary" disabled={!profile.active} onClick={() => onOpen(true)}>Pojazdy</button>
-              <button className="button button-secondary" onClick={onEdit}>Edytuj</button>
             </>}
+            <PermissionButton allowed={canEdit} className="button button-secondary" onClick={onEdit}>Edytuj</PermissionButton>
           </>
         ) : (
           <>

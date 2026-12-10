@@ -365,6 +365,11 @@ test("drivers: contact and vehicle searches, summary scope, pagination and viewe
     page.getByRole("button", { name: "Dodaj kierowcę", exact: true }),
   ).toBeDisabled();
   await expect(page.getByText(/Dodawanie kierowców i przypisywanie pojazdów wymaga roli/)).toBeVisible();
+  await page.getByRole("button", { name: "Dodaj kierowcę", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Brak uprawnień" }).getByRole("alert")).toContainText("Nie masz uprawnień do tej operacji");
+  await page.getByRole("button", { name: "Zamknij komunikat" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Strony: Kierowcy" }),
   ).toContainText("1–25 z 26");
@@ -395,7 +400,12 @@ test("drivers: contact and vehicle searches, summary scope, pagination and viewe
     page
       .getByRole("dialog")
       .getByRole("button", { name: "Edytuj kierowcę", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("dialog").getByRole("button", { name: "Edytuj kierowcę", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Brak uprawnień" }).getByRole("alert")).toContainText("Nie masz uprawnień do tej operacji");
+  await page.getByRole("button", { name: "Zamknij komunikat" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Edytuj dane kierowcy" })).toHaveCount(0);
   await expect(
     page
       .getByRole("dialog")

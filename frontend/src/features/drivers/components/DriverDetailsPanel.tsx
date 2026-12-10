@@ -1,3 +1,4 @@
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import {
   useCallback,
@@ -221,8 +222,7 @@ export function DriverDetailsPanel({
                 section.current?.scrollIntoView({ block: "start" });
                 section.current?.querySelector<HTMLButtonElement>("button[data-assign-trigger]")?.focus();
               }}>Przejdź do przypisania pojazdu</button>}
-              {canEdit && (
-                <button
+              <PermissionButton allowed={canEdit}
                   className="button button-primary"
                   onClick={() => {
                     if (
@@ -237,8 +237,7 @@ export function DriverDetailsPanel({
                   }}
                 >
                   Edytuj kierowcę
-                </button>
-              )}
+                </PermissionButton>
               <section ref={section}>
                 <DriverAssignments
                   profile={profile}

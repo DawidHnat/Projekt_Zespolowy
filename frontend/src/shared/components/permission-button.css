@@ -1,0 +1,14 @@
+.permission-dialog {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.permission-dialog::backdrop { background: #07132355; }
+.permission-dialog h2 { margin-bottom: 16px; font-size: 20px; }
+.permission-dialog > .button { margin-top: 16px; }

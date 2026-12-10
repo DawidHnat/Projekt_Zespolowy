@@ -694,3 +694,12 @@ ikona i opis zapewniają czytelność bez bocznych pasków. Panel nie zmienia
 położenia nagłówka ani kafelków. Po udanym zapisie pokazuje potwierdzenie
 przez 2,5 s; błąd lub konflikt nie mogą wywołać potwierdzenia sukcesu.
 Animacja postępu respektuje ograniczenie ruchu.
+
+## Wyjaśnienie uprawnień — SCRUM-208
+
+`PermissionButton` utrzymuje akcje dodawania i edycji kierowców oraz pojazdów
+w kolejności klawiatury także dla konta tylko do odczytu. Próba otwiera natywny
+dialog „Brak uprawnień” ze wspólnym `FeedbackMessage` i wskazaniem wymaganej
+roli. Dialog jest w górnej warstwie przeglądarki, więc pozostaje czytelny
+w kafelku i wewnątrz szczegółów. Zamknięcie przywraca fokus do akcji.
+Wywołanie formularza i zapis nadal wymagają uprawnień do edycji.

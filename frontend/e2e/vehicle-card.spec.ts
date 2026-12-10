@@ -47,8 +47,14 @@ test("vehicle card keeps a dirty field on conflict and reloads the other fields"
   }
 });
 
-test("viewer sees the vehicle card without editing controls", async ({ page }) => {
+test("viewer receives a permission notice when attempting to edit the vehicle card", async ({ page }) => {
   const dialog = await vehicleCard(page, "viewer");
   await expect(dialog.getByText("Numer rejestracyjny", { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Edytuj kartotekę" })).toHaveCount(0);
+  const edit = dialog.getByRole("button", { name: "Edytuj kartotekę" });
+  await expect(edit).toHaveAttribute("aria-disabled", "true");
+  await edit.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Brak uprawnień" }).getByRole("alert")).toContainText("Nie masz uprawnień do tej operacji");
+  await page.getByRole("button", { name: "Zamknij komunikat" }).click();
+  await expect(dialog.getByLabel("Nazwa", { exact: true })).toHaveCount(0);
 });

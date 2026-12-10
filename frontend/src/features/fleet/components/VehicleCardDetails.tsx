@@ -1,3 +1,4 @@
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../shared/api/client";
@@ -622,16 +623,16 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
             <small>Dane leasingu pozostają zapisane i są ukryte, dopóki kategoria pojazdu nie jest „Leasing”.</small>
           )}
           {error && !archiving && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
-          {editable && visible.card_version && !visible.archived && !archiving && (
+          {visible.card_version && !visible.archived && !archiving && (
             <div className="vehicle-card-actions">
-              <button type="button" className="button button-secondary"
+              <PermissionButton allowed={editable} type="button" className="button button-secondary"
                 onClick={() => { setNotice(""); setError(""); setFieldErrors({}); setDraft({ base: visible, changes: {} }); }}>
                 Edytuj kartotekę
-              </button>
-              <button type="button" className="button button-secondary"
+              </PermissionButton>
+              {editable && <button type="button" className="button button-secondary"
                 onClick={() => { setNotice(""); setError(""); setArchiving(true); }}>
                 Archiwizuj pojazd
-              </button>
+              </button>}
             </div>
           )}
           {editable && visible.card_version && !visible.archived && archiving && (
