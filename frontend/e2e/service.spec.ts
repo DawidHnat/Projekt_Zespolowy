@@ -9,10 +9,20 @@ function fixture(...args: string[]) {
   execFileSync(process.env.E2E_PYTHON || "python3", ["tests/e2e_server.py", ...args], { cwd: "../backend", env: { ...process.env, PYTHONPATH: ".", FLEET_FLOW_E2E: "true" }, stdio: "pipe" });
 }
 async function login(page: Page, role = "editor") {
-  await page.goto("/#service");
+  await page.goto("/#dashboard");
   await page.getByLabel("Login", { exact: true }).fill(`e2e-${role}`);
   await page.getByLabel("Hasło", { exact: true }).fill("synthetic-e2e-password");
   await page.getByRole("button", { name: "Zaloguj się", exact: true }).click();
+  await expect(page.locator(".main-shell")).toBeVisible();
+  const menu = page.getByRole("button", { name: "Otwórz menu", exact: true });
+  if (await menu.isVisible()) await menu.click();
+  const link = page.getByRole("navigation", { name: "Sekcje aplikacji" })
+    .getByRole("link", { name: "Serwis", exact: true });
+  await link.focus();
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#service$/);
+  await expect(page.locator(".planned-page")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /^Serwis\.?$/, level: 1 })).toBeVisible();
   await expect(page.locator(".service-status").getByText("Do konfiguracji", { exact: true })).toBeVisible();
 }
