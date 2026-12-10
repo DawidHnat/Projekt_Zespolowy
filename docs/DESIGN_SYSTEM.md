@@ -681,6 +681,15 @@ między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sort
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
 
+## Rejestr kart paliwowych — SCRUM-193
+
+Osobna sekcja nawigacji używa `WidgetFrame`, `ListPagination`, `DatePicker`
+i wspólnego `VehiclePicker`. `FuelCardPreview` otrzymuje wyłącznie jawne pola
+podglądu; panel PIN jest osobny i nie przekazuje sekretu do kart ani układu.
+Rejestr ma własne preferencje konta (`fuel-cards`), niezależne od Pulpitu
+oraz Pojazdów, z profilami desktop/compact. Kafelki mają trzy rozmiary;
+lista zachowuje gęstość tekstową. Przesuwanie działa przyciskami klawiatury,
+a nie wyłącznie przeciąganiem. Nie dodaje nowego kafelka do Pulpitu.
 ## Edycja układu i status zapisu — SCRUM-201
 
 Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.
