@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { CalendarClock, RefreshCw, SlidersHorizontal } from "lucide-react";
 import type { DeadlineCase } from "../../../shared/api/generated/contracts";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -34,6 +34,9 @@ export function DeadlineCenter() {
   const prefs = useAlertPreferences();
   const data = deadlines.data;
   const set = (patch: Partial<DeadlineFilters>) => setFilters(current => ({ ...current, page: 1, ...patch }));
+  // Closing the last case of a later page must not leave an empty page behind.
+  const emptyPage = !!data && data.items.length === 0 && filters.page > 1;
+  useEffect(() => { if (emptyPage) setFilters(current => ({ ...current, page: 1 })); }, [emptyPage]);
   const visibleTiles = TILES.filter(tile => !prefs.value.hiddenTiles.includes(tile));
 
   const startPending = (item: DeadlineCase, action: "done" | "closed" | "date") => {
@@ -80,6 +83,7 @@ export function DeadlineCenter() {
           <div role="radiogroup" aria-label="Podział pierścienia" className="deadline-ring-mode">
             {(["urgency", "kind"] as RingMode[]).map(mode => <label key={mode}>
               <input type="radio" name={`${id}-ring`} checked={prefs.value.ring === mode}
+                disabled={!prefs.ready || prefs.saving}
                 onChange={() => void prefs.save({ ...prefs.value, ring: mode })} />
               {mode === "urgency" ? "Pilność" : "Typ"}
             </label>)}
@@ -98,7 +102,7 @@ export function DeadlineCenter() {
       <fieldset>
         <legend>Widoczne kafelki (zapisywane na Twoim koncie)</legend>
         {TILES.map(tile => <label key={tile}>
-          <input type="checkbox" checked={!prefs.value.hiddenTiles.includes(tile)} disabled={!prefs.ready}
+          <input type="checkbox" checked={!prefs.value.hiddenTiles.includes(tile)} disabled={!prefs.ready || prefs.saving}
             onChange={event => void prefs.save({
               ...prefs.value,
               hiddenTiles: event.target.checked

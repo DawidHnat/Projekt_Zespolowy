@@ -168,6 +168,60 @@ def _resolve_by_date(session, item, new_due, now, actor_id, request) -> None:
     invalidate_pending_for_alert(session, item.id, "done")
 
 
+def move_vehicle_cases(session: Session, source_id: UUID, target_id: UUID) -> None:
+    """Move the cases of a vehicle merged into another (SCRUM-60 link-source).
+
+    The caller holds both Vehicle locks. A cycle both vehicles have keeps the target
+    case; read receipts are merged (earliest read wins) and the duplicate is removed
+    together with its pending reminders.
+    """
+    from app.modules.analytics.email_alerts import invalidate_pending_for_alert
+
+    targets = {
+        (item.kind, item.due_on): item
+        for item in session.scalars(
+            select(DeadlineCase)
+            .where(DeadlineCase.vehicle_id == target_id)
+            .order_by(DeadlineCase.id)
+            .with_for_update()
+        ).all()
+    }
+    for item in session.scalars(
+        select(DeadlineCase)
+        .where(DeadlineCase.vehicle_id == source_id)
+        .order_by(DeadlineCase.id)
+        .with_for_update()
+    ).all():
+        target = targets.get((item.kind, item.due_on))
+        if target is None:
+            item.vehicle_id = target_id
+            targets[(item.kind, item.due_on)] = item
+            continue
+        receipts = {
+            receipt.user_id: receipt
+            for receipt in session.scalars(
+                select(DeadlineCaseReceipt).where(DeadlineCaseReceipt.case_id == target.id)
+            ).all()
+        }
+        for receipt in session.scalars(
+            select(DeadlineCaseReceipt).where(DeadlineCaseReceipt.case_id == item.id)
+        ).all():
+            kept = receipts.get(receipt.user_id)
+            if kept is None:
+                session.add(
+                    DeadlineCaseReceipt(
+                        case_id=target.id, user_id=receipt.user_id, read_at=receipt.read_at
+                    )
+                )
+            elif receipt.read_at < kept.read_at:
+                kept.read_at = receipt.read_at
+            session.delete(receipt)
+        invalidate_pending_for_alert(session, item.id, "closed")
+        session.flush()
+        session.delete(item)
+    session.flush()
+
+
 def sync_vehicle_cases(
     session: Session,
     source: str,
@@ -195,19 +249,25 @@ def sync_vehicle_cases(
             if current is not None and current != item.due_on:
                 _resolve_by_date(session, item, current, now, actor_id, request)
             elif (
-                severity_of(urgency_of(kind, item.due_on, today)) == "urgent"
+                not vehicle.archived
+                and severity_of(urgency_of(kind, item.due_on, today)) == "urgent"
                 and item.notified_severity != "urgent"
             ):
                 # Time passed the urgent threshold since the warning: notify once more.
                 _notify(session, item, vehicle, today, now)
         if current is None or vehicle.archived or (current - today).days > SOON_DAYS:
             continue
+        # Locked like the active cases: a parallel read and the worker must not both
+        # reopen the same cycle (canonical order Vehicle -> DeadlineCase).
         existing = session.scalar(
-            select(DeadlineCase).where(
+            select(DeadlineCase)
+            .where(
                 DeadlineCase.vehicle_id == vehicle.id,
                 DeadlineCase.kind == kind,
                 DeadlineCase.due_on == current,
             )
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if existing is not None:
             # A date moved away and back again reopens its own cycle; a case the team
@@ -483,6 +543,13 @@ def change_state(
         )
     if body.state == item.state:
         raise ApiError(409, "STATE_UNCHANGED", "Sprawa ma już ten stan")
+    if item.resolution == "date_changed":
+        # Resolved by a new card date: its history stays as recorded.
+        raise ApiError(
+            409,
+            "CASE_OUTDATED",
+            "Termin pojazdu już się zmienił. Ta sprawa dotyczy poprzedniej daty.",
+        )
     if body.state in ("done", "closed") and not body.reason:
         raise ApiError(
             422,
@@ -491,7 +558,7 @@ def change_state(
         )
     if body.state in ACTIVE_STATES and item.state in ("done", "closed"):
         current = getattr(vehicle, KIND_FIELD[item.kind])
-        if item.resolution == "date_changed" or current != item.due_on:
+        if current != item.due_on:
             raise ApiError(
                 409,
                 "CASE_OUTDATED",

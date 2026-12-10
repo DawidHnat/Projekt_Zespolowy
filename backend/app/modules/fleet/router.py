@@ -609,6 +609,11 @@ def create_manual_vehicle(
             request=request,
             occurred_at=now,
         )
+        if vehicle.inspection_due_on or vehicle.insurance_due_on:
+            from app.modules.analytics.deadlines import sync_vehicle_cases
+
+            # A card created with a near date gets its case in the same transaction.
+            sync_vehicle_cases(session, source, vehicle, now=now, actor_id=user.id, request=request)
         session.commit()
     except IntegrityError:
         session.rollback()
@@ -1314,6 +1319,10 @@ def link_manual_vehicle_to_source(
                     locked_drivers[assignment.driver_id].version += 1
             assignment.vehicle_id = vehicle.id
 
+        from app.modules.analytics.deadlines import move_vehicle_cases, sync_vehicle_cases
+
+        # SCRUM-69: deadline cases have no ON DELETE CASCADE; move them before the delete.
+        move_vehicle_cases(session, source_vehicle.id, vehicle.id)
         session.flush()
         session.delete(source_vehicle)
         session.flush()
@@ -1327,6 +1336,10 @@ def link_manual_vehicle_to_source(
         vehicle.manual_vehicle_type = bool(vehicle.vehicle_type)
         vehicle.card_version += 1
         project_vehicle_drivers(session, [vehicle.id], source)
+        # The merged card dates decide the cases of the linked vehicle.
+        sync_vehicle_cases(
+            session, source, vehicle, now=now_utc(), actor_id=user.id, request=request
+        )
         record_audit_event(
             session,
             entity_type="vehicle",

@@ -121,6 +121,8 @@ export function useAlertPreferences() {
   const [value, setValue] = useState<AlertPreferences>(DEFAULT_ALERT_PREFERENCES);
   const [version, setVersion] = useState<number | null>(null);
   const [error, setError] = useState("");
+  // One save at a time: a second click with the same version would end in 409.
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     readAccountPreference<AlertPreferences>("alerts", controller.signal)
@@ -133,17 +135,18 @@ export function useAlertPreferences() {
     return () => controller.abort();
   }, []);
   const save = async (next: AlertPreferences) => {
+    if (version === null || saving) return;
     const previous = value;
     setValue(next);
     setError("");
-    if (version === null) return;
+    setSaving(true);
     try {
       const saved = await writeAccountPreference("alerts", version, next);
       setVersion(saved.version);
     } catch (failure) {
       setValue(previous);
       setError(withErrorReference("Nie udało się zapisać ustawień kafelków. Spróbuj ponownie.", failure));
-    }
+    } finally { setSaving(false); }
   };
-  return { value, error, ready: version !== null, save };
+  return { value, error, ready: version !== null, saving, save };
 }

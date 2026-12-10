@@ -368,3 +368,110 @@ def test_escalation_and_reopening_notify_again_and_the_worker_pass_needs_no_visi
     assert len(queued()) == 3
     with app.state.sessions() as session:
         assert session.scalar(select(func.count()).select_from(DeadlineCase)) == 1
+
+
+def test_review_fixes_link_source_final_resolution_and_archived_escalation(logged_in):
+    """Review of #290: cases move on link-source, date_changed is final, archive is quiet."""
+    app, client = logged_in
+    day = today()
+    due = day + timedelta(days=2)
+    source_id = add_vehicle(app, "Zrodlo LS", insurance=due, inspection=day + timedelta(days=5))
+    items = client.get(DEADLINES).json()["items"]
+    source_case = by_vehicle(items, source_id, "insurance")
+    assert (
+        client.patch(
+            f"{DEADLINES}/{source_case['id']}/receipt", headers=ORIGIN, json={"read": True}
+        ).status_code
+        == 200
+    )
+    # A manual card created with the same near date gets its case right away (P3).
+    created = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={
+            "name": "Reczny LS",
+            "license_plate": "SYN LS",
+            "insurance_due_on": due.isoformat(),
+            "allow_source_duplicate": True,
+        },
+    )
+    assert created.status_code == 201, created.text
+    manual_id = created.json()["id"]
+    with app.state.sessions() as session:
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(DeadlineCase)
+                .where(DeadlineCase.vehicle_id == UUID(manual_id))
+            )
+            == 1
+        )
+
+    linked = client.post(
+        f"/api/v1/fleet/vehicles/{manual_id}/link-source",
+        headers=ORIGIN,
+        json={"source_vehicle_id": source_id, "card_version": created.json()["card_version"]},
+    )
+    assert linked.status_code == 200, linked.text
+    items = client.get(DEADLINES).json()["items"]
+    assert {i["vehicle"]["id"] for i in items} == {manual_id}
+    # One case per cycle: the colliding insurance case is merged, inspection moved.
+    assert sorted(i["kind"] for i in items) == ["inspection", "insurance"]
+    assert by_vehicle(items, manual_id, "insurance")["read_at"] is not None
+    with app.state.sessions() as session:
+        assert session.get(Vehicle, UUID(source_id)) is None
+        assert session.get(DeadlineCase, UUID(source_case["id"])) is None
+
+    # A case resolved by a new date cannot be closed by hand (its history stays).
+    insurance = by_vehicle(items, manual_id, "insurance")
+    version = client.get(f"/api/v1/fleet/vehicles/{manual_id}/documents").json()["card_version"]
+    moved = client.patch(
+        f"/api/v1/fleet/vehicles/{manual_id}/documents/dates",
+        headers=ORIGIN,
+        json={"insurance_due_on": (day + timedelta(days=9)).isoformat(), "card_version": version},
+    )
+    assert moved.status_code == 200
+    resolved = next(
+        i
+        for i in client.get(DEADLINES, params={"state": "done"}).json()["items"]
+        if i["id"] == insurance["id"]
+    )
+    closed = client.patch(
+        f"{DEADLINES}/{resolved['id']}",
+        headers=ORIGIN,
+        json={"state": "closed", "reason": "Nadpisanie", "version": resolved["version"]},
+    )
+    assert closed.status_code == 409 and closed.json()["error"]["code"] == "CASE_OUTDATED"
+
+    # An archived vehicle does not escalate warning -> urgent nor queue a message.
+    quiet = add_vehicle(app, "Archiwum AR", inspection=day + timedelta(days=3))
+    with app.state.sessions() as session:
+        session.add(
+            DeadlineCase(
+                source_account=account_key(app.state.settings.webfleet_account),
+                vehicle_id=UUID(quiet),
+                kind="inspection",
+                due_on=day + timedelta(days=3),
+                state="open",
+                notified_severity="warning",
+                created_at=datetime.now(UTC),
+                updated_at=datetime.now(UTC),
+                version=1,
+            )
+        )
+        vehicle = session.get(Vehicle, UUID(quiet))
+        vehicle.archived = True
+        vehicle.archived_at = datetime.now(UTC)
+        session.commit()
+    client.get(DEADLINES, params={"state": "all"})
+    with app.state.sessions() as session:
+        case = session.scalar(select(DeadlineCase).where(DeadlineCase.vehicle_id == UUID(quiet)))
+        assert case.notified_severity == "warning"
+        assert (
+            session.scalar(
+                select(func.count())
+                .select_from(AlertEmailOutbox)
+                .where(AlertEmailOutbox.alert_id == case.id)
+            )
+            == 0
+        )
