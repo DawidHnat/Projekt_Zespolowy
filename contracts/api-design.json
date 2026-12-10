@@ -2433,6 +2433,166 @@
       "delivery": "SCRUM-209",
       "implementation_status": "implemented-binary",
       "implementation_note": "Authenticated, source-scoped clean image. No public URL or cache."
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardList"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/operators",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "pin_enabled": false
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelOperators"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "identifier": "SYNTHETIC-CARD",
+        "name": "Karta paliwowa",
+        "operator": "MOL",
+        "status": "active",
+        "kind": "vehicle",
+        "last_four": "0012",
+        "vehicle_name": null,
+        "license_plate": null,
+        "vehicle_id": null,
+        "expires_on": null,
+        "expired": false,
+        "archived": false,
+        "has_pin": false,
+        "version": 1,
+        "created_at": "2026-01-10T12:00:00+00:00",
+        "updated_at": "2026-01-10T12:00:00+00:00"
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCard"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fuel-cards",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/fuel-cards/{card_id}",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}/assignments",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelAssignmentList"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}/access-log",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelAuditList"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/fuel-cards/{card_id}/pin",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/fuel-cards/{card_id}/pin",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fuel-cards/{card_id}/pin/reveal",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "pin": "[REDACTED]"
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelPinReveal"
+      }
     }
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6601,6 +6761,336 @@
         "photo_version"
       ],
       "additionalProperties": false
+    },
+    "FuelCard": {
+      "type": "object",
+      "required": [
+        "id",
+        "identifier",
+        "name",
+        "operator",
+        "status",
+        "kind",
+        "last_four",
+        "vehicle_name",
+        "license_plate",
+        "vehicle_id",
+        "expires_on",
+        "expired",
+        "archived",
+        "has_pin",
+        "version",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive",
+            "blocked"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "vehicle",
+            "canister",
+            "other"
+          ]
+        },
+        "last_four": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expired": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "has_pin": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FuelCardMutation": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FuelOperators": {
+      "type": "object",
+      "required": [
+        "items",
+        "pin_enabled"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pin_enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "FuelAssignment": {
+      "type": "object",
+      "required": [
+        "id",
+        "vehicle_id",
+        "vehicle_name",
+        "license_plate",
+        "started_at",
+        "ended_at",
+        "author"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_name": {
+          "type": "string"
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "author": {
+          "type": "string"
+        }
+      }
+    },
+    "FuelAudit": {
+      "type": "object",
+      "required": [
+        "action",
+        "author",
+        "occurred_at"
+      ],
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FuelPinReveal": {
+      "type": "object",
+      "required": [
+        "pin"
+      ],
+      "properties": {
+        "pin": {
+          "type": "string"
+        }
+      }
+    },
+    "FuelCardList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelCard"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FuelAssignmentList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelAssignment"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FuelAuditList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelAudit"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
     }
   }
 }
