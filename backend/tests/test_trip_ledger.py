@@ -257,3 +257,54 @@ def test_exclusion_keeps_the_trace_and_reimport_does_not_restore_it(logged_in):
     restored = client.post(f"/api/v1/trips/{trip_id}/restore", headers=ORIGIN, json={"version": 2})
     assert restored.status_code == 200 and restored.json()["excluded"] is None
     assert ledger(client)["total"] == 3
+
+
+def test_review_period_view_uses_corrections_month_bounds_and_lock_order(logged_in, monkeypatch):
+    """Review of #296: one effective value in both views, 422 at year edges, fixed lock order."""
+    from app.modules.trips import ledger as ledger_module
+
+    app, client = logged_in
+    ids = seed(app)
+    trip_id = ids["trips"][0]
+    corrected = client.patch(
+        f"/api/v1/trips/{trip_id}/entry",
+        headers=ORIGIN,
+        json={"version": 1, "distance_km": "99", "start_label": "Gdańsk Port"},
+    )
+    assert corrected.status_code == 200, corrected.text
+    period = client.get(
+        "/api/v1/trips/mileage",
+        params={"vehicle_id": ids["car"], "from_day": "2026-11-01", "through": "2026-11-30"},
+    ).json()
+    row = next(item for item in period["items"] if item["id"] == trip_id)
+    assert row["distance_km"] == 99 and row["start_address"] == "Gdańsk Port"
+    # 99 corrected + 3 raw; the trip without a distance stays unknown.
+    assert period["summary"]["known_km"] == 102
+    monthly = next(i for i in ledger(client)["items"] if i["id"] == trip_id)
+    assert monthly["distance_km"] == row["distance_km"]
+    assert monthly["source"]["distance_km"] == 12.5
+
+    for month in ("0000-01", "9999-12", "1999-12", "3000-01"):
+        response = client.get(LEDGER, params={"month": month})
+        assert response.status_code == 422, month
+
+    # Moving a manual entry locks both vehicles in UUID order, whatever the direction.
+    entry = client.post(
+        "/api/v1/trips/manual", headers=ORIGIN, json={"vehicle_id": ids["bus"], "day": "2026-11-06"}
+    ).json()
+    locked: list[str] = []
+    original = ledger_module._vehicle
+
+    def spy(session, source, vehicle_id, *, lock=False):
+        if lock:
+            locked.append(str(vehicle_id))
+        return original(session, source, vehicle_id, lock=lock)
+
+    monkeypatch.setattr(ledger_module, "_vehicle", spy)
+    moved = client.patch(
+        f"/api/v1/trips/{entry['id']}/entry",
+        headers=ORIGIN,
+        json={"version": entry["version"], "vehicle_id": ids["car"]},
+    )
+    assert moved.status_code == 200, moved.text
+    assert locked == sorted([ids["bus"], ids["car"]], key=UUID)
