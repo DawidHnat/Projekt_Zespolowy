@@ -40,3 +40,6 @@
 .global-search-identity { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .global-search-hit small { color: var(--muted); font-size: 11px; }
 .global-search-hit > small { flex-shrink: 0; }
+@media (max-width: 760px) {
+  .global-search-results { width: 100%; }
+}

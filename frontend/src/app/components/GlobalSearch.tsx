@@ -75,15 +75,18 @@ export function GlobalSearch({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       setOpen(false);
       return;
     }
     if (!hits.length) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
+      setOpen(true);
       setActiveIndex((idx) => (idx + 1) % hits.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
+      setOpen(true);
       setActiveIndex((idx) => (idx - 1 + hits.length) % hits.length);
     } else if (event.key === "Enter" && hits[activeIndex]) {
       event.preventDefault();

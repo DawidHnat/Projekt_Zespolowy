@@ -44,9 +44,9 @@ for (const theme of ['light', 'dark']) {
       expect(geometry.hitVisible).toBe(true);
       await input.press('Escape');
       await expect(results).toHaveCount(0);
-      await input.blur(); await input.focus();
+      await input.press('ArrowDown');
       await expect(results).toBeVisible();
-      await input.press('ArrowDown'); await input.press('Enter');
+      await input.press('Enter');
       await expect(results).toHaveCount(0);
       await expect(page).toHaveURL(/#vehicles$/);
     });
