@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import "./global-search.css";
 import { Search } from "lucide-react";
 import { api } from "../../shared/api/client";
 import { withErrorReference } from "../../shared/api/error-reference";
@@ -91,7 +92,7 @@ export function GlobalSearch({
   };
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="global-search">
       <label className="module-search">
         <Search size={17} aria-hidden="true" />
         <input
@@ -110,16 +111,7 @@ export function GlobalSearch({
       {open && query && (
         <section
           aria-label="Wyniki wyszukiwania globalnego"
-          className="widget"
-          style={{
-            position: "absolute",
-            top: "calc(100% + 6px)",
-            right: 0,
-            minWidth: 280,
-            maxWidth: 360,
-            zIndex: 40,
-            padding: 12,
-          }}
+          className="global-search-results"
         >
           {loading && <p role="status">Wyszukiwanie…</p>}
           {error && (
@@ -129,18 +121,19 @@ export function GlobalSearch({
           )}
           {!loading && !error && hits.length === 0 && <p>Brak pasujących rekordów.</p>}
           {!loading && !error && hits.length > 0 && (
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>
+            <ul className="global-search-list">
               {hits.map((hit, idx) => (
                 <li key={`${hit.group}-${hit.id}`}>
                   <button
                     type="button"
-                    className={`button ${idx === activeIndex ? "button-primary" : "button-secondary"}`}
-                    style={{ width: "100%", justifyContent: "space-between", textAlign: "left" }}
+                    className="global-search-hit"
+                    data-active={idx === activeIndex}
+                    onPointerEnter={() => setActiveIndex(idx)}
                     onClick={() => selectHit(hit)}
                   >
-                    <span>
+                    <span className="global-search-identity">
                       <strong>{hit.title}</strong>
-                      <small style={{ display: "block" }}>{hit.subtitle}</small>
+                      <small>{hit.subtitle}</small>
                     </span>
                     <small>
                       {hit.group === "vehicles"
