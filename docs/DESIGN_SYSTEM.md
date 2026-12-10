@@ -703,3 +703,18 @@ dialog „Brak uprawnień” ze wspólnym `FeedbackMessage` i wskazaniem wymagan
 roli. Dialog jest w górnej warstwie przeglądarki, więc pozostaje czytelny
 w kafelku i wewnątrz szczegółów. Zamknięcie przywraca fokus do akcji.
 Wywołanie formularza i zapis nadal wymagają uprawnień do edycji.
+
+## Profil kierowcy — SCRUM-209
+
+Profil jest centralnym natywnym dialogiem o szerokości do 960 px, z pełnym
+tłem `--surface`, nagłówkiem ze zdjęciem i zakładkami „Dane kierowcy” oraz
+„Pojazdy”. Zakładki obsługują strzałki, Home i End. Formularz, wybór auta
+i zapis zdjęcia chronią trwającą operację przed zamknięciem lub zmianą zakładki.
+„Przejdź do przypisania pojazdu” otwiera zakładkę i od razu wybór pojazdu
+z fokusem w wyszukiwaniu. Aktualne pojazdy i historia mają jawne etykiety.
+
+Telefon w formularzu jest wymagany. Osobne pole prefiksu domyślnie pokazuje
++48, a cyfry numeru są grupowane po trzy. Wklejenie pełnego numeru
+międzynarodowego rozdziela prefiks i numer. Odczyt starych rekordów bez
+telefonu pozostaje dostępny. Zdjęcie kierowcy jest wspólne dla floty,
+a jego zapis jest niezależny od danych formularza i preferencji układu.

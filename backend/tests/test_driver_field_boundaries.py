@@ -12,6 +12,7 @@ def test_driver_rejected_edits_preserve_profile_identity_and_version(logged_in):
         DRIVERS,
         headers=ORIGIN,
         json={
+            "phone": "+48 435 322 245",
             "first_name": first_name,
             "last_name": "Synthetic",
             "identifier": identifier,

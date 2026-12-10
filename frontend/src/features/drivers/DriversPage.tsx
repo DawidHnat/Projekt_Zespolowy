@@ -1,3 +1,4 @@
+import { formatPhone } from "./model/phone";
 import { PermissionButton } from "../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { createPortal } from "react-dom";
@@ -516,7 +517,7 @@ function DriverWorkspace({
                             <a
                               href={`tel:${person.phone.replace(/[^+0-9]/g, "")}`}
                             >
-                              {person.phone}
+                              {formatPhone(person.phone)}
                             </a>
                           ) : (
                             "Brak telefonu"

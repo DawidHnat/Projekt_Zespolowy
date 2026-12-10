@@ -59,11 +59,17 @@ def test_profiles_validation_unicode_identity_and_optimistic_edit(logged_in):
     changed = client.patch(
         f"{ROOT}/{first['id']}",
         headers=ORIGIN,
-        json={"version": 1, "last_name": "Nowak", "phone": None, "email": "", "categories": []},
+        json={
+            "version": 1,
+            "last_name": "Nowak",
+            "phone": "+44 123 456 789",
+            "email": "",
+            "categories": [],
+        },
     )
     assert changed.status_code == 200
     assert changed.json()["display_name"] == "Jan Nowak" and changed.json()["version"] == 2
-    assert changed.json()["phone"] is None and changed.json()["email"] is None
+    assert changed.json()["phone"] == "+44 123 456 789" and changed.json()["email"] is None
     assert changed.json()["categories"] == []
     assert (
         client.patch(
@@ -80,6 +86,8 @@ def test_profiles_validation_unicode_identity_and_optimistic_edit(logged_in):
         {"first_name": "  "},
         {"last_name": "bad\x00text"},
         {"identifier": ""},
+        {"phone": None},
+        {"phone": ""},
         {"phone": "abc"},
         {"phone": "123"},
         {"phone": "++48 123 456 789"},

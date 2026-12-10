@@ -809,7 +809,9 @@
           "incompatible_count": 0,
           "unverified_count": 0,
           "message": "Kierowca nie ma wpisanych kategorii prawa jazdy."
-        }
+        },
+        "photo_version": 0,
+        "has_photo": false
       },
       "error_example": {
         "status": 403,
@@ -1645,7 +1647,9 @@
           "incompatible_count": 0,
           "unverified_count": 0,
           "message": "Kierowca nie ma wpisanych kategorii prawa jazdy."
-        }
+        },
+        "photo_version": 0,
+        "has_photo": false
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -1683,7 +1687,9 @@
           "incompatible_count": 0,
           "unverified_count": 0,
           "message": "Kierowca nie ma wpisanych kategorii prawa jazdy."
-        }
+        },
+        "photo_version": 0,
+        "has_photo": false
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -2390,6 +2396,43 @@
       "error_schema": {
         "$ref": "#/$defs/Error"
       }
+    },
+    {
+      "method": "PUT",
+      "path": "/drivers/{id}/photo",
+      "delivery": "SCRUM-209",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverPhotoResult"
+      },
+      "response_example": {
+        "photo_version": 1
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/drivers/{id}/photo",
+      "delivery": "SCRUM-209",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverPhotoResult"
+      },
+      "response_example": {
+        "photo_version": 1
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/drivers/{id}/photo/content",
+      "delivery": "SCRUM-209",
+      "implementation_status": "implemented-binary",
+      "implementation_note": "Authenticated, source-scoped clean image. No public URL or cache."
     }
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4104,6 +4147,13 @@
         },
         "compatibility": {
           "$ref": "#/$defs/DriverCompatibility"
+        },
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "has_photo": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4121,7 +4171,9 @@
         "categories_version",
         "vehicles_total",
         "first_vehicle",
-        "compatibility"
+        "compatibility",
+        "photo_version",
+        "has_photo"
       ],
       "additionalProperties": true
     },
@@ -6534,6 +6586,19 @@
         "total",
         "page",
         "page_size"
+      ],
+      "additionalProperties": false
+    },
+    "DriverPhotoResult": {
+      "type": "object",
+      "properties": {
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "photo_version"
       ],
       "additionalProperties": false
     }
