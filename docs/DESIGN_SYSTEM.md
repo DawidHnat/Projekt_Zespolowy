@@ -718,3 +718,18 @@ Telefon w formularzu jest wymagany. Osobne pole prefiksu domyślnie pokazuje
 międzynarodowego rozdziela prefiks i numer. Odczyt starych rekordów bez
 telefonu pozostaje dostępny. Zdjęcie kierowcy jest wspólne dla floty,
 a jego zapis jest niezależny od danych formularza i preferencji układu.
+
+## Formularz i szczegóły pojazdu — SCRUM-210
+
+Dodawanie pojazdu używa centralnego dialogu do 800 px, pełnej powierzchni
+`--surface`, stałego nagłówka i stopki z zapisem oraz przewijanej treści.
+Dane podstawowe mają dwie kolumny, a na telefonie jedną. Wymagane nazwa
+i rejestracja są oznaczone tekstem. Opcjonalne terminy i przebieg, leasing
+oraz parametry prawa jazdy są osobnymi rozwijanymi sekcjami. Błąd walidacji
+otwiera odpowiednią sekcję i kieruje fokus do pola.
+
+Szczegóły grupują dane w sekcje z parami etykieta–wartość. Kreska oznacza
+brak danych i ma dostępny opis. Techniczne typy WEBFLEET mają polskie
+etykiety, a niepoprawne nazwy zastępcze źródła nie są pokazywane jako nazwa
+pojazdu. Prezentacja nie zmienia zapisanych wartości. Akcja edycji znajduje
+się nad danymi. Siatka edycji ma najwyżej dwie kolumny.
