@@ -22,7 +22,14 @@ from app.core.models import Driver, Measurement, SyncState, Vehicle
 from app.core.settings import Settings
 from app.integrations.mail.client import SmtpError
 from app.main import create_app
-from app.modules.analytics.models import Alert, AlertReceipt, DailyDistance, Rule
+from app.modules.analytics.models import (
+    Alert,
+    AlertReceipt,
+    DailyDistance,
+    DeadlineCase,
+    DeadlineCaseReceipt,
+    Rule,
+)
 from app.modules.audit.models import AuditEvent
 from app.modules.auth import accounts, profile
 from app.modules.auth.models import LoginAttempt, LoginSession, PasswordReset, User
@@ -85,7 +92,13 @@ def seed(engine):
         if any(username not in known for username in session.scalars(select(User.username))):
             raise RuntimeError("E2E database contains non-fixture users")
         temporary_ids = select(User.id).where(User.username.in_(temporary))
-        for model in (LoginSession, PasswordReset, AccountPreference, AlertReceipt):
+        for model in (
+            LoginSession,
+            PasswordReset,
+            AccountPreference,
+            AlertReceipt,
+            DeadlineCaseReceipt,
+        ):
             session.execute(delete(model).where(model.user_id.in_(temporary_ids)))
         session.execute(delete(User).where(User.username.in_(temporary)))
         fixtures = (
@@ -319,8 +332,13 @@ def main():
                     vehicle_length_m=None,
                     tows_heavy_trailer=False,
                     required_category_override=None,
+                    # SCRUM-69: deadline cases follow these dates, so each case starts clean.
+                    inspection_due_on=None,
+                    insurance_due_on=None,
                 )
             )
+            for model in (DeadlineCaseReceipt, DeadlineCase):
+                session.execute(delete(model))
             session.flush()
             for model in (DriverAssignment, DriverCategory, Driver):
                 session.execute(delete(model))

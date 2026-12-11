@@ -582,6 +582,22 @@ zależy od wybranego koloru akcentu. Jasny motyw używa ciemniejszych tokenów t
 Dialog zawija Tab/Shift+Tab między widocznymi kontrolkami, a Escape zachowuje
 potwierdzenie niezapisanego szkicu i przywraca fokus do otwarcia.
 
+### Centrum terminów OC i badań — SCRUM-69
+
+Na stronie Alerty nad alertami dystansu jest wspólna kolejka spraw z dat kartoteki
+pojazdu (jedno źródło: SCRUM-57/58). Sprawa to cykl pojazd + rodzaj + termin, więc
+kolejne przeliczenia nie tworzą duplikatów. Progi PO (09.12.2026): pilne — badanie
+7 dni, OC 14 dni; ostrzeżenie od 30 dni; „dzisiaj” różni się od „po terminie”
+(daty kalendarzowe Europe/Warsaw). Wspólne stany: Aktywny, Do zrobienia, Wykonany,
+Zamknięty. „Wykonane” bez zmiany daty i „Zamknij” wymagają powodu; sprawa zachowuje
+informację o zaległości. „Zmień termin” zapisuje to samo pole co kartoteka (`card_version`);
+przesunięcie poza okno rozwiązuje sprawę z nową datą, odmowa lub konflikt nie ukrywa alertu.
+Odczyt jest prywatny i nie rozwiązuje sprawy. Kafelki Otwarte, Pilne, Po terminie,
+Do zrobienia i Najpilniejsze można ukryć (moduł konta `alerts`); pierścień przełącza
+Pilność/Typ, a liczniki obejmują cały filtrowany zakres, nie stronę. Brak daty w karcie
+jest osobnym, jawnym komunikatem. „Otwórz pojazd” otwiera kartę na zakładce Przegląd.
+Nowe sprawy trafiają do kolejki e-mail SCRUM-73 jako `document_expiry`.
+
 ### Alerty dziennego dystansu — SCRUM-32
 
 `AlertsPage` podłącza rzeczywistą listę i reguły; `alerts` nie ma już

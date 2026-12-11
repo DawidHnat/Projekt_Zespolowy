@@ -1,4 +1,20 @@
 // SCRUM-57/59: one shared vehicle photo kept by the API (no local browser copy).
+import { prepareLocalImage } from "../../../shared/media/local-image.ts";
+
+/** Canvas may return PNG when WebP encoding is unavailable (notably Safari). */
+export async function prepareVehiclePhotoUpload(file: File): Promise<FormData> {
+  const image = await prepareLocalImage(file, 1024);
+  const extension = {
+    "image/webp": "webp",
+    "image/png": "png",
+    "image/jpeg": "jpg",
+  }[image.blob.type];
+  if (!extension) throw new Error("Nie udało się przygotować zdjęcia JPG, PNG lub WebP.");
+  const body = new FormData();
+  body.append("file", image.blob, `zdjecie.${extension}`);
+  return body;
+}
+
 export type PhotoKnowledge = { version: number; absent?: boolean };
 export type PhotoState = {
   available: boolean; version: number; status: string; code?: string | null;

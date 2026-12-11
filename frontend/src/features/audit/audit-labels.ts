@@ -9,6 +9,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   trip_annotation: "Adnotacja podróży",
   user_account: "Konto użytkownika",
   user_session: "Sesja i uwierzytelnianie",
+  deadline_case: "Alert terminu (OC / badanie)",
   maintenance_entry: "Wpis serwisowy",
 };
 
@@ -26,6 +27,10 @@ export const OPERATION_LABELS: Record<string, string> = {
   "vehicle.document_deleted": "Usunięto skan dokumentu pojazdu",
   "vehicle.photo_updated": "Zaktualizowano zdjęcie pojazdu",
   "vehicle.photo_deleted": "Usunięto zdjęcie pojazdu",
+  "deadline_case.created": "Utworzono alert terminu",
+  "deadline_case.state_changed": "Zmieniono stan alertu terminu",
+  "deadline_case.resolved_by_date": "Alert rozwiązany zmianą terminu",
+  "deadline_case.reopened_by_date": "Przywrócono alert po zmianie terminu",
   "driver.photo_updated": "Zaktualizowano zdjęcie kierowcy",
   "driver.photo_deleted": "Usunięto zdjęcie kierowcy",
   "maintenance.entry_created": "Dodano wpis serwisowy",
@@ -102,6 +107,11 @@ export const FIELD_LABELS: Record<string, string> = {
   size_bytes: "Rozmiar (B)",
   scan_status: "Status skanera",
   version: "Wersja",
+  due_on: "Termin",
+  state: "Stan obsługi",
+  reason: "Powód",
+  resolution: "Rozstrzygnięcie",
+  new_due_on: "Nowy termin",
   deleted: "Usunięto",
   display_name: "Nazwa wyświetlana",
   first_name: "Imię",
@@ -144,6 +154,12 @@ export function formatAuditTimestamp(value: string): string {
 
 const VALUE_LABELS: Record<string, string> = {
   clean: "sprawdzony",
+  open: "aktywny",
+  todo: "do zrobienia",
+  done: "wykonany",
+  closed: "zamknięty",
+  date_changed: "zmiana terminu",
+  handled: "obsłużony bez zmiany terminu",
   quarantined: "w kwarantannie",
   rejected: "odrzucony",
   scanner_unavailable: "kontrola niedostępna",

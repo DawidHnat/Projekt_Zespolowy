@@ -39,6 +39,8 @@ export function GlobalSearch({
     const controller = new AbortController();
     setLoading(true);
     setError(null);
+    setResult(null);
+    setActiveIndex(0);
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({ q: query, limit: "5" });
       api<GlobalSearchResult>(`/search?${params}`, { signal: controller.signal })
@@ -49,6 +51,7 @@ export function GlobalSearch({
         })
         .catch((err) => {
           if (!isLatestSearch(seq, seqRef.current) || controller.signal.aborted) return;
+          setResult(null);
           setError(withErrorReference("Nie udało się wykonać wyszukiwania.", err));
         })
         .finally(() => {
@@ -63,7 +66,10 @@ export function GlobalSearch({
     };
   }, [query]);
 
-  const hits: FlatSearchHit[] = result ? flattenSearchHits(result) : [];
+  const hits: FlatSearchHit[] =
+    !loading && !error && result && normalizeSearchQuery(result.query) === query
+      ? flattenSearchHits(result)
+      : [];
   useEffect(() => {
     if (open && !loading && !error) {
       resultsRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -85,7 +91,8 @@ export function GlobalSearch({
       setOpen(false);
       return;
     }
-    if (!hits.length || loading || error) return;
+    // Arrow keys can reopen current results; Enter requires an open panel.
+    if (loading || error || !hits.length) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);

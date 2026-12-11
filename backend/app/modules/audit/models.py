@@ -18,6 +18,7 @@ ENTITY_TYPES = (
     "trip_annotation",
     "user_account",
     "user_session",
+    "deadline_case",
     "maintenance_entry",
 )
 OUTCOMES = ("succeeded", "denied", "failed")
@@ -33,7 +34,7 @@ class AuditEvent(Base):
         CheckConstraint(
             "entity_type IN ('vehicle', 'vehicle_odometer', 'vehicle_document', "
             "'driver', 'driver_assignment', 'trip_annotation', 'user_account', 'user_session', "
-            "'maintenance_entry')",
+            "'deadline_case', 'maintenance_entry')",
             name="ck_audit_events_entity_type",
         ),
         CheckConstraint(
