@@ -134,6 +134,9 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
         }
     ),
     "user_session": frozenset({"action", "revoked_all"}),
+    "deadline_case": frozenset(
+        {"kind", "due_on", "state", "reason", "resolution", "new_due_on", "version"}
+    ),
 }
 
 

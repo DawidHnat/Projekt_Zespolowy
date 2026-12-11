@@ -7,6 +7,7 @@ import { ListPagination } from "../../../shared/components/ListPagination";
 import { useAlerts, type ReadFilter } from "../model/useAlerts";
 import { AlertRows } from "./AlertRows";
 import { RulesPanel } from "./RulesPanel";
+import { DeadlineCenter } from "./DeadlineCenter";
 import { ErrorText } from "../../../shared/components/ErrorText";
 
 export function AlertsPage() {
@@ -16,6 +17,7 @@ export function AlertsPage() {
   const alerts = useAlerts(read, page, pageSize);
   useEffect(() => { if (alerts.data && page > 1 && !alerts.data.items.length) setPage(1); }, [alerts.data, page]);
   return <div className="alerts-page">
+    <DeadlineCenter />
     <WidgetFrame title="Alerty dziennego dystansu" icon={Bell}>
       <div className="alert-controls">
         <label>Stan odczytu<select aria-label="Stan odczytu alertów" value={read} disabled={!!alerts.saving}
