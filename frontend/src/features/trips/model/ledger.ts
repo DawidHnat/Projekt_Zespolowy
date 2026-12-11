@@ -79,7 +79,8 @@ export function draftFromEntry(entry: LedgerEntry): EntryDraft {
     manual ? value ?? "" : value !== raw ? value ?? "" : "";
   return {
     day: entry.day,
-    start_time: clock.format(new Date(entry.start_at)),
+    // Without a given start time the API keeps 00:00 only as a placeholder of the day.
+    start_time: entry.start_time_known === false ? "" : clock.format(new Date(entry.start_at)),
     end_time: entry.end_at ? clock.format(new Date(entry.end_at)) : "",
     vehicle: { id: entry.vehicle.id, name: entry.vehicle.name },
     start_label: corrected(entry.start_label, entry.source?.start_address),

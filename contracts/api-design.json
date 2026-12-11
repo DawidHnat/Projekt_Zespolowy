@@ -1058,7 +1058,9 @@
             "version": 2,
             "updated_at": "2026-01-10T09:00:00+00:00",
             "updated_by": "Osoba syntetyczna",
-            "continuity": null
+            "continuity": null,
+            "start_time_known": true,
+            "movable": null
           }
         ],
         "total": 1,
@@ -1154,7 +1156,9 @@
         "version": 2,
         "updated_at": "2026-01-10T09:00:00+00:00",
         "updated_by": "Osoba syntetyczna",
-        "continuity": null
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -1207,7 +1211,9 @@
         "version": 3,
         "updated_at": "2026-01-10T09:00:00+00:00",
         "updated_by": "Osoba syntetyczna",
-        "continuity": null
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -1263,7 +1269,9 @@
         "version": 4,
         "updated_at": "2026-01-10T09:00:00+00:00",
         "updated_by": "Osoba syntetyczna",
-        "continuity": null
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -1314,7 +1322,9 @@
         "version": 5,
         "updated_at": "2026-01-10T09:00:00+00:00",
         "updated_by": "Osoba syntetyczna",
-        "continuity": null
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -1362,7 +1372,9 @@
         "version": 5,
         "updated_at": "2026-01-10T09:00:00+00:00",
         "updated_by": "Osoba syntetyczna",
-        "continuity": null
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -7223,6 +7235,32 @@
               "type": "null"
             }
           ]
+        },
+        "start_time_known": {
+          "type": "boolean"
+        },
+        "movable": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "up": {
+                  "type": "boolean"
+                },
+                "down": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "up",
+                "down"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -7246,7 +7284,9 @@
         "version",
         "updated_at",
         "updated_by",
-        "continuity"
+        "continuity",
+        "start_time_known",
+        "movable"
       ],
       "additionalProperties": false
     },

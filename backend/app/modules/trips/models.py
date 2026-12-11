@@ -45,6 +45,9 @@ class Trip(Base):
     withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # SCRUM-71: a manual mileage entry is local data and never touched by the importer.
     origin: Mapped[str] = mapped_column(String(10), default="webfleet", server_default="webfleet")
+    # SCRUM-72: a manual entry may omit its start time; start_at then holds 00:00 only as
+    # a placeholder for the day, and continuity must not compare it as a real time.
+    start_time_known: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
 
 
 class TripAnnotation(Base):

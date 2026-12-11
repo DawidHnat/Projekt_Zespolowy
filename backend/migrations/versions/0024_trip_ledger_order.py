@@ -1,4 +1,4 @@
-"""SCRUM-72: persistent order of the mileage log per vehicle and month."""
+"""SCRUM-72: persistent order of the mileage log per vehicle and month, known start time."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -23,7 +23,12 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["updated_by"], ["users.id"]),
         sa.PrimaryKeyConstraint("vehicle_id", "month"),
     )
+    op.add_column(
+        "trips",
+        sa.Column("start_time_known", sa.Boolean(), nullable=False, server_default=sa.true()),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("trips", "start_time_known")
     op.drop_table("trip_ledger_orders")

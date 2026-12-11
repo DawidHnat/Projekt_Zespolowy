@@ -208,3 +208,110 @@ def test_order_validation_and_the_all_vehicles_view(logged_in):
     with app.state.sessions() as session:
         assert session.scalar(select(TripLedgerOrder)) is None
         assert session.scalar(select(TripAnnotation)) is None
+
+
+def test_review_version_comes_from_the_same_read_as_the_order(logged_in, monkeypatch):
+    """Review of #306: a save by another session during GET cannot pair old items/new version."""
+    from app.modules.trips import order as order_module
+
+    app, client = logged_in
+    seeded = seed(app)
+    first, second, third = seeded["trips"][:3]
+    original = order_module.month_rows
+    calls = {"count": 0}
+
+    def interleaved(*args, **kwargs):
+        if calls["count"] == 0:
+            # Another session saves B, A, C (version 1) while this GET is running.
+            with app.state.sessions() as other:
+                other.add(
+                    TripLedgerOrder(
+                        vehicle_id=UUID(seeded["car"]),
+                        month=MONTH,
+                        trip_ids=[second, first, third],
+                        version=1,
+                        updated_at=datetime.now(UTC),
+                    )
+                )
+                other.commit()
+        calls["count"] += 1
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(order_module, "month_rows", interleaved)
+    data = ledger(client, vehicle_id=seeded["car"])
+    monkeypatch.setattr(order_module, "month_rows", original)
+    # The listed order and its version belong together (both from before the save)...
+    assert ids(data) == [first, second, third] and data["order"]["version"] == 0
+    # ...so a move from this view is refused instead of acting on a hidden order.
+    stale = client.post(
+        ORDER,
+        headers=ORIGIN,
+        json={
+            "vehicle_id": seeded["car"],
+            "month": MONTH,
+            "version": 0,
+            "trip_id": third,
+            "step": -1,
+        },
+    )
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "VERSION_CONFLICT"
+    fresh = ledger(client, vehicle_id=seeded["car"])
+    assert ids(fresh) == [second, first, third] and fresh["order"]["version"] == 1
+
+
+def test_review_missing_start_time_is_unknown_and_edges_follow_the_full_order(logged_in):
+    """Review of #306: no start time is never midnight; search keeps both move directions."""
+    app, client = logged_in
+    seeded = seed(app)
+    other = seeded["other"]
+
+    def manual(**fields):
+        response = client.post(
+            "/api/v1/trips/manual",
+            headers=ORIGIN,
+            json={"vehicle_id": other, "day": "2026-11-20", **fields},
+        )
+        assert response.status_code == 201, response.text
+        return response.json()
+
+    timed = manual(start_time="09:00", end_time="09:30", start_label="A", end_label="B")
+    untimed = manual(end_time="10:30", start_label="B", end_label="C")
+    midnight = manual(start_time="00:00", end_time="00:10", start_label="X", end_label="Y")
+    assert untimed["start_time_known"] is False and midnight["start_time_known"] is True
+    # Chronologically the untimed entry sits at its 00:00 placeholder; put it after A->B.
+    data = ledger(client, vehicle_id=other)
+    moved = client.post(
+        ORDER,
+        headers=ORIGIN,
+        json={
+            "vehicle_id": other,
+            "month": MONTH,
+            "version": data["order"]["version"],
+            "trip_id": untimed["id"],
+            "target_id": timed["id"],
+            "place": "after",
+        },
+    )
+    assert moved.status_code == 200, moved.text
+    data = ledger(client, vehicle_id=other)
+    after = next(item for item in data["items"] if item["id"] == untimed["id"])
+    assert after["continuity"]["previous_id"] == timed["id"]
+    assert after["continuity"]["state"] == "unknown" and after["continuity"]["warnings"] == []
+    # Editing other fields keeps the start time unknown.
+    edited = client.patch(
+        f"/api/v1/trips/{untimed['id']}/entry",
+        headers=ORIGIN,
+        json={"version": untimed["version"], "purpose": "Dostawa"},
+    ).json()
+    assert edited["start_time_known"] is False
+
+    # Edges come from the full active order: a single search hit in the middle can move both ways.
+    full = ids(ledger(client, vehicle_id=other))
+    middle = full[1]
+    label = next(i for i in data["items"] if i["id"] == middle)["start_label"]
+    hit = ledger(client, vehicle_id=other, q=label)
+    item = next(i for i in hit["items"] if i["id"] == middle)
+    assert item["movable"] == {"up": True, "down": True}
+    top = next(i for i in ledger(client, vehicle_id=other)["items"] if i["id"] == full[0])
+    assert top["movable"] == {"up": False, "down": True}
+    assert ledger(client, vehicle_id=other, sort="newest")["items"][0]["movable"] is None

@@ -121,6 +121,44 @@ test("SCRUM-72: a parallel change of the order is reported, not overwritten", as
   await expect(rows.nth(1)).toContainText("A testowe");
 });
 
+test("SCRUM-72: a single search hit keeps both directions; a missing start time is not midnight", async ({ page }) => {
+  await openMonthOfVehicle(page);
+  await addManual(page, "05:00", "05:10", "Start alfa", "Koniec alfa");
+  await addManual(page, "05:20", "05:30", "Start beta", "Koniec beta");
+  await addManual(page, "05:40", "05:50", "Start gamma", "Koniec gamma");
+  const untimed = await page.request.post("/api/v1/trips/manual", {
+    headers: { Origin: new URL(page.url()).origin },
+    data: { vehicle_id: VEHICLE, day: warsawDay(), end_time: "11:00", start_label: "Koniec beta", end_label: "Bez godziny cel" },
+  });
+  expect(untimed.status()).toBe(201);
+  await chooseVehicle(page);
+  const list = page.getByRole("list", { name: "Wpisy ewidencji miesiąca" });
+  const rows = list.getByRole("listitem");
+  const unknownTime = rows.filter({ hasText: "Bez godziny cel" });
+  await expect(unknownTime).toContainText("brak godziny");
+
+  // Only "beta" is listed, yet it sits in the middle of the month: both moves stay possible.
+  await page.getByLabel("Szukaj", { exact: true }).fill("Start beta");
+  await expect(rows).toHaveCount(1);
+  const beta = rows.first();
+  await expect(beta.getByRole("button", { name: /^Przenieś wyżej/ })).toBeEnabled();
+  await expect(beta.getByRole("button", { name: /^Przenieś niżej/ })).toBeEnabled();
+  await beta.getByRole("button", { name: /^Przenieś wyżej/ }).click();
+  await expect(page.getByText("Zmieniono kolejność tras.")).toBeVisible();
+  await page.getByLabel("Szukaj", { exact: true }).fill("");
+  const order = rows.locator(".mileage-trip-route strong:first-child");
+  await expect(order.filter({ hasText: /^Start (alfa|beta|gamma)$/ })).toHaveText(["Start beta", "Start alfa", "Start gamma"]);
+
+  // The untimed entry placed after a timed one: "to check", never a red time conflict.
+  const untimedRow = rows.filter({ hasText: "Bez godziny cel" });
+  await page.getByRole("button", { name: /^Przenieś niżej: .*Koniec beta$/ }).click();
+  await expect(page.getByText("Zmieniono kolejność tras.")).toBeVisible();
+  // Same place as the end of "beta" and no start time: to check, never a red conflict.
+  await expect(untimedRow).toContainText("Ciągłość do sprawdzenia");
+  await expect(untimedRow).toContainText("Brak godziny rozpoczęcia");
+  await expect(untimedRow).not.toContainText("Niespójność");
+});
+
 test("SCRUM-72: a viewer sees continuity but no move controls", async ({ page }) => {
   await page.goto("/#dashboard");
   await page.getByLabel("Login", { exact: true }).fill("e2e-viewer");

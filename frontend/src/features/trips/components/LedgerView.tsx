@@ -225,13 +225,14 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
             title={excluded ? "Brak wyłączonych wpisów" : "Brak wpisów w tym miesiącu"}
             description={search ? "Zmień wyszukiwanie lub filtry." : "Przejazdy WEBFLEET pojawią się po synchronizacji. Możesz dodać ręczny wpis."} />}
           {data.items.length > 0 && <ul className="ledger-list" aria-label="Wpisy ewidencji miesiąca">
-            {data.items.map((entry, index) => {
+            {data.items.map(entry => {
               const day = rowDay(entry.day);
               const route = directionsUrl(entry.start_label, entry.end_label);
               const label = `${day?.date ?? entry.day}, ${entry.start_label || "brak miejsca"}`;
-              const movable = reorder.enabled && !entry.excluded;
-              const first = index === 0 && page === 1;
-              const last = index === data.items.length - 1 && page * pageSize >= data.total;
+              const movable = reorder.enabled && !entry.excluded && !!entry.movable;
+              // Directions follow the full order of the month (API), not the filtered page.
+              const first = !entry.movable?.up;
+              const last = !entry.movable?.down;
               const continuity = entry.continuity;
               const dropClass = drop?.id === entry.id ? ` is-drop-${drop.place}` : "";
               return <li key={entry.id}
@@ -255,7 +256,7 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
                 }}>
                 <span className="mileage-trip-date">
                   <strong title={day?.weekdayName}>{day ? `${day.weekday} ${day.date.slice(0, 5)}` : entry.day}</strong>
-                  <small>{clock.format(new Date(entry.start_at))}{entry.end_at ? `–${clock.format(new Date(entry.end_at))}` : ""}</small>
+                  <small>{entry.start_time_known ? clock.format(new Date(entry.start_at)) : "brak godziny"}{entry.end_at ? `–${clock.format(new Date(entry.end_at))}` : ""}</small>
                   {day?.weekend && <span className="mileage-weekend">Weekend</span>}
                 </span>
                 <span className="ledger-vehicle"><VehiclePhoto src={photos[entry.vehicle.id]} name={entry.vehicle.name} />
@@ -273,7 +274,7 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
                     {continuity?.state === "unknown" && <span className="ledger-badge is-muted">Ciągłość do sprawdzenia</span>}
                   </span>
                   {continuity?.state === "warning" && <small className="ledger-continuity is-danger">{continuity.warnings.join(" ")}</small>}
-                  {continuity?.state === "unknown" && <small className="ledger-continuity">{continuity.unknown.join(" ")}</small>}
+                  {(continuity?.unknown.length ?? 0) > 0 && <small className="ledger-continuity">{continuity!.unknown.join(" ")}</small>}
                 </span>
                 <strong className={`mileage-trip-distance${entry.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(entry.distance_km)}</strong>
                 <span className="ledger-actions">

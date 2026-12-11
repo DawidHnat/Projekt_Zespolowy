@@ -218,7 +218,7 @@ def _missing(effective: dict, purpose: str | None) -> list[str]:
 
 
 def entry_payload(
-    session, trip, annotation, vehicle, *, users=None, drivers=None, continuity=None
+    session, trip, annotation, vehicle, *, users=None, drivers=None, continuity=None, movable=None
 ) -> dict:
     effective = _effective(trip, annotation)
     driver = None
@@ -249,6 +249,7 @@ def entry_payload(
         "origin": trip.origin,
         "day": start_local.date().isoformat(),
         "start_at": aware(trip.start_at).isoformat(),
+        "start_time_known": trip.start_time_known,
         "end_at": aware(trip.end_at).isoformat() if trip.end_at else None,
         "start_label": effective["start_label"],
         "end_label": effective["end_label"],
@@ -293,6 +294,8 @@ def entry_payload(
         "updated_by": user_name(annotation.updated_by) if annotation else None,
         # SCRUM-72: only the monthly list computes neighbours; single-entry replies do not.
         "continuity": continuity,
+        # Whether one keyboard step up/down is possible in the full order (sort "Kolejność").
+        "movable": movable,
     }
 
 
@@ -360,6 +363,9 @@ def ledger(
         "longest": (distance.is_(None), distance.desc(), Trip.start_at.asc(), Trip.id),
         "shortest": (distance.is_(None), distance.asc(), Trip.start_at.asc(), Trip.id),
     }[sort]
+    # One read of the vehicle's saved order: the listed order and the returned version both
+    # come from it, so a save by another session in between cannot pair them wrongly.
+    snapshot = stored_orders(session, month, [vehicle_id]) if vehicle_id else None
     full_order = None
     if sort == "order":
         # SCRUM-72: the shared order of each vehicle-month, hidden and paged entries included;
@@ -367,7 +373,9 @@ def ledger(
         keys = session.execute(
             listed.with_only_columns(Trip.id, Trip.vehicle_id, Vehicle.name, Vehicle.license_plate)
         ).all()
-        full_order = ordered_month(session, source, month, lower, upper, {key[1] for key in keys})
+        full_order = ordered_month(
+            session, source, month, lower, upper, {key[1] for key in keys}, orders=snapshot
+        )
         rank = {row.id: index for rows in full_order.values() for index, row in enumerate(rows)}
         keys.sort(
             key=lambda key: (
@@ -389,10 +397,26 @@ def ledger(
             session.execute(listed.order_by(*order).offset((page - 1) * page_size).limit(page_size))
         )
     continuity = _page_continuity(
-        session, source, month, lower, upper, {row[2].id for row in rows}, full_order
+        session, source, month, lower, upper, {row[2].id for row in rows}, full_order, snapshot
     )
+    # Move directions follow the full active order, not the filtered or paged list.
+    edges = None
+    if sort == "order" and vehicle_id and full_order is not None:
+        active_ids = [row.id for row in full_order.get(vehicle_id, []) if not row.excluded]
+        edges = (active_ids[0], active_ids[-1]) if active_ids else None
     items = [
-        entry_payload(session, trip, annotation, vehicle, continuity=continuity.get(trip.id))
+        entry_payload(
+            session,
+            trip,
+            annotation,
+            vehicle,
+            continuity=continuity.get(trip.id),
+            movable=(
+                {"up": trip.id != edges[0], "down": trip.id != edges[1]}
+                if edges and (annotation is None or annotation.excluded_at is None)
+                else None
+            ),
+        )
         for trip, annotation, vehicle in rows
     ]
     # Month tiles cover every active entry of the filters, not only this page.
@@ -428,9 +452,7 @@ def ledger(
         "order": (
             {
                 "vehicle_id": str(vehicle_id),
-                "version": getattr(
-                    stored_orders(session, month, [vehicle_id]).get(vehicle_id), "version", 0
-                ),
+                "version": getattr(snapshot.get(vehicle_id), "version", 0),
             }
             if vehicle_id
             else None
@@ -451,14 +473,16 @@ def previous_month(month: str) -> str:
     return f"{year - 1}-12" if number == 1 else f"{year}-{number - 1:02d}"
 
 
-def _page_continuity(session, source, month, lower, upper, vehicle_ids, full_order=None):
+def _page_continuity(
+    session, source, month, lower, upper, vehicle_ids, full_order=None, orders=None
+):
     """Neighbours of the listed entries in the whole month and the end of the previous one."""
     if not vehicle_ids:
         return {}
     ordered = (
         {vehicle: full_order[vehicle] for vehicle in vehicle_ids if vehicle in full_order}
         if full_order is not None
-        else ordered_month(session, source, month, lower, upper, vehicle_ids)
+        else ordered_month(session, source, month, lower, upper, vehicle_ids, orders=orders)
     )
     try:
         prior_month = previous_month(month)
@@ -639,6 +663,7 @@ def create_manual_entry(
         distance_km=body.distance_km,
         start_address=body.start_label,
         end_address=body.end_label,
+        start_time_known=body.start_time is not None,
     )
     session.add(trip)
     session.flush()
@@ -716,6 +741,10 @@ def update_entry(
             if "start_time" in fields
             else aware(trip.start_at).astimezone(WARSAW).strftime("%H:%M")
         )
+        if "start_time" in fields:
+            trip.start_time_known = body.start_time is not None
+        elif not trip.start_time_known:
+            start_clock = None
         trip.start_at = local_instant(day, start_clock)
         if "end_time" in fields or "day" in fields:
             end_clock = (
@@ -726,7 +755,7 @@ def update_entry(
                 )
             )
             trip.end_at = local_instant(day, end_clock) if end_clock else None
-        if trip.end_at is not None and trip.end_at < trip.start_at:
+        if trip.end_at is not None and aware(trip.end_at) < aware(trip.start_at):
             raise ApiError(
                 422, "VALIDATION_ERROR", "Koniec przejazdu nie może być przed początkiem"
             )

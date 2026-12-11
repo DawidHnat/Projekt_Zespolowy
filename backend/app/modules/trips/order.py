@@ -45,6 +45,7 @@ class OrderRow:
     id: UUID
     vehicle_id: UUID
     start_at: datetime
+    start_known: bool
     end_at: datetime | None
     start_label: str | None
     end_label: str | None
@@ -62,6 +63,7 @@ def month_rows(
             Trip.vehicle_id,
             Trip.start_at,
             Trip.end_at,
+            Trip.start_time_known,
             start_label,
             end_label,
             TripAnnotation.excluded_at,
@@ -87,9 +89,10 @@ def month_rows(
                 vehicle_id=row[1],
                 start_at=aware(row[2]),
                 end_at=aware(row[3]) if row[3] else None,
-                start_label=row[4],
-                end_label=row[5],
-                excluded=row[6] is not None,
+                start_known=bool(row[4]),
+                start_label=row[5],
+                end_label=row[6],
+                excluded=row[7] is not None,
             )
         )
     return grouped
@@ -125,10 +128,12 @@ def stored_orders(session: Session, month: str, vehicle_ids, *, lock=False):
 
 
 def ordered_month(
-    session: Session, source: str, month: str, lower, upper, vehicle_ids=None
+    session: Session, source: str, month: str, lower, upper, vehicle_ids=None, orders=None
 ) -> dict[UUID, list[OrderRow]]:
+    """Effective order; `orders` is a snapshot the caller also takes the version from."""
     rows = month_rows(session, source, lower, upper, vehicle_ids)
-    orders = stored_orders(session, month, rows.keys()) if rows else {}
+    if orders is None:
+        orders = stored_orders(session, month, rows.keys()) if rows else {}
     return {
         vehicle: apply_order(items, orders[vehicle].trip_ids if vehicle in orders else None)
         for vehicle, items in rows.items()
@@ -155,7 +160,10 @@ def continuity(previous: OrderRow | None, row: OrderRow) -> dict:
         return {"state": "first", "previous_id": None, "warnings": [], "unknown": []}
     warnings: list[str] = []
     unknown: list[str] = []
-    if row.start_at < previous.start_at:
+    if not row.start_known or not previous.start_known:
+        # A placeholder 00:00 of an entry without its start time is not compared.
+        unknown.append("Brak godziny rozpoczęcia tej lub poprzedniej trasy.")
+    elif row.start_at < previous.start_at:
         warnings.append(
             f"Kolejność niezgodna z czasem: poprzednia trasa zaczęła się później "
             f"({_local(previous.start_at)})."

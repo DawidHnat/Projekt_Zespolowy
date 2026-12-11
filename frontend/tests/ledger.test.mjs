@@ -57,6 +57,12 @@ test("a WEBFLEET draft edits only the corrections over the source", () => {
   assert.equal(draft.start_time, "08:00");
 });
 
+test("an entry without its start time opens with an empty time, not 00:00", () => {
+  const untimed = { ...webfleet, origin: "manual", source: null, start_time_known: false, start_at: "2026-11-01T23:00:00+00:00" };
+  assert.equal(draftFromEntry(untimed).start_time, "");
+  assert.equal(draftFromEntry({ ...untimed, start_time_known: true }).start_time, "00:00");
+});
+
 test("known refusals have readable messages", () => {
   assert.match(ledgerErrorMessage("LICENSE_INCOMPATIBLE", "x"), /kategorii/);
   assert.equal(ledgerErrorMessage("OTHER", "fallback"), "fallback");
