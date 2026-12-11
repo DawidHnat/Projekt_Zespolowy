@@ -99,7 +99,30 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("DELETE FROM vehicle_attachments WHERE kind = 'service_document'")
+    # Local maintenance data cannot be represented by the old schema: refuse instead of
+    # silently deleting entries, costs or document metadata (same rule as SCRUM-58).
+    connection = op.get_bind()
+    if connection.dialect.name == "postgresql":
+        connection.execute(
+            sa.text("LOCK TABLE maintenance_entries, vehicle_attachments IN ACCESS EXCLUSIVE MODE")
+        )
+    documents = connection.scalar(
+        sa.text("SELECT count(*) FROM vehicle_attachments WHERE kind = 'service_document'")
+    )
+    # Oil entries that only mirror an oil change (no cost, workshop or archive) are derived
+    # data and can be recreated by upgrading again.
+    local = connection.scalar(
+        sa.text(
+            "SELECT count(*) FROM maintenance_entries WHERE category <> 'oil' "
+            "OR amount IS NOT NULL OR workshop IS NOT NULL OR archived_at IS NOT NULL "
+            "OR description <> 'Wymiana oleju' OR version > 1"
+        )
+    )
+    if documents or local:
+        raise RuntimeError(
+            "SCRUM-92: maintenance entries, costs or service documents exist and cannot be "
+            "represented by the old schema; keep the schema and roll back the application"
+        )
     op.drop_constraint("ck_vehicle_attachments_kind", "vehicle_attachments", type_="check")
     op.create_check_constraint(
         "ck_vehicle_attachments_kind",

@@ -1,11 +1,17 @@
 """SCRUM-92: maintenance history with costs, one entry per oil change, archive and files."""
 
+import os
+import subprocess
+import sys
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, func, select
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
 
 from app.core.models import Base, Vehicle
 from app.core.settings import Settings
@@ -319,3 +325,66 @@ def test_service_document_upload_list_download_and_delete(tmp_path):
         assert client.get(f"{url}/{item['id']}/content").status_code == 404
     with app.state.sessions() as session:
         assert Decimal("99.99") == session.scalar(select(MaintenanceEntry.amount))
+
+
+def test_postgres_downgrade_refuses_to_drop_maintenance_data():
+    """Review of #310: rolling back 0026 never deletes local entries, costs or documents."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires an isolated PostgreSQL database")
+    parsed = make_url(url)
+    assert parsed.host in ("127.0.0.1", "localhost")
+    assert parsed.database.startswith("fleet_flow_test")
+
+    def migrate(*args):
+        return subprocess.run(
+            [sys.executable, "-m", "alembic", *args],
+            env={**os.environ, "DATABASE_URL": url, "SYNC_ENABLED": "false"},
+            capture_output=True,
+            text=True,
+        )
+
+    assert migrate("upgrade", "head").returncode == 0
+    engine = create_engine(url)
+    source = account_key(f"service-pg-{uuid4().hex}")
+    try:
+        with Session(engine) as session:
+            car = Vehicle(source_account=source, external_uid="srv-pg", name="Serwis PG")
+            session.add(car)
+            session.flush()
+            now = datetime.now(UTC)
+            session.add(
+                MaintenanceEntry(
+                    vehicle_id=car.id,
+                    category="repair",
+                    performed_day=date(2026, 11, 3),
+                    description="Wymiana klocków",
+                    amount=Decimal("450.50"),
+                    currency="PLN",
+                    version=1,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            session.commit()
+            car_id = car.id
+        blocked = migrate("downgrade", "0025_merge_trip_file_fuel_photos")
+        assert blocked.returncode != 0
+        assert "SCRUM-92" in (blocked.stderr + blocked.stdout)
+        with Session(engine) as session:
+            kept = session.scalar(
+                select(MaintenanceEntry).where(MaintenanceEntry.vehicle_id == car_id)
+            )
+            assert kept is not None and kept.amount == Decimal("450.50")
+    finally:
+        with Session(engine) as session:
+            for entry in session.scalars(
+                select(MaintenanceEntry)
+                .join(Vehicle, Vehicle.id == MaintenanceEntry.vehicle_id)
+                .where(Vehicle.source_account == source)
+            ):
+                session.delete(entry)
+            for vehicle in session.scalars(select(Vehicle).where(Vehicle.source_account == source)):
+                session.delete(vehicle)
+            session.commit()
+        engine.dispose()
