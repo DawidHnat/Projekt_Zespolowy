@@ -37,6 +37,7 @@ async function createPerson(page: Page, identifier = "SYN-CREATE") {
   await form
     .getByLabel("Identyfikator kierowcy", { exact: true })
     .fill(identifier);
+  await form.getByLabel("Numer telefonu", { exact: true }).fill("435322245");
   return form;
 }
 async function axe(page: Page, state: string) {
@@ -66,6 +67,7 @@ test("SCRUM-42 + SCRUM-49: profile sign-out revokes a session that can read driv
   await page.getByRole("button", { name: "Anna Test00", exact: true }).click();
   const card = page.getByRole("dialog");
   await expect(card.getByRole("heading", { name: "Anna Test00", exact: true })).toBeVisible();
+  await card.getByRole("tab", { name: /Pojazdy/ }).click();
   await expect(card.getByText(/Bieżące przypisania: [1-9]/)).toBeVisible();
 
   const other = await request.newContext({ baseURL: origin.Origin, extraHTTPHeaders: origin });
@@ -101,16 +103,16 @@ test("drivers: create, inline validation, failed save retry, duplicate identifie
     page.getByText("Brak kierowców w tym widoku", { exact: true }),
   ).toBeVisible();
   const form = await createPerson(page);
-  await form.getByLabel(/Telefon/).fill("++48 123456789");
+  await form.getByLabel("Numer telefonu", { exact: true }).fill("++48 123456789");
   await form
     .getByRole("button", { name: "Zapisz kierowcę", exact: true })
     .click();
-  await expect(form.getByLabel(/Telefon/)).toHaveAttribute(
+  await expect(form.getByLabel("Numer telefonu", { exact: true })).toHaveAttribute(
     "aria-invalid",
     "true",
   );
-  await expect(form.getByLabel(/Telefon/)).toBeFocused();
-  await form.getByLabel(/Telefon/).fill("+48 123 456 789");
+  await expect(form.getByLabel("Numer telefonu", { exact: true })).toBeFocused();
+  await form.getByLabel("Numer telefonu", { exact: true }).fill("+48 123 456 789");
   await form.getByLabel(/E-mail/).fill("zofia@example.com");
   await form.getByRole("checkbox", { name: "B", exact: true }).check();
   await page.route("**/api/v1/drivers", (route) =>
@@ -270,8 +272,8 @@ test("drivers: full many-vehicle count, assignment pages, close history, add and
     dialog.getByText("Bieżące przypisania: 19.", { exact: false }),
   ).toBeVisible();
   await dialog
-    .getByRole("combobox", { name: "Stan przypisań", exact: true })
-    .selectOption("history");
+    .getByRole("button", { name: "Historia", exact: true })
+    .click();
   await expect(dialog.locator(".driver-assignment-list li")).toHaveCount(1);
   const closedName = await dialog
     .locator(".driver-assignment-list li strong")
@@ -289,6 +291,7 @@ test("drivers: full many-vehicle count, assignment pages, close history, add and
   await expect(
     dialog.getByText("Bieżące przypisania: 20.", { exact: false }),
   ).toBeVisible();
+  await dialog.getByRole("tab", { name: "Dane kierowcy", exact: true }).click();
   await dialog
     .getByRole("button", { name: "Edytuj kierowcę", exact: true })
     .click();
@@ -298,12 +301,13 @@ test("drivers: full many-vehicle count, assignment pages, close history, add and
   await dialog
     .getByRole("button", { name: "Zapisz kierowcę", exact: true })
     .click();
+  await dialog.getByRole("tab", { name: /Pojazdy/ }).click();
   await expect(
     dialog.getByText("Bieżące przypisania: 0.", { exact: false }),
   ).toBeVisible();
   await dialog
-    .getByRole("combobox", { name: "Stan przypisań", exact: true })
-    .selectOption("history");
+    .getByRole("button", { name: "Historia", exact: true })
+    .click();
   await expect(
     dialog.getByRole("navigation", { name: "Strony: Przypisania kierowcy" }),
   ).toContainText("z 21");
@@ -365,6 +369,11 @@ test("drivers: contact and vehicle searches, summary scope, pagination and viewe
     page.getByRole("button", { name: "Dodaj kierowcę", exact: true }),
   ).toBeDisabled();
   await expect(page.getByText(/Dodawanie kierowców i przypisywanie pojazdów wymaga roli/)).toBeVisible();
+  await page.getByRole("button", { name: "Dodaj kierowcę", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Brak uprawnień" }).getByRole("alert")).toContainText("Nie masz uprawnień do tej operacji");
+  await page.getByRole("button", { name: "Zamknij komunikat" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Strony: Kierowcy" }),
   ).toContainText("1–25 z 26");
@@ -395,7 +404,12 @@ test("drivers: contact and vehicle searches, summary scope, pagination and viewe
     page
       .getByRole("dialog")
       .getByRole("button", { name: "Edytuj kierowcę", exact: true }),
-  ).toHaveCount(0);
+  ).toHaveAttribute("aria-disabled", "true");
+  await page.getByRole("dialog").getByRole("button", { name: "Edytuj kierowcę", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Brak uprawnień" }).getByRole("alert")).toContainText("Nie masz uprawnień do tej operacji");
+  await page.getByRole("button", { name: "Zamknij komunikat" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Edytuj dane kierowcy" })).toHaveCount(0);
   await expect(
     page
       .getByRole("dialog")
@@ -640,7 +654,7 @@ test("SCRUM-186: create a driver, assign a vehicle and retain it after reload", 
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Dane kierowcy zostały zapisane.", { exact: true })).toBeVisible();
   await dialog.getByRole("button", { name: "Przejdź do przypisania pojazdu", exact: true }).click();
-  await dialog.getByRole("button", { name: "Przypisz pojazd", exact: true }).click();
+  await expect(dialog.getByLabel("Znajdź pojazd do przypisania", { exact: true })).toBeFocused();
   await dialog.getByRole("radio", { name: /Pojazd E2E/ }).check();
   await dialog.getByRole("button", { name: "Zapisz przypisanie", exact: true }).click();
   await expect(dialog.getByText("Pojazd został przypisany.", { exact: true })).toBeVisible();
@@ -652,4 +666,95 @@ test("SCRUM-186: create a driver, assign a vehicle and retain it after reload", 
   await expect(dialog.getByText("Bieżące przypisania: 1.", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Zakończ przypisanie", exact: true }).click();
   await expect(dialog.getByText("Zakończono przypisanie. Historia została zachowana.", { exact: true })).toBeVisible();
+});
+
+test("SCRUM-209: centered profile, required international phone and durable driver photo", async ({ page }) => {
+  await login(page);
+  const form = await createPerson(page, "SYN-209-PHOTO");
+  await expect(form.getByLabel("Prefiks kraju", { exact: true })).toHaveValue("+48");
+  await form.getByLabel("Numer telefonu", { exact: true }).fill("");
+  await form.getByRole("button", { name: "Zapisz kierowcę", exact: true }).click();
+  await expect(form.getByLabel("Numer telefonu", { exact: true })).toHaveAttribute("aria-invalid", "true");
+  await form.getByLabel("Prefiks kraju", { exact: true }).fill("+44");
+  await form.getByLabel("Numer telefonu", { exact: true }).fill("1234567890");
+  await expect(form.getByLabel("Numer telefonu", { exact: true })).toHaveValue("123 456 789 0");
+  await form.getByRole("button", { name: "Zapisz kierowcę", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Zofia Żółć", exact: true });
+  await expect(dialog.getByRole("link", { name: "+44 123 456 789 0", exact: true })).toHaveAttribute("href", "tel:+441234567890");
+  const bounds = await dialog.boundingBox();
+  const clientWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  expect(Math.abs(bounds!.x + bounds!.width / 2 - clientWidth / 2)).toBeLessThan(16);
+  expect(bounds!.width).toBeLessThan(page.viewportSize()!.width);
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 80; canvas.height = 100;
+    const ctx = canvas.getContext("2d")!; ctx.fillStyle = "#467698"; ctx.fillRect(0, 0, 80, 100);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  await dialog.getByLabel("Plik zdjęcia kierowcy", { exact: true }).setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await expect(dialog.getByText("Zdjęcie kierowcy zostało zapisane.", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".driver-photo img")).toBeVisible();
+  await axe(page, "centered driver profile with photo");
+  await dialog.locator(".driver-panel-content").evaluate(node => { node.scrollTop = 0; });
+  await page.screenshot({ path: test.info().outputPath("driver-profile-centered.png") });
+  await dialog.getByRole("button", { name: "Zamknij panel kierowcy", exact: true }).click();
+  await page.reload();
+  await page.getByRole("button", { name: "Zofia Żółć", exact: true }).click();
+  await expect(dialog.locator(".driver-photo img")).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "+44 123 456 789 0", exact: true })).toBeVisible();
+  page.once("dialog", prompt => prompt.accept());
+  await dialog.getByRole("button", { name: "Usuń zdjęcie", exact: true }).click();
+  await expect(dialog.getByText("Zdjęcie kierowcy zostało usunięte.", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".driver-photo img")).toHaveCount(0);
+});
+
+test("review: permission dialog isolates keyboard events from the driver profile", async ({ page }) => {
+  fixture("drivers-case");
+  await login(page, "viewer");
+  await page.getByRole("button", { name: "Anna Test00", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: "Anna Test00", exact: true });
+  const edit = profile.getByRole("button", { name: "Edytuj kierowcę", exact: true });
+  await edit.focus();
+  await edit.press("Enter");
+  const notice = page.getByRole("dialog", { name: "Brak uprawnień", exact: true });
+  const close = notice.getByRole("button", { name: "Zamknij komunikat", exact: true });
+  await expect(close).toBeFocused();
+  await close.press("Tab");
+  await expect(close).toBeFocused();
+  await close.press("Shift+Tab");
+  await expect(close).toBeFocused();
+  await close.press("Escape");
+  await expect(notice).not.toBeVisible();
+  await expect(profile).toBeVisible();
+  await expect(edit).toBeFocused();
+  await expect(profile.getByRole("tab", { name: "Dane kierowcy", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
+test("review: photo upload blocks view changes and retains a safe error reference", async ({ page }) => {
+  fixture("drivers-case");
+  await login(page);
+  await page.getByRole("button", { name: "Anna Test00", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: "Anna Test00", exact: true });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/drivers/*/photo", async route => {
+    await pending;
+    await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "UNKNOWN", message: "Internal implementation detail", correlation_id: "review-photo-123" } }) });
+  });
+  await profile.getByLabel("Plik zdjęcia kierowcy", { exact: true }).setInputFiles({ name: "synthetic.png", mimeType: "image/png", buffer: Buffer.from("synthetic upload") });
+  const edit = profile.getByRole("button", { name: "Edytuj kierowcę", exact: true });
+  await expect(edit).toBeDisabled();
+  await expect(profile.getByRole("button", { name: "Przejdź do przypisania pojazdu", exact: true })).toBeDisabled();
+  await expect(profile.getByRole("tab", { name: /Pojazdy/ })).toBeDisabled();
+  release();
+  await expect(profile.getByRole("alert")).toContainText("Nie zapisano zdjęcia. Spróbuj ponownie.");
+  await expect(profile.getByRole("alert")).toContainText("review-photo-123");
+  await expect(profile.getByRole("alert")).not.toContainText("Internal implementation detail");
+  await expect(edit).toBeEnabled();
+  await edit.click();
+  const tabs = profile.getByRole("tab");
+  for (const tab of await tabs.all()) {
+    const id = await tab.getAttribute("aria-controls");
+    await expect(profile.locator(`[id="${id}"]`)).toHaveCount(1);
+  }
+  await axe(page, "editing driver tab panels");
 });
