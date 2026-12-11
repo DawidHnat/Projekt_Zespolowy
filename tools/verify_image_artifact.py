@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -39,12 +40,14 @@ def verify_artifact_dir(
         )
 
     image_id = id_file.read_text(encoding="utf-8").strip()
-    if not image_id.startswith("sha256:") or len(image_id) < 20:
+    if re.fullmatch(r"sha256:[0-9a-f]{64}", image_id) is None:
         raise ValueError(
             f"Invalid image digest format in backend-image-id: {image_id!r}"
         )
 
     provenance = json.loads(prov_file.read_text(encoding="utf-8"))
+    if not isinstance(provenance, dict):
+        raise ValueError("Provenance must be a JSON object")
     if provenance.get("archive_sha256") != actual_sha256:
         raise ValueError("Provenance archive_sha256 does not match tarball digest")
     if provenance.get("image_id") != image_id:
@@ -55,6 +58,8 @@ def verify_artifact_dir(
         )
 
     sbom = json.loads(sbom_file.read_text(encoding="utf-8"))
+    if not isinstance(sbom, dict):
+        raise ValueError("SBOM must be a JSON object")
     if sbom.get("bomFormat") != "CycloneDX" or not sbom.get("specVersion"):
         raise ValueError("SBOM is not a valid CycloneDX document")
 
