@@ -513,3 +513,50 @@ def test_worker_pass_reads_the_current_card_date_not_a_stale_object(logged_in):
             )
         ).all()
     assert active == [second]
+
+
+def test_state_change_refreshes_a_case_loaded_before_its_lock(logged_in):
+    """Review of #290: a stale version cannot overwrite a date_changed resolution."""
+    from app.core.errors import ApiError
+    from app.modules.analytics.deadlines import DeadlineStateBody, change_state, find_case
+
+    app, client = logged_in
+    day = today()
+    vehicle_id = add_vehicle(app, "Wersja WS", insurance=day + timedelta(days=4))
+    case = client.get(DEADLINES).json()["items"][0]
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions(expire_on_commit=False) as first:
+        # The first request has read the case (version 1) before taking the lock...
+        stale = find_case(first, source, UUID(case["id"]))
+        assert stale.version == 1
+        user = first.scalar(select(User).where(User.username == "test-user"))
+        first.commit()
+        # ...while a second request changes the card date and resolves the case.
+        docs = f"/api/v1/fleet/vehicles/{vehicle_id}/documents"
+        version = client.get(docs).json()["card_version"]
+        moved = client.patch(
+            f"{docs}/dates",
+            headers=ORIGIN,
+            json={
+                "insurance_due_on": (day + timedelta(days=12)).isoformat(),
+                "card_version": version,
+            },
+        )
+        assert moved.status_code == 200
+        try:
+            change_state(
+                first,
+                source,
+                UUID(case["id"]),
+                DeadlineStateBody(state="done", reason="Obsłużone", version=1),
+                user,
+                now=datetime.now(UTC),
+            )
+            raise AssertionError("A stale version must be rejected")
+        except ApiError as error:
+            assert error.status == 409 and error.code == "VERSION_CONFLICT"
+        first.rollback()
+        del stale
+    with app.state.sessions() as session:
+        stored = session.get(DeadlineCase, UUID(case["id"]))
+        assert stored.resolution == "date_changed" and stored.version == 2

@@ -243,6 +243,7 @@ def sync_vehicle_cases(
                 DeadlineCase.state.in_(ACTIVE_STATES),
             )
             .with_for_update()
+            .execution_options(populate_existing=True)
         ).all()
         for item in active:
             # A cleared date keeps the case: a missing date is not a handled deadline.
@@ -521,7 +522,8 @@ def find_case(session: Session, source: str, case_id: UUID, *, lock: bool = Fals
         DeadlineCase.id == case_id, DeadlineCase.source_account == source
     )
     if lock:
-        statement = statement.with_for_update()
+        # The unlocked probe may already be in the identity map: refresh it under the lock.
+        statement = statement.with_for_update().execution_options(populate_existing=True)
     item = session.scalar(statement)
     if not item:
         raise ApiError(404, "NOT_FOUND", "Sprawa terminu nie istnieje")
@@ -543,7 +545,10 @@ def change_state(
     # Canonical lock order: Vehicle -> DeadlineCase.
     probe = find_case(session, source, case_id)
     vehicle = session.scalar(
-        select(Vehicle).where(Vehicle.id == probe.vehicle_id).with_for_update()
+        select(Vehicle)
+        .where(Vehicle.id == probe.vehicle_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
     item = find_case(session, source, case_id, lock=True)
     if item.version != body.version:
