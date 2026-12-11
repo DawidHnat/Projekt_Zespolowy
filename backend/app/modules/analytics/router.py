@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -9,6 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.database import get_session
 from app.core.errors import ApiError
 from app.core.models import Vehicle
+from app.modules.analytics.deadlines import (
+    DeadlineReceiptBody,
+    DeadlineStateBody,
+    change_state,
+    list_cases,
+    set_receipt,
+    sync_source_cases,
+)
 from app.modules.analytics.models import Alert, AlertReceipt, Rule
 from app.modules.analytics.schemas import ReceiptBody, RuleCreate, RuleUpdate
 from app.modules.analytics.service import (
@@ -199,3 +207,68 @@ def receipt(
         )
     session.commit()
     return {"read_at": aware(read_at).isoformat() if read_at else None}
+
+
+@router.get("/deadlines")
+def deadline_cases(
+    request: Request,
+    session: SessionDep,
+    user: UserDep,
+    q: Annotated[str, Query(max_length=100)] = "",
+    state: Literal["active", "open", "todo", "done", "closed", "all"] = "active",
+    kind: Literal["inspection", "insurance"] | None = None,
+    vehicle_id: UUID | None = None,
+    urgency: Literal["overdue", "today", "urgent", "soon", "later"] | None = None,
+    read: bool | None = None,
+    sort: Literal["due_asc", "due_desc", "vehicle"] = "due_asc",
+    page: Page = 1,
+    page_size: PageSize = 25,
+):
+    """SCRUM-69: shared deadline queue for inspection and OC dates of the vehicle card."""
+    source = source_key(request)
+    now = now_utc()
+    sync_source_cases(session, source, now=now)
+    session.commit()
+    return list_cases(
+        session,
+        source,
+        user,
+        now=now,
+        q=q,
+        state=state,
+        kind=kind,
+        vehicle_id=vehicle_id,
+        urgency=urgency,
+        read=read,
+        sort=sort,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.patch("/deadlines/{case_id}", dependencies=[Depends(check_origin)])
+def update_deadline_case(
+    case_id: UUID,
+    body: DeadlineStateBody,
+    request: Request,
+    session: SessionDep,
+    user: EditorDep,
+):
+    result = change_state(
+        session, source_key(request), case_id, body, user, now=now_utc(), request=request
+    )
+    session.commit()
+    return result
+
+
+@router.patch("/deadlines/{case_id}/receipt", dependencies=[Depends(check_origin)])
+def deadline_receipt(
+    case_id: UUID,
+    body: DeadlineReceiptBody,
+    request: Request,
+    session: SessionDep,
+    user: UserDep,
+):
+    result = set_receipt(session, source_key(request), case_id, body.read, user, now_utc())
+    session.commit()
+    return result

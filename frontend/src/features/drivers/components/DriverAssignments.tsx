@@ -1,5 +1,5 @@
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "../../../shared/api/client";
 import type {
   DriverAssignmentList,
@@ -22,14 +22,18 @@ const time = (value: string | null) =>
     : "Nieznana data";
 export function DriverAssignments({
   profile,
+  startRequest = 0,
   canEdit,
   onProfile,
   onDirty,
+  onBusy,
 }: {
   profile: DriverProfile;
+  startRequest?: number;
   canEdit: boolean;
   onProfile: (value: DriverProfile) => void;
   onDirty: (value: boolean) => void;
+  onBusy?: (value: boolean) => void;
 }) {
   const fleet = useFleet();
   const [filter, setFilter] = useState("current");
@@ -45,7 +49,11 @@ export function DriverAssignments({
     id: string;
     name: string;
   } | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startRequest > 0);
+  const picker = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (startRequest > 0) setAdding(true); }, [startRequest]);
+  useEffect(() => { if (adding) picker.current?.querySelector<HTMLInputElement>("input")?.focus(); }, [adding]);
+  useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
   useEffect(() => {
     onDirty(!!selection || busy);
     return () => onDirty(false);
@@ -141,29 +149,16 @@ export function DriverAssignments({
       className="driver-assignments"
       aria-label="Pojazdy i historia kierowcy"
     >
-      <h3>Pojazdy i historia przypisań</h3>
+      <h3>Przypisane pojazdy</h3>
       <p>
-        Bieżące przypisania: {profile.vehicles_total}. Zmiana nie usuwa
-        wcześniejszej historii.
+        Bieżące przypisania: {profile.vehicles_total}. Tutaj wybierasz pojazdy kierowcy. Zakończenie przypisania przenosi je do historii.
       </p>
       <div className="driver-actions">
-        <label>
-          Stan przypisań
-          <select
-            aria-label="Stan przypisań"
-            value={filter}
-            disabled={busy}
-            onChange={(event) => {
-              setFilter(event.target.value);
-              setPage(1);
-              setData(null);
-            }}
-          >
-            <option value="current">Bieżące</option>
-            <option value="history">Zakończone</option>
-            <option value="all">Wszystkie</option>
-          </select>
-        </label>
+        <div className="driver-assignment-filters" role="group" aria-label="Pokaż przypisania">
+          {([["current", "Aktualne pojazdy"], ["history", "Historia"], ["all", "Wszystkie"]] as const).map(([value, label]) =>
+            <button type="button" className="button button-secondary" key={value} aria-pressed={filter === value} disabled={busy}
+              onClick={() => { setFilter(value); setPage(1); setData(null); }}>{label}</button>)}
+        </div>
         <button
           className="button button-secondary"
           disabled={busy}
@@ -184,6 +179,41 @@ export function DriverAssignments({
       </div>
       {error && <FeedbackMessage tone="error"><ErrorText message={error} /></FeedbackMessage>}
       {notice && <FeedbackMessage tone="success">{notice}</FeedbackMessage>}
+      {adding && (
+        <div ref={picker} className="driver-assign-form">
+          <VehiclePicker
+            selected={selection}
+            onSelect={setSelection}
+            disabled={busy}
+            legend="Pojazd do przypisania"
+            searchLabel="Znajdź pojazd do przypisania"
+            paginationLabel="Pojazdy do przypisania"
+          />
+          <p>
+            Przypisanie zacznie obowiązywać po zapisie. Pojazd może mieć także
+            innych kierowców.
+          </p>
+          <div className="driver-actions">
+            <button
+              className="button button-primary"
+              disabled={!selection || busy}
+              onClick={() => void mutate()}
+            >
+              Zapisz przypisanie
+            </button>
+            <button
+              className="button button-secondary"
+              disabled={busy}
+              onClick={() => {
+                setAdding(false);
+                setSelection(null);
+              }}
+            >
+              Anuluj przypisanie
+            </button>
+          </div>
+        </div>
+      )}
       {loading && <FeedbackMessage tone="info">Pobieranie przypisań…</FeedbackMessage>}
       {data && (
         <>
@@ -259,41 +289,7 @@ export function DriverAssignments({
           />
         </>
       )}
-      {adding && (
-        <div className="driver-assign-form">
-          <VehiclePicker
-            selected={selection}
-            onSelect={setSelection}
-            disabled={busy}
-            legend="Pojazd do przypisania"
-            searchLabel="Znajdź pojazd do przypisania"
-            paginationLabel="Pojazdy do przypisania"
-          />
-          <p>
-            Przypisanie zacznie obowiązywać po zapisie. Pojazd może mieć także
-            innych kierowców.
-          </p>
-          <div className="driver-actions">
-            <button
-              className="button button-primary"
-              disabled={!selection || busy}
-              onClick={() => void mutate()}
-            >
-              Zapisz przypisanie
-            </button>
-            <button
-              className="button button-secondary"
-              disabled={busy}
-              onClick={() => {
-                setAdding(false);
-                setSelection(null);
-              }}
-            >
-              Anuluj przypisanie
-            </button>
-          </div>
-        </div>
-      )}
+
     </section>
   );
 }

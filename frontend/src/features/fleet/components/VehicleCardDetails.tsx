@@ -1,3 +1,5 @@
+import { readableVehicleField } from "../model/vehicle-field-labels";
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../shared/api/client";
@@ -110,6 +112,39 @@ function formatLicenseRequirement(vehicle: Vehicle): string {
     return "Niezweryfikowane (brak długości — dla 9–16 miejsc rozstrzyga, czy wystarczy D1)";
   if (req.reason === "missing_vehicle_requirements") return "Niezweryfikowane (wymagany wyjątek kategorii)";
   return "Niezweryfikowane";
+}
+
+function VehicleRecordSummary({ vehicle, leasing }: { vehicle: Vehicle; leasing: boolean }) {
+  const row = (label: string, value: string | null, key = label) => <div key={key} className={value ? "" : "vehicle-fact-empty"}>
+    <dt>{label}</dt><dd>{value || <span aria-label="Nie uzupełniono">—</span>}</dd>
+  </div>;
+  const texts = (keys: string[]) => textFields.filter(field => keys.includes(field.key)).map(({ key, label }) => row(label, readableVehicleField(key, fieldValue(vehicle, key)), key));
+  const dates = (keys: string[]) => dateFields.filter(field => keys.includes(field.key)).map(({ key, label }) => row(label, displayCalendarDate(fieldValue(vehicle, key)), key));
+  return <div className="vehicle-record-sections">
+    <section className="vehicle-record-section vehicle-record-primary" aria-label="Dane podstawowe pojazdu"><h4>Dane podstawowe</h4>
+      <dl className="vehicle-facts vehicle-facts-primary">
+        {texts(["name", "license_plate", "make", "model", "year", "vin", "vehicle_type", "fuel_type"])}
+        {row("Kategoria pojazdu", vehicle.ownership_category ?? null)}
+        {row("Pochodzenie", vehicle.origin === "manual" ? "Ręczny (bez lokalizatora WEBFLEET)" : "WEBFLEET")}
+      </dl>
+    </section>
+    <section className="vehicle-record-section" aria-label="Terminy i przebieg pojazdu"><h4>Terminy i przebieg</h4><dl className="vehicle-facts">
+      {dates(["inspection_due_on", "insurance_due_on", "first_registration_on", "first_registration_pl_on"])}
+      {row("Przebieg ręczny", vehicle.manual_odometer_km != null ? `${measurementLabel(vehicle.manual_odometer_km, "km")}${vehicle.manual_odometer_date ? ` (${displayCalendarDate(vehicle.manual_odometer_date)})` : ""}` : null)}
+    </dl></section>
+    <section className="vehicle-record-section" aria-label="Parametry techniczne pojazdu"><h4>Parametry techniczne</h4><dl className="vehicle-facts">
+      {numberFields.map(({ key, view, unit }) => row(view, vehicle[key] == null ? null : formatNumber(vehicle[key], unit), key))}
+      {row("Długość pojazdu", vehicle.vehicle_length_m != null ? `${vehicle.vehicle_length_m} m` : null)}
+    </dl></section>
+    <section className="vehicle-record-section" aria-label="Wymagania prawa jazdy pojazdu"><h4>Prawo jazdy</h4><dl className="vehicle-facts">
+      {row("Wymagane prawo jazdy", formatLicenseRequirement(vehicle))}
+      {row("Przyczepa ciężka (+E)", vehicle.tows_heavy_trailer ? "Tak" : "Nie")}
+    </dl></section>
+    {leasing && <section className="vehicle-record-section" aria-label="Leasing pojazdu"><h4>Leasing</h4><dl className="vehicle-facts">
+      {texts(["leasing_company", "leasing_contract_no"])}{dates(["leasing_end_on", "leasing_buyout_on"])}
+    </dl></section>}
+    <p className="vehicle-record-hint">Kreska oznacza dane do uzupełnienia w kartotece pojazdu.</p>
+  </div>;
 }
 
 export function VehicleCardDetails({ vehicle, onUnsaved }: {
@@ -572,68 +607,23 @@ export function VehicleCardDetails({ vehicle, onUnsaved }: {
         </form>
       ) : (
         <>
-          <dl className="vehicle-card-fields">
-            <div>
-              <dt>Pochodzenie</dt>
-              <dd>{visible.origin === "manual" ? "Ręczny (bez lokalizatora WEBFLEET)" : "WEBFLEET"}</dd>
+          {visible.card_version && !visible.archived && !archiving && (
+            <div className="vehicle-card-actions">
+              <PermissionButton allowed={editable} type="button" className="button button-secondary"
+                onClick={() => { setNotice(""); setError(""); setFieldErrors({}); setDraft({ base: visible, changes: {} }); }}>
+                Edytuj kartotekę
+              </PermissionButton>
+              {editable && <button type="button" className="button button-secondary"
+                onClick={() => { setNotice(""); setError(""); setArchiving(true); }}>
+                Archiwizuj pojazd
+              </button>}
             </div>
-            <div>
-              <dt>Kategoria pojazdu</dt>
-              <dd>{visible.ownership_category ?? "Brak danych"}</dd>
-            </div>
-            {textFields.filter(({ key }) => visibleLeasing || !LEASING_KEYS.has(key)).map(({ key, label }) => (
-              <div key={key}><dt>{label}</dt><dd>{fieldValue(visible, key) || "Brak danych"}</dd></div>
-            ))}
-            {dateFields.filter(({ key }) => visibleLeasing || !LEASING_KEYS.has(key)).map(({ key, label }) => (
-              <div key={key}>
-                <dt>{label}</dt>
-                <dd>{displayCalendarDate(fieldValue(visible, key)) || "Brak danych"}</dd>
-              </div>
-            ))}
-            <div>
-              <dt>Przebieg ręczny</dt>
-              <dd>
-                {visible.manual_odometer_km != null
-                  ? `${measurementLabel(visible.manual_odometer_km, "km")}${
-                      visible.manual_odometer_date
-                        ? ` (${displayCalendarDate(visible.manual_odometer_date)})`
-                        : ""
-                    }`
-                  : "Brak danych"}
-              </dd>
-            </div>
-            {numberFields.map(({ key, view, unit }) => (
-              <div key={key}><dt>{view}</dt><dd>{formatNumber(visible[key], unit)}</dd></div>
-            ))}
-            <div>
-              <dt>Długość pojazdu</dt>
-              <dd>{visible.vehicle_length_m != null ? `${visible.vehicle_length_m} m` : "Brak danych"}</dd>
-            </div>
-            <div>
-              <dt>Przyczepa ciężka (+E)</dt>
-              <dd>{visible.tows_heavy_trailer ? "Tak" : "Nie"}</dd>
-            </div>
-            <div>
-              <dt>Wymagane prawo jazdy</dt>
-              <dd>{formatLicenseRequirement(visible)}</dd>
-            </div>
-          </dl>
+          )}
+          <VehicleRecordSummary vehicle={visible} leasing={visibleLeasing} />
           {hidesStoredLeasing(visible.ownership_category ?? "", visible) && (
             <small>Dane leasingu pozostają zapisane i są ukryte, dopóki kategoria pojazdu nie jest „Leasing”.</small>
           )}
           {error && !archiving && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
-          {editable && visible.card_version && !visible.archived && !archiving && (
-            <div className="vehicle-card-actions">
-              <button type="button" className="button button-secondary"
-                onClick={() => { setNotice(""); setError(""); setFieldErrors({}); setDraft({ base: visible, changes: {} }); }}>
-                Edytuj kartotekę
-              </button>
-              <button type="button" className="button button-secondary"
-                onClick={() => { setNotice(""); setError(""); setArchiving(true); }}>
-                Archiwizuj pojazd
-              </button>
-            </div>
-          )}
           {editable && visible.card_version && !visible.archived && archiving && (
             <form aria-label="Archiwizacja pojazdu" aria-busy={saving} onSubmit={submitArchive}>
               <label htmlFor={`${id}-archive-reason`}>

@@ -307,3 +307,58 @@ def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_
             session.query(Driver).filter(Driver.id == driver_id).delete()
             session.commit()
         engine.dispose()
+
+
+def test_idle_worker_without_webfleet_still_evaluates_deadlines(tmp_path, monkeypatch):
+    """Review of #290: run_worker with sync_enabled=False creates and escalates deadline
+    cases on its own, without anyone opening the alert centre."""
+    from datetime import date
+
+    from app.core.models import Base
+    from app.modules.analytics.deadlines import warsaw_today
+    from app.modules.analytics.models import DeadlineCase
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'idle.sqlite'}")
+    Base.metadata.create_all(engine)
+    settings = _test_settings(sync_enabled=False)
+    today = warsaw_today(datetime.now(UTC))
+    with Session(engine) as session:
+        session.add(
+            Vehicle(
+                source_account=sync.account_key(settings.webfleet_account),
+                external_uid="idle-deadline",
+                name="Auto bez WEBFLEET",
+                inspection_due_on=today + timedelta(days=3),
+                insurance_due_on=date(today.year + 2, 1, 1),
+            )
+        )
+        session.commit()
+    code = asyncio.run(
+        worker_cli.run_worker(
+            settings=settings, engine=engine, heartbeat_path=tmp_path / "hb", once=True
+        )
+    )
+    assert code == 0
+    with Session(engine) as session:
+        cases = session.scalars(select(DeadlineCase)).all()
+        # Only the near inspection date has a case; the far insurance date has none.
+        assert [(case.kind, case.state) for case in cases] == [("inspection", "open")]
+        assert cases[0].notified_severity == "urgent"
+    healthy, mode = worker_cli.check_worker_health(tmp_path / "hb", max_age_seconds=180)
+    assert healthy is True and mode == "idle"
+
+    # A failing evaluation is logged on its own logger and the idle worker keeps going.
+    def broken(*_args, **_kwargs):
+        raise RuntimeError("synthetic")
+
+    import app.modules.analytics.deadlines as deadlines_module
+
+    monkeypatch.setattr(deadlines_module, "evaluate_deadlines_once", broken)
+    assert (
+        asyncio.run(
+            worker_cli.run_worker(
+                settings=settings, engine=engine, heartbeat_path=tmp_path / "hb", once=True
+            )
+        )
+        == 0
+    )
