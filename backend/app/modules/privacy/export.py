@@ -46,6 +46,10 @@ class SubjectExportRequest(BaseModel):
 
     @model_validator(mode="after")
     def validate_period(self):
+        cleaned_ref = self.approved_reference.strip()
+        if not cleaned_ref or any(ord(ch) < 32 for ch in cleaned_ref):
+            raise ValueError("approved_reference must be a non-empty single-line identifier")
+        self.approved_reference = cleaned_ref
         if (self.from_at is None) != (self.to_at is None):
             raise ValueError("Provide both from_at and to_at or omit both")
         if self.from_at is not None and self.to_at is not None:
@@ -179,7 +183,10 @@ def export_subject_data(
     if assignments_truncated:
         data_gaps.append("assignments_limit_reached")
 
-    trip_filters = [Trip.driver_id == driver.id, Vehicle.source_account == source]
+    trip_filters = [
+        or_(Trip.driver_id == driver.id, TripAnnotation.driver_id == driver.id),
+        Vehicle.source_account == source,
+    ]
     if payload.from_at is not None and payload.to_at is not None:
         trip_filters.append(Trip.start_at >= aware(payload.from_at))
         trip_filters.append(Trip.start_at <= aware(payload.to_at))
@@ -195,21 +202,34 @@ def export_subject_data(
         .limit(payload.max_trips + 1)
     ).all()
     trips_truncated = len(trips_raw) > payload.max_trips
-    trips = [
-        {
-            "id": str(t.id),
-            "vehicle_id": str(t.vehicle_id),
-            "vehicle_name": v_name,
-            "start_at": timestamp(t.start_at),
-            "end_at": timestamp(t.end_at),
-            "distance_km": float(t.distance_km) if t.distance_km is not None else None,
-            "start_address": t.start_address,
-            "end_address": t.end_address,
-            "purpose": ann.purpose if ann else None,
-            "description": ann.description if ann else None,
-        }
-        for t, ann, v_name in trips_raw[: payload.max_trips]
-    ]
+    trips = []
+    for t, ann, v_name in trips_raw[: payload.max_trips]:
+        is_source_driver = t.driver_id == driver.id
+        is_annotation_driver = ann is not None and ann.driver_id == driver.id
+        annotation_for_subject = ann is not None and (
+            is_annotation_driver or (ann.driver_id is None and is_source_driver)
+        )
+        if is_source_driver and is_annotation_driver:
+            driver_role = "source_and_annotation"
+        elif is_source_driver:
+            driver_role = "source_driver"
+        else:
+            driver_role = "annotation_driver"
+        trips.append(
+            {
+                "id": str(t.id),
+                "vehicle_id": str(t.vehicle_id),
+                "vehicle_name": v_name,
+                "driver_role": driver_role,
+                "start_at": timestamp(t.start_at),
+                "end_at": timestamp(t.end_at),
+                "distance_km": float(t.distance_km) if t.distance_km is not None else None,
+                "start_address": t.start_address,
+                "end_address": t.end_address,
+                "purpose": ann.purpose if annotation_for_subject else None,
+                "description": ann.description if annotation_for_subject else None,
+            }
+        )
     if trips_truncated:
         data_gaps.append("trips_limit_reached")
 
