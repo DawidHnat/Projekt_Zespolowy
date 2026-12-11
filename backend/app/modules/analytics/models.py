@@ -10,6 +10,8 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
+    Integer,
     Numeric,
     String,
     UniqueConstraint,
@@ -61,5 +63,53 @@ class DailyDistance(Base):
 class AlertReceipt(Base):
     __tablename__ = "alert_receipts"
     alert_id: Mapped[UUID] = mapped_column(ForeignKey("alerts.id"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DeadlineCase(Base):
+    """SCRUM-69: one handled case per vehicle, document kind and due date (one cycle).
+
+    The date itself lives only on the vehicle card (SCRUM-57/58); the case keeps the due
+    date it was raised for, so a later cycle of the same vehicle is a new case and a closed
+    case is never raised again for the same date.
+    """
+
+    __tablename__ = "deadline_cases"
+    __table_args__ = (
+        UniqueConstraint("vehicle_id", "kind", "due_on", name="uq_deadline_cases_cycle"),
+        CheckConstraint("kind IN ('inspection', 'insurance')", name="ck_deadline_cases_kind"),
+        CheckConstraint(
+            "state IN ('open', 'todo', 'done', 'closed')", name="ck_deadline_cases_state"
+        ),
+        CheckConstraint(
+            "resolution IS NULL OR resolution IN ('date_changed', 'handled')",
+            name="ck_deadline_cases_resolution",
+        ),
+        CheckConstraint("version >= 1", name="ck_deadline_cases_version"),
+        Index("ix_deadline_cases_source_state", "source_account", "state"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    source_account: Mapped[str] = mapped_column(String(64))
+    vehicle_id: Mapped[UUID] = mapped_column(ForeignKey("vehicles.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    due_on: Mapped[date] = mapped_column(Date)
+    state: Mapped[str] = mapped_column(String(10), default="open")
+    reason: Mapped[str | None] = mapped_column(String(500))
+    resolution: Mapped[str | None] = mapped_column(String(20))
+    new_due_on: Mapped[date | None] = mapped_column(Date)
+    # Highest severity already queued for e-mail, so warning -> urgent notifies once more.
+    notified_severity: Mapped[str | None] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class DeadlineCaseReceipt(Base):
+    """Private read state of one user; it never changes the shared handling state."""
+
+    __tablename__ = "deadline_case_receipts"
+    case_id: Mapped[UUID] = mapped_column(ForeignKey("deadline_cases.id"), primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
     read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

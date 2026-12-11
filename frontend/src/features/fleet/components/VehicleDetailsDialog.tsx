@@ -52,10 +52,11 @@ const tabs = [
   },
 ] as const;
 
-function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave }: {
+function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave, initialTab }: {
   vehicle: Vehicle; unsaved: boolean; onUnsaved: (value: boolean) => void; mayLeave: () => boolean;
+  initialTab?: string | null;
 }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => Math.max(0, tabs.findIndex(tab => tab.id === initialTab)));
   const id = useId();
   const day = useTripDay(unsaved);
   const current = tabs[active];
@@ -223,7 +224,8 @@ export function VehicleDetailsDialog() {
             </FeedbackMessage>
           )}
           {vehicle ? (
-            <VehicleDetailsContent key={vehicle.id} vehicle={vehicle} unsaved={unsaved} onUnsaved={setUnsaved} mayLeave={mayLeave} />
+            <VehicleDetailsContent key={`${vehicle.id}:${fleet.detailsTab ?? ""}`} vehicle={vehicle} unsaved={unsaved}
+              onUnsaved={setUnsaved} mayLeave={mayLeave} initialTab={fleet.detailsTab} />
           ) : fleet.detailsLoading ? (
             <div className="vehicle-details-loading" role="status">
               Pobieranie danych pojazdu…
