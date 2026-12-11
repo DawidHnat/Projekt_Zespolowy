@@ -317,64 +317,69 @@ def test_review_missing_start_time_is_unknown_and_edges_follow_the_full_order(lo
     assert ledger(client, vehicle_id=other, sort="newest")["items"][0]["movable"] is None
 
 
-def test_postgres_downgrade_refuses_to_drop_mileage_log_data():
-    """Review of #296: rolling back 0024/0023 never deletes manual entries or the order."""
-    import os
-    import subprocess
-    import sys
+def _migration(name):
+    import importlib.util
+    from pathlib import Path
 
+    path = Path(__file__).resolve().parents[1] / "migrations" / "versions" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _run_downgrade(engine, name):
+    from alembic.migration import MigrationContext
+    from alembic.operations import Operations
+
+    with engine.connect() as connection:
+        with Operations.context(MigrationContext.configure(connection)):
+            try:
+                _migration(name).downgrade()
+            finally:
+                connection.rollback()
+
+
+def test_migration_downgrades_refuse_to_drop_mileage_log_data(tmp_path):
+    """Review of #296: rolling back 0024/0023 never deletes manual entries or the order."""
     import pytest
     from sqlalchemy import create_engine, inspect
-    from sqlalchemy.engine import make_url
     from sqlalchemy.orm import Session
 
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Requires an isolated PostgreSQL database")
-    parsed = make_url(url)
-    assert parsed.host in ("127.0.0.1", "localhost")
-    assert parsed.database.startswith("fleet_flow_test")
+    from app.core.models import Base
 
-    def migrate(*args):
-        return subprocess.run(
-            [sys.executable, "-m", "alembic", *args],
-            env={**os.environ, "DATABASE_URL": url, "SYNC_ENABLED": "false"},
-            capture_output=True,
-            text=True,
+    engine = create_engine(f"sqlite:///{tmp_path / 'downgrade.sqlite'}")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        car = Vehicle(source_account="src", external_uid="guard", name="Ewidencja")
+        session.add(car)
+        session.flush()
+        trip = Trip(
+            vehicle_id=car.id,
+            external_uid=f"manual:{uuid4()}",
+            origin="manual",
+            start_at=datetime(2026, 11, 3, 7, 0, tzinfo=UTC),
         )
-
-    assert migrate("upgrade", "head").returncode == 0
-    engine = create_engine(url)
-    source = account_key(f"ledger-pg-{uuid4().hex}")
-    try:
-        with Session(engine) as session:
-            car = Vehicle(source_account=source, external_uid="ledger-pg", name="Ewidencja PG")
-            session.add(car)
-            session.flush()
-            session.add(
-                Trip(
-                    vehicle_id=car.id,
-                    external_uid=f"manual:{uuid4()}",
-                    origin="manual",
-                    start_at=datetime(2026, 11, 3, 7, 0, tzinfo=UTC),
-                )
+        session.add(trip)
+        session.flush()
+        session.add(
+            TripLedgerOrder(
+                vehicle_id=car.id,
+                month=MONTH,
+                trip_ids=[str(trip.id)],
+                version=1,
+                updated_at=datetime.now(UTC),
             )
-            session.commit()
-            car_id = car.id
-        blocked = migrate("downgrade", "0025_merge_trip_file_fuel_photos")
-        assert blocked.returncode != 0
-        assert "SCRUM-71" in (blocked.stderr + blocked.stdout)
-        # The whole downgrade ran in one transaction: nothing of 0024 was dropped either.
-        assert "start_time_known" in {c["name"] for c in inspect(engine).get_columns("trips")}
-        with Session(engine) as session:
-            assert session.scalar(select(Trip).where(Trip.vehicle_id == car_id)) is not None
-    finally:
-        with Session(engine) as session:
-            for trip in session.scalars(
-                select(Trip).join(Vehicle).where(Vehicle.source_account == source)
-            ):
-                session.delete(trip)
-            for vehicle in session.scalars(select(Vehicle).where(Vehicle.source_account == source)):
-                session.delete(vehicle)
-            session.commit()
-        engine.dispose()
+        )
+        session.commit()
+        trip_id = trip.id
+    with pytest.raises(RuntimeError, match="SCRUM-72"):
+        _run_downgrade(engine, "0024_trip_ledger_order")
+    with pytest.raises(RuntimeError, match="SCRUM-71"):
+        _run_downgrade(engine, "0023_trip_ledger")
+    # Nothing was dropped or deleted.
+    assert "start_time_known" in {column["name"] for column in inspect(engine).get_columns("trips")}
+    with Session(engine) as session:
+        assert session.get(Trip, trip_id) is not None
+        assert session.scalar(select(TripLedgerOrder)) is not None
+    engine.dispose()
