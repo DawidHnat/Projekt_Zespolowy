@@ -375,6 +375,19 @@ async def sync_worker(
                     log_sync_failure("SOURCE_DEGRADED")
             except Exception:
                 log_sync_failure("SYNC_INTERNAL_ERROR")
+            # SCRUM-69: deadlines depend on the card dates and the calendar, not on WEBFLEET,
+            # so they are evaluated every cycle, also after a failed or degraded sync.
+            try:
+                from app.modules.analytics.deadlines import evaluate_deadlines_once
+
+                await asyncio.to_thread(
+                    evaluate_deadlines_once, engine, account_key(settings.account)
+                )
+            except Exception:
+                # Own logger: the sync event stream keeps only WEBFLEET codes.
+                logging.getLogger("fleet_flow.deadlines").warning(
+                    json.dumps({"event": "deadline_evaluation_failed", "event_id": uuid4().hex})
+                )
         if on_heartbeat is not None:
             on_heartbeat("active")
         cycles += 1
