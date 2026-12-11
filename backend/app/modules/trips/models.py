@@ -5,6 +5,7 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -70,6 +71,25 @@ class TripAnnotation(Base):
     excluded_reason: Mapped[str | None] = mapped_column(String(500))
     version: Mapped[int]
     updated_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripLedgerOrder(Base):
+    """SCRUM-72: shared order of the mileage log of one vehicle in one month.
+
+    Holds stable trip ids only; time, distance and places of the trips never change.
+    Trips missing from the list (new, moved in) are placed chronologically on read.
+    """
+
+    __tablename__ = "trip_ledger_orders"
+    __table_args__ = (CheckConstraint("version >= 1", name="ck_trip_ledger_orders_version"),)
+    vehicle_id: Mapped[UUID] = mapped_column(
+        ForeignKey("vehicles.id", ondelete="CASCADE"), primary_key=True
+    )
+    month: Mapped[str] = mapped_column(String(7), primary_key=True)
+    trip_ids: Mapped[list] = mapped_column(JSON)
+    version: Mapped[int]
+    updated_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 

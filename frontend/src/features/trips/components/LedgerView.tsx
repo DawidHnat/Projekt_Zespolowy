@@ -1,8 +1,8 @@
 // SCRUM-71: monthly mileage log of all vehicles, with manual entries, corrections and exclusions.
 import { useEffect, useState } from "react";
-import { Ban, Car, CircleHelp, ExternalLink, FilePenLine, Gauge, MapPinned, Plus, RefreshCw, Route, Undo2, UserX } from "lucide-react";
+import { ArrowDown, ArrowUp, Ban, Car, CircleHelp, ExternalLink, FilePenLine, Gauge, GripVertical, MapPinned, Plus, RefreshCw, Route, Undo2, UserX } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
-import type { Ledger, LedgerEntry } from "../../../shared/api/generated/contracts";
+import type { Ledger, LedgerEntry, LedgerOrder } from "../../../shared/api/generated/contracts";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
@@ -16,6 +16,7 @@ import type { TripDictionaryEntry } from "../model/dictionary";
 import {
   MISSING_LABELS, MONTH_NAMES, SORT_LABELS, currentMonth, directionsUrl, ledgerErrorMessage, monthValue, yearOptions,
   type LedgerSort,
+  dropPlace, orderErrorMessage, reorderState,
 } from "../model/ledger";
 import { formatDistance, rowDay } from "../model/mileage-row";
 import { LedgerEntryEditor } from "./LedgerEntryEditor";
@@ -78,6 +79,11 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
   const [dirty, setDirty] = useState(false);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const [notice, setNotice] = useState("");
+  // SCRUM-72: one move at a time; the next one needs the version of the refreshed list.
+  const [moving, setMoving] = useState<string | null>(null);
+  const [orderError, setOrderError] = useState("");
+  const [dragged, setDragged] = useState<string | null>(null);
+  const [drop, setDrop] = useState<{ id: string; place: "before" | "after" } | null>(null);
   const [year, monthNumber] = month.split("-").map(Number);
   const currentYear = Number(today.slice(0, 4));
 
@@ -109,7 +115,9 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
     return () => request.abort();
   }, [key, recheck]);
 
-  const reset = (apply: () => void) => { setEditing(null); setExcluding(null); setNotice(""); setPage(1); apply(); };
+  const reset = (apply: () => void) => {
+    setEditing(null); setExcluding(null); setNotice(""); setOrderError(""); setPage(1); apply();
+  };
   const refresh = () => setRecheck(value => value + 1);
   const restore = async (entry: LedgerEntry) => {
     setNotice("");
@@ -124,6 +132,24 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
     }
   };
   const edited = editing && editing !== "new" ? editedEntry : null;
+  const reorder = reorderState({ canEdit, vehicle: !!vehicle, sort, excludedView: excluded });
+  const canMove = reorder.enabled && !!data?.order && !moving && !loading && !dirty;
+  const move = async (entry: LedgerEntry, change: { step: -1 | 1 } | { target_id: string; place: "before" | "after" }) => {
+    if (!data?.order || moving) return;
+    setMoving(entry.id); setNotice(""); setOrderError("");
+    try {
+      await api<LedgerOrder>("/trips/ledger/order", {
+        method: "POST",
+        body: JSON.stringify({ vehicle_id: data.order.vehicle_id, month, version: data.order.version, trip_id: entry.id, ...change }),
+      });
+      setNotice("Zmieniono kolejność tras.");
+    } catch (err) {
+      setOrderError(err instanceof ApiError ? orderErrorMessage(err.code, withErrorReference("Nie można zmienić kolejności.", err))
+        : withErrorReference("Nie można zmienić kolejności.", err));
+    } finally {
+      setMoving(null); setDragged(null); setDrop(null); refresh();
+    }
+  };
   const summary = data?.summary;
   const stats = summary ? [
     { label: "Trasy", value: summary.trips, hint: `W miesiącu, bez wyłączonych (${summary.excluded})`, icon: Route },
@@ -190,18 +216,43 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
         <section className="widget mileage-log" aria-label="Wpisy miesiąca">
           <header className="mileage-log-header"><div>
             <h3>{excluded ? "Wyłączone wpisy" : "Wpisy w miesiącu"} · {MONTH_NAMES[monthNumber - 1]} {year}</h3>
-            <p>{vehicle ? vehicle.name : "Wszystkie pojazdy"}</p></div>
+            <p>{vehicle ? vehicle.name : "Wszystkie pojazdy"}</p>
+            {reorder.hint && <p className="ledger-order-hint">{reorder.hint}</p>}</div>
             {data.total > 0 && <span className="mileage-tag">{data.total} poz.</span>}
           </header>
+          {orderError && <FeedbackMessage tone="error" className="form-error ledger-order-error"><ErrorText message={orderError} /></FeedbackMessage>}
           {!data.total && <EmptyState icon={Route}
             title={excluded ? "Brak wyłączonych wpisów" : "Brak wpisów w tym miesiącu"}
             description={search ? "Zmień wyszukiwanie lub filtry." : "Przejazdy WEBFLEET pojawią się po synchronizacji. Możesz dodać ręczny wpis."} />}
           {data.items.length > 0 && <ul className="ledger-list" aria-label="Wpisy ewidencji miesiąca">
-            {data.items.map(entry => {
+            {data.items.map((entry, index) => {
               const day = rowDay(entry.day);
               const route = directionsUrl(entry.start_label, entry.end_label);
-              return <li key={entry.id} className={`ledger-row${editing === entry.id ? " is-selected" : ""}`}
-                aria-label={`Wpis ${day?.date ?? entry.day}, ${entry.vehicle.name}`}>
+              const label = `${day?.date ?? entry.day}, ${entry.start_label || "brak miejsca"}`;
+              const movable = reorder.enabled && !entry.excluded;
+              const first = index === 0 && page === 1;
+              const last = index === data.items.length - 1 && page * pageSize >= data.total;
+              const continuity = entry.continuity;
+              const dropClass = drop?.id === entry.id ? ` is-drop-${drop.place}` : "";
+              return <li key={entry.id}
+                className={`ledger-row${editing === entry.id ? " is-selected" : ""}${dragged === entry.id ? " is-dragged" : ""}${dropClass}`}
+                aria-label={`Wpis ${day?.date ?? entry.day}, ${entry.vehicle.name}`}
+                draggable={movable && canMove}
+                onDragStart={event => { event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", entry.id); setDragged(entry.id); }}
+                onDragEnd={() => { setDragged(null); setDrop(null); }}
+                onDragOver={event => {
+                  if (!dragged || dragged === entry.id || !movable) return;
+                  event.preventDefault();
+                  const box = event.currentTarget.getBoundingClientRect();
+                  const place = dropPlace(event.clientY, box.top, box.height);
+                  if (drop?.id !== entry.id || drop.place !== place) setDrop({ id: entry.id, place });
+                }}
+                onDrop={event => {
+                  event.preventDefault();
+                  const source = data.items.find(item => item.id === dragged);
+                  if (source && drop?.id === entry.id) void move(source, { target_id: entry.id, place: drop.place });
+                  else { setDragged(null); setDrop(null); }
+                }}>
                 <span className="mileage-trip-date">
                   <strong title={day?.weekdayName}>{day ? `${day.weekday} ${day.date.slice(0, 5)}` : entry.day}</strong>
                   <small>{clock.format(new Date(entry.start_at))}{entry.end_at ? `–${clock.format(new Date(entry.end_at))}` : ""}</small>
@@ -218,10 +269,23 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
                     {entry.corrected && <span className="ledger-badge">Skorygowany</span>}
                     {entry.excluded && <span className="ledger-badge is-muted" title={entry.excluded.reason ?? ""}>Wyłączony{entry.excluded.reason ? `: ${entry.excluded.reason}` : ""}</span>}
                     {!entry.excluded && entry.missing.map(key => <span key={key} className="ledger-badge is-warning">{MISSING_LABELS[key]}</span>)}
+                    {continuity?.state === "warning" && <span className="ledger-badge is-danger">Niespójność z poprzednią trasą</span>}
+                    {continuity?.state === "unknown" && <span className="ledger-badge is-muted">Ciągłość do sprawdzenia</span>}
                   </span>
+                  {continuity?.state === "warning" && <small className="ledger-continuity is-danger">{continuity.warnings.join(" ")}</small>}
+                  {continuity?.state === "unknown" && <small className="ledger-continuity">{continuity.unknown.join(" ")}</small>}
                 </span>
                 <strong className={`mileage-trip-distance${entry.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(entry.distance_km)}</strong>
                 <span className="ledger-actions">
+                  {movable && <span className="ledger-move" role="group" aria-label={`Kolejność wpisu ${label}`}>
+                    <GripVertical size={16} aria-hidden="true" className="ledger-grip" />
+                    <button className="button button-secondary" type="button" disabled={!canMove || first}
+                      aria-label={`Przenieś wyżej: ${label}`} onClick={() => void move(entry, { step: -1 })}>
+                      <ArrowUp size={14} aria-hidden="true" /> Wyżej</button>
+                    <button className="button button-secondary" type="button" disabled={!canMove || last}
+                      aria-label={`Przenieś niżej: ${label}`} onClick={() => void move(entry, { step: 1 })}>
+                      <ArrowDown size={14} aria-hidden="true" /> Niżej</button>
+                  </span>}
                   <button className="button button-secondary" type="button" disabled={dirty}
                     onClick={() => { setExcluding(null); setNotice(""); setEditedEntry(entry); setEditing(entry.id); }}>
                     {canEdit && !entry.excluded ? "Edytuj" : "Szczegóły"}</button>

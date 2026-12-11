@@ -130,6 +130,7 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
             "distance_km",
             "excluded",
             "excluded_reason",
+            "position",
         }
     ),
     "user_account": frozenset(

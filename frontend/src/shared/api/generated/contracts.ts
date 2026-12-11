@@ -66,8 +66,9 @@ export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type"
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
-export type LedgerEntry = { "id": string; "origin": "webfleet" | "manual"; "day": string; "start_at": string; "end_at": string | null; "start_label": string | null; "end_label": string | null; "distance_km": number | null; "source": { "start_address": string | null; "end_address": string | null; "distance_km": number | null; } | null; "corrected": boolean; "driver": { "id": string; "display_name": string; "active": boolean; } | null; "purpose": string | null; "description": string | null; "excluded": { "at": string; "reason": string | null; "by": string | null; } | null; "missing": Array<"driver" | "purpose" | "distance">; "complete": boolean; "vehicle": { "id": string; "name": string; "license_plate": string | null; "photo_version": number; "archived": boolean; }; "version": number; "updated_at": string | null; "updated_by": string | null; };
-export type Ledger = { "items": Array<LedgerEntry>; "total": number; "page": number; "page_size": number; "month": string; "summary": { "trips": number; "complete_km": number; "missing_driver": number; "missing_purpose": number; "missing_distance": number; "excluded": number; }; };
+export type LedgerEntry = { "id": string; "origin": "webfleet" | "manual"; "day": string; "start_at": string; "end_at": string | null; "start_label": string | null; "end_label": string | null; "distance_km": number | null; "source": { "start_address": string | null; "end_address": string | null; "distance_km": number | null; } | null; "corrected": boolean; "driver": { "id": string; "display_name": string; "active": boolean; } | null; "purpose": string | null; "description": string | null; "excluded": { "at": string; "reason": string | null; "by": string | null; } | null; "missing": Array<"driver" | "purpose" | "distance">; "complete": boolean; "vehicle": { "id": string; "name": string; "license_plate": string | null; "photo_version": number; "archived": boolean; }; "version": number; "updated_at": string | null; "updated_by": string | null; "continuity": { "state": "first" | "ok" | "warning" | "unknown"; "previous_id": string | null; "warnings": Array<string>; "unknown": Array<string>; } | null; };
+export type Ledger = { "items": Array<LedgerEntry>; "total": number; "page": number; "page_size": number; "month": string; "summary": { "trips": number; "complete_km": number; "missing_driver": number; "missing_purpose": number; "missing_distance": number; "excluded": number; }; "order": LedgerOrder | null; };
+export type LedgerOrder = { "vehicle_id": string; "month"?: string; "version": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -90,6 +91,7 @@ export type Responses = {
   "GET /trips": TripList;
   "GET /trips/mileage": MileagePeriod;
   "GET /trips/ledger": Ledger;
+  "POST /trips/ledger/order": LedgerOrder;
   "POST /trips/manual": LedgerEntry;
   "PATCH /trips/{id}/entry": LedgerEntry;
   "POST /trips/{id}/exclude": LedgerEntry;

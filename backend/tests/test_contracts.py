@@ -376,6 +376,21 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         json={"version": excluded["version"]},
     )
     check("GET", "/trips/{id}/entry", f"/trips/{manual['id']}/entry")
+    # SCRUM-72: one vehicle-month with an order version, then one keyboard step.
+    vehicle_ledger = check("GET", "/trips/ledger", params={"month": day[:7], "vehicle_id": vehicle})
+    listed = [item["id"] for item in vehicle_ledger["items"]]
+    assert manual["id"] in listed and len(listed) >= 2
+    check(
+        "POST",
+        "/trips/ledger/order",
+        json={
+            "vehicle_id": vehicle,
+            "month": day[:7],
+            "version": vehicle_ledger["order"]["version"],
+            "trip_id": listed[-1],
+            "step": -1,
+        },
+    )
     assert detail["annotation"]["updated_at"] is None and detail["geometry"] is None
     check(
         "PATCH",

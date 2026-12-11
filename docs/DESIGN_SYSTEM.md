@@ -655,6 +655,18 @@ linku nie ma. Edytor wpisu stoi obok listy (pod nią na telefonie); dla WEBFLEET
 data, godziny i pojazd są tylko do odczytu, a pod polami widać wartości źródła.
 Wyłączenie wymaga powodu i jest odwracalne. To widok strony, bez nowych widgetów.
 
+### Kolejność tras i ciągłość — SCRUM-72
+
+Kolejność jest wspólna dla pojazdu i miesiąca, zapisana po trwałych ID; na start
+chronologiczna. Przesuwanie działa tylko dla edytora, przy wybranym pojeździe,
+sortowaniu „Kolejność” i widoku aktywnych wpisów; w innych przypadkach nagłówek
+listy mówi dlaczego. Przeciąganie ma zawsze alternatywę klawiaturową: przyciski
+„Wyżej”/„Niżej” z pełną nazwą wpisu w `aria-label`. Miejsce upuszczenia pokazuje
+linia w kolorze `--accent`. Niespójność z poprzednią trasą (czas lub miejsce) to
+odznaka i opis w tonie `--danger`; brak danych do porównania to neutralne
+„Ciągłość do sprawdzenia”, nigdy fałszywe „OK”. Reguła miejsc (wielkość liter,
+akcenty spacji, interpunkcja) jest tymczasowa do decyzji PO.
+
 ### Czytelne przestrzenie i kolejność floty — SCRUM-188
 
 Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni
