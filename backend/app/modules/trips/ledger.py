@@ -32,6 +32,7 @@ from app.modules.trips.order import (
     continuity_map,
     effective_columns,
     last_active,
+    last_before,
     month_rows,
     ordered_month,
     stored_orders,
@@ -490,9 +491,14 @@ def _page_continuity(
         prior = ordered_month(session, source, prior_month, prior_lower, prior_upper, vehicle_ids)
     except ApiError:
         prior = {}
+    # The previous month keeps its saved order; after a longer break (no active entry in
+    # it) the latest active entry of any earlier month is the neighbour.
+    gaps = {vehicle for vehicle in ordered if last_active(prior.get(vehicle, [])) is None}
+    earlier = last_before(session, source, lower, gaps) if gaps else {}
     result: dict = {}
     for vehicle, rows in ordered.items():
-        result.update(continuity_map(rows, last_active(prior.get(vehicle, []))))
+        before = last_active(prior.get(vehicle, [])) or earlier.get(vehicle)
+        result.update(continuity_map(rows, before))
     return result
 
 
@@ -544,6 +550,11 @@ def move_entry(body: OrderMove, request: Request, session: SessionDep, user: Edi
     moving = items[old_index]
     if moving.excluded:
         raise ApiError(409, "ENTRY_EXCLUDED", "Wyłączony wpis zachowuje swoje miejsce")
+    if body.target_id is not None and items[ids.index(body.target_id)].excluded:
+        # Excluded entries are hidden from the active list, so they are never a drop target.
+        raise ApiError(
+            409, "ENTRY_EXCLUDED", "Nie można przenieść wpisu względem wyłączonego wpisu"
+        )
     if body.step is not None:
         active = [index for index, row in enumerate(items) if not row.excluded]
         position = active.index(old_index) + body.step

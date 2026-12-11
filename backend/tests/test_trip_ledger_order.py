@@ -383,3 +383,166 @@ def test_migration_downgrades_refuse_to_drop_mileage_log_data(tmp_path):
         assert session.get(Trip, trip_id) is not None
         assert session.scalar(select(TripLedgerOrder)) is not None
     engine.dispose()
+
+
+def _reference_order(chronological, stored):
+    """The former O(n^2) placement, kept as the specification of apply_order."""
+    by_id = {str(row.id): row for row in chronological}
+    result = []
+    for ident in stored:
+        row = by_id.pop(str(ident), None)
+        if row is not None:
+            result.append(row)
+    for row in chronological:
+        if str(row.id) not in by_id:
+            continue
+        position = 0
+        for index, placed in enumerate(result):
+            if placed.start_at <= row.start_at:
+                position = index + 1
+        result.insert(position, row)
+    return result
+
+
+def _rows(count, seed_value):
+    import random
+    from datetime import timedelta
+
+    from app.modules.trips.order import OrderRow
+
+    rng = random.Random(seed_value)
+    base = datetime(2026, 11, 1, tzinfo=UTC)
+    rows = [
+        OrderRow(
+            id=uuid4(),
+            vehicle_id=UUID(int=1),
+            start_at=base + timedelta(minutes=rng.randrange(0, 40000)),
+            start_known=True,
+            end_at=None,
+            start_label=None,
+            end_label=None,
+            excluded=False,
+        )
+        for _ in range(count)
+    ]
+    return sorted(rows, key=lambda row: (row.start_at, row.id)), rng
+
+
+def test_review_apply_order_matches_the_reference_and_scales():
+    """Review of #296: same placement as before, without the quadratic scan."""
+    import time
+
+    from app.modules.trips.order import apply_order
+
+    for seed_value in range(40):
+        rows, rng = _rows(60, seed_value)
+        saved = rng.sample(rows, rng.randrange(0, 60))
+        stored = [str(row.id) for row in saved] + [str(uuid4())]  # plus a vanished id
+        assert apply_order(rows, stored) == _reference_order(rows, stored), seed_value
+
+    # A large month: 20 000 entries, half of them saved in a custom order.
+    rows, rng = _rows(20_000, 7)
+    saved = rng.sample(rows, 10_000)
+    started = time.perf_counter()
+    result = apply_order(rows, [str(row.id) for row in saved])
+    elapsed = time.perf_counter() - started
+    assert len(result) == 20_000 and len({row.id for row in result}) == 20_000
+    assert elapsed < 1.0, f"apply_order took {elapsed:.2f}s"
+
+
+def test_review_large_month_order_view_stays_bounded(logged_in):
+    """Benchmark: 40 vehicles x 50 trips with a saved order, paged order sort."""
+    import time
+    from datetime import timedelta
+
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        vehicles = [
+            Vehicle(source_account=source, external_uid=f"bench-{i}", name=f"Bench {i:02d}")
+            for i in range(40)
+        ]
+        session.add_all(vehicles)
+        session.flush()
+        for vehicle in vehicles:
+            trips = [
+                Trip(
+                    vehicle_id=vehicle.id,
+                    external_uid=f"bench-{vehicle.id}-{n}",
+                    start_at=datetime(2026, 11, 1, tzinfo=UTC) + timedelta(hours=n * 13),
+                )
+                for n in range(50)
+            ]
+            session.add_all(trips)
+            session.flush()
+            session.add(
+                TripLedgerOrder(
+                    vehicle_id=vehicle.id,
+                    month=MONTH,
+                    trip_ids=[str(trip.id) for trip in reversed(trips[:25])],
+                    version=1,
+                    updated_at=datetime.now(UTC),
+                )
+            )
+        session.commit()
+    started = time.perf_counter()
+    data = ledger(client, page=40, page_size=25)
+    elapsed = time.perf_counter() - started
+    assert data["total"] == 2000 and len(data["items"]) == 25
+    assert elapsed < 5.0, f"order view took {elapsed:.2f}s"
+
+
+def test_review_continuity_after_a_month_without_trips_and_excluded_target(logged_in):
+    """Review of #296: the neighbour is the latest earlier entry; excluded is no target."""
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        car = Vehicle(source_account=source, external_uid="gap", name="Przerwa")
+        session.add(car)
+        session.flush()
+        january = Trip(
+            vehicle_id=car.id,
+            external_uid="gap-jan",
+            start_at=datetime(2026, 1, 20, 8, 0, tzinfo=UTC),
+            end_at=datetime(2026, 1, 20, 9, 0, tzinfo=UTC),
+            end_address="Magazyn",
+        )
+        march = [
+            Trip(
+                vehicle_id=car.id,
+                external_uid=f"gap-mar-{n}",
+                start_at=datetime(2026, 3, 3 + n, 8, 0, tzinfo=UTC),
+                end_at=datetime(2026, 3, 3 + n, 9, 0, tzinfo=UTC),
+                start_address="Baza" if n == 0 else "Magazyn",
+                end_address="Magazyn",
+            )
+            for n in range(3)
+        ]
+        session.add_all([january, *march])
+        session.commit()
+        car_id, january_id, march_ids = str(car.id), str(january.id), [str(t.id) for t in march]
+    data = ledger(client, month="2026-03", vehicle_id=car_id)
+    first = next(item for item in data["items"] if item["id"] == march_ids[0])
+    # No February trips: the March start is compared with the January end.
+    assert first["continuity"]["previous_id"] == january_id
+    assert first["continuity"]["state"] == "warning"
+
+    excluded = client.post(
+        f"/api/v1/trips/{march_ids[2]}/exclude",
+        headers=ORIGIN,
+        json={"version": 1, "reason": "Prywatny"},
+    )
+    assert excluded.status_code == 200
+    blocked = client.post(
+        ORDER,
+        headers=ORIGIN,
+        json={
+            "vehicle_id": car_id,
+            "month": "2026-03",
+            "version": 0,
+            "trip_id": march_ids[0],
+            "target_id": march_ids[2],
+            "place": "after",
+        },
+    )
+    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "ENTRY_EXCLUDED"

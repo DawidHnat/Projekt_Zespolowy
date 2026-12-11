@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import and_, case, select
+from sqlalchemy import and_, case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.models import Vehicle
@@ -99,22 +99,37 @@ def month_rows(
 
 
 def apply_order(chronological: list[OrderRow], stored: list[str] | None) -> list[OrderRow]:
+    """Saved order plus the missing rows, each after the last row that started no later.
+
+    O(n log n): rows are added in time order, and the last qualifying position never moves
+    backwards (the set of rows that started no later only grows, and an inserted row
+    qualifies for every later one), so one sweep over the saved rows sorted by start
+    places every missing row into a bucket after a saved row.
+    """
     if not stored:
         return list(chronological)
     by_id = {str(row.id): row for row in chronological}
-    result: list[OrderRow] = []
+    saved: list[OrderRow] = []
     for ident in stored:
         row = by_id.pop(str(ident), None)
         if row is not None:
-            result.append(row)
+            saved.append(row)
+    if not by_id:
+        return saved
+    by_start = sorted(range(len(saved)), key=lambda index: saved[index].start_at)
+    buckets: dict[int, list[OrderRow]] = {}
+    cursor, last = 0, -1
     for row in chronological:
         if str(row.id) not in by_id:
             continue
-        position = 0
-        for index, placed in enumerate(result):
-            if placed.start_at <= row.start_at:
-                position = index + 1
-        result.insert(position, row)
+        while cursor < len(by_start) and saved[by_start[cursor]].start_at <= row.start_at:
+            last = max(last, by_start[cursor])
+            cursor += 1
+        buckets.setdefault(last, []).append(row)
+    result = list(buckets.get(-1, []))
+    for index, row in enumerate(saved):
+        result.append(row)
+        result.extend(buckets.get(index, []))
     return result
 
 
@@ -199,6 +214,58 @@ def continuity_map(ordered: list[OrderRow], before: OrderRow | None = None) -> d
         result[row.id] = continuity(previous, row)
         previous = row
     return result
+
+
+def last_before(session: Session, source: str, lower, vehicle_ids) -> dict[UUID, OrderRow]:
+    """Latest active entry of each vehicle that started before `lower` (any earlier month)."""
+    _, start_label, end_label = effective_columns()
+    latest = (
+        select(Trip.vehicle_id, func.max(Trip.start_at).label("start_at"))
+        .join(Vehicle, Vehicle.id == Trip.vehicle_id)
+        .outerjoin(TripAnnotation, TripAnnotation.trip_id == Trip.id)
+        .where(
+            Vehicle.source_account == source,
+            Trip.vehicle_id.in_(list(vehicle_ids)),
+            Trip.start_at < lower,
+            Trip.withdrawn_at.is_(None),
+            TripAnnotation.excluded_at.is_(None),
+        )
+        .group_by(Trip.vehicle_id)
+        .subquery()
+    )
+    rows = session.execute(
+        select(
+            Trip.id,
+            Trip.vehicle_id,
+            Trip.start_at,
+            Trip.end_at,
+            Trip.start_time_known,
+            start_label,
+            end_label,
+        )
+        .join(
+            latest, (latest.c.vehicle_id == Trip.vehicle_id) & (latest.c.start_at == Trip.start_at)
+        )
+        .outerjoin(TripAnnotation, TripAnnotation.trip_id == Trip.id)
+        .where(Trip.withdrawn_at.is_(None), TripAnnotation.excluded_at.is_(None))
+        .order_by(Trip.vehicle_id, Trip.id)
+    )
+    found: dict[UUID, OrderRow] = {}
+    for row in rows:
+        found.setdefault(
+            row[1],
+            OrderRow(
+                id=row[0],
+                vehicle_id=row[1],
+                start_at=aware(row[2]),
+                end_at=aware(row[3]) if row[3] else None,
+                start_known=bool(row[4]),
+                start_label=row[5],
+                end_label=row[6],
+                excluded=False,
+            ),
+        )
+    return found
 
 
 def last_active(ordered: list[OrderRow]) -> OrderRow | None:
