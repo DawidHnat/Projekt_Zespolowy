@@ -1,4 +1,4 @@
-# SCRUM-202 — zatwierdzony magazyn i ClamAV
+# SCRUM-214 — ClamAV i prywatny volume (przyrost SCRUM-202)
 
 11.12.2026 właściciel zatwierdził w rozmowie uruchomienie lokalnego ClamAV i trwałego prywatnego magazynu na VPS. Usługa używa istniejącego VPS; nie aktywuje zewnętrznego płatnego API. Wdrożenie przez PR/review i dotychczasowe CI/CD.
 
@@ -27,3 +27,5 @@ Rollback do poprzedniego wydania wyłącza nowe zapisy, ale nie usuwa wolumenów
 - Rzeczywisty klient INSTREAM uruchomiony w istniejącym kontenerze API: syntetyczny czysty plik → clean; standardowa sygnatura testowa EICAR → rejected. Pliki tymczasowe automatycznie usunięto; nie testowano danych klientów.
 - Pełny compose przeszedł docker compose config --quiet z konfiguracją VPS. Działające API nie zostało przełączone na kod gałęzi. Aktywacja zapisu i test w widoku Pojazdy oczekują na review, merge i wdrożenie tej zmiany oraz poprawki Safari PR #307.
 - Odbiornik /usr/local/sbin/fleet-flow-deploy jest instalowany osobno: po review należy zaktualizować go z zatwierdzonego commita według infra/deploy/README.md. Samo opublikowanie zmiany deploy.sh nie aktualizuje zainstalowanego odbiornika.
+
+Ten przyrost nie zamyka SCRUM-202. Szyfrowanie danych w spoczynku, retencja/usuwanie według decyzji SCRUM-198/94, threat model całego przepływu PDF/obrazów i odbiór spójnego backup/restore SCRUM-84 pozostają otwarte. Samo podłączenie skanera i volume nie potwierdza pełnego dopuszczenia produkcyjnych dokumentów.
