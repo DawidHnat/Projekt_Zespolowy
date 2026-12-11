@@ -66,6 +66,7 @@ export function DeadlineCenter() {
       Wspólna kolejka zespołu. Pilne: badanie do {data?.thresholds.inspection_urgent_days ?? 7} dni,
       OC do {data?.thresholds.insurance_urgent_days ?? 14} dni; ostrzeżenie od {data?.thresholds.soon_days ?? 30} dni
       przed terminem. Odczyt zapisuje się tylko dla Ciebie i nie rozwiązuje sprawy.
+      Kafelki liczą otwarte alerty w wybranych filtrach (pojazd, typ, pilność, odczyt), na wszystkich stronach.
     </p>
 
     <div className="deadline-overview">

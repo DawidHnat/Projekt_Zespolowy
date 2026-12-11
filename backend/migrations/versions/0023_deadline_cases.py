@@ -3,19 +3,22 @@
 import sqlalchemy as sa
 from alembic import op
 
+from app.core.check_lists import change_check_values
+
 revision = "0023_deadline_cases"
 down_revision = "0022_merge_trip_dict_oil_email"
 branch_labels = None
 depends_on = None
 
 ENTITY_TYPES_BEFORE = (
-    "entity_type IN ('vehicle', 'vehicle_odometer', 'vehicle_document', "
-    "'driver', 'driver_assignment', 'trip_annotation', 'user_account', 'user_session')"
-)
-ENTITY_TYPES_AFTER = (
-    "entity_type IN ('vehicle', 'vehicle_odometer', 'vehicle_document', "
-    "'driver', 'driver_assignment', 'trip_annotation', 'user_account', 'user_session', "
-    "'deadline_case')"
+    "vehicle",
+    "vehicle_odometer",
+    "vehicle_document",
+    "driver",
+    "driver_assignment",
+    "trip_annotation",
+    "user_account",
+    "user_session",
 )
 
 
@@ -61,36 +64,37 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["user_id"], ["users.id"]),
         sa.PrimaryKeyConstraint("case_id", "user_id"),
     )
-    # The append-only audit log accepts the new entity; existing rows are unchanged.
-    op.drop_constraint("ck_audit_events_entity_type", "audit_events", type_="check")
-    op.create_check_constraint("ck_audit_events_entity_type", "audit_events", ENTITY_TYPES_AFTER)
-    # Personal tiles of the alert centre are an account preference module. 'fuel-cards'
-    # is allowed too: on a database that already has the fuel registry (its migration on
-    # a parallel branch), existing rows of that module must keep passing the check.
-    op.drop_constraint("ck_account_preferences_module", "account_preferences", type_="check")
-    op.create_check_constraint(
-        "ck_account_preferences_module",
+    # Parallel branches extend the same CHECKs (SCRUM-92 audit type, SCRUM-43 module):
+    # add only this branch's value to whatever the database already allows.
+    change_check_values(
+        "audit_events",
+        "ck_audit_events_entity_type",
+        "entity_type",
+        add=("deadline_case",),
+        fallback=ENTITY_TYPES_BEFORE,
+    )
+    change_check_values(
         "account_preferences",
-        "module IN ('dashboard', 'vehicles', 'fuel-cards', 'alerts')",
+        "ck_account_preferences_module",
+        "module",
+        add=("alerts",),
+        fallback=("dashboard", "vehicles"),
     )
 
 
 def downgrade() -> None:
     op.execute("DELETE FROM account_preferences WHERE module = 'alerts'")
-    op.drop_constraint("ck_account_preferences_module", "account_preferences", type_="check")
-    op.create_check_constraint(
-        "ck_account_preferences_module",
-        "account_preferences",
-        "module IN ('dashboard', 'vehicles', 'fuel-cards')",
+    change_check_values(
+        "account_preferences", "ck_account_preferences_module", "module", remove=("alerts",)
     )
-    op.drop_constraint("ck_audit_events_entity_type", "audit_events", type_="check")
-    # Audit rows are append-only, so earlier deadline_case events stay; the old rule then
-    # applies to new rows only.
-    op.create_check_constraint(
-        "ck_audit_events_entity_type",
+    # Audit rows are append-only, so earlier deadline_case events stay; the narrower rule
+    # then applies to new rows only.
+    change_check_values(
         "audit_events",
-        ENTITY_TYPES_BEFORE,
-        postgresql_not_valid=True,
+        "ck_audit_events_entity_type",
+        "entity_type",
+        remove=("deadline_case",),
+        not_valid=True,
     )
     op.drop_table("deadline_case_receipts")
     op.drop_index("ix_deadline_cases_source_state", table_name="deadline_cases")

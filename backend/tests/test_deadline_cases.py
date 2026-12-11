@@ -86,8 +86,8 @@ def test_cases_follow_thresholds_and_are_not_duplicated(logged_in):
 
     filtered = client.get(DEADLINES, params={"kind": "insurance", "urgency": "today"}).json()
     assert [i["vehicle"]["id"] for i in filtered["items"]] == [late]
-    # Counters cover the whole filtered range of active cases, not only the urgency filter.
-    assert filtered["summary"]["open"] == 2
+    # Counters cover the open cases of the same filters (kind and urgency), on all pages.
+    assert filtered["summary"]["open"] == 1
     searched = client.get(DEADLINES, params={"q": "b2", "page_size": 1}).json()
     assert searched["total"] == 2 and len(searched["items"]) == 1
 
@@ -560,3 +560,40 @@ def test_state_change_refreshes_a_case_loaded_before_its_lock(logged_in):
     with app.state.sessions() as session:
         stored = session.get(DeadlineCase, UUID(case["id"]))
         assert stored.resolution == "date_changed" and stored.version == 2
+
+
+def test_review_counters_follow_filters_and_a_cleared_date_does_not_escalate(logged_in):
+    """Review of #290: tiles count the filtered open cases; no reminder without a date."""
+    from app.modules.analytics.deadlines import sync_source_cases
+
+    app, client = logged_in
+    day = today()
+    late = add_vehicle(app, "Licznik LA", inspection=day - timedelta(days=2))
+    soon = add_vehicle(app, "Licznik SO", insurance=day + timedelta(days=20))
+    everything = client.get(DEADLINES).json()["summary"]
+    assert everything["open"] == 2 and everything["overdue"] == 1
+    overdue = client.get(DEADLINES, params={"urgency": "overdue"}).json()["summary"]
+    assert overdue["open"] == 1 and overdue["overdue"] == 1
+    one = by_vehicle(client.get(DEADLINES).json()["items"], late, "inspection")
+    client.patch(f"{DEADLINES}/{one['id']}/receipt", headers=ORIGIN, json={"read": True})
+    unread = client.get(DEADLINES, params={"read": "false"}).json()["summary"]
+    assert unread["open"] == 1 and unread["overdue"] == 0
+
+    # The insurance date of "soon" is cleared while its case is a warning...
+    docs = f"/api/v1/fleet/vehicles/{soon}/documents"
+    version = client.get(docs).json()["card_version"]
+    cleared = client.patch(
+        f"{docs}/dates",
+        headers=ORIGIN,
+        json={"insurance_due_on": None, "card_version": version},
+    )
+    assert cleared.status_code == 200
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        case = session.scalar(select(DeadlineCase).where(DeadlineCase.vehicle_id == UUID(soon)))
+        assert case.state == "open" and case.notified_severity == "warning"
+        # ...and later the old date would be urgent: no new reminder is queued.
+        sync_source_cases(session, source, now=datetime.now(UTC) + timedelta(days=10))
+        session.commit()
+        case = session.scalar(select(DeadlineCase).where(DeadlineCase.vehicle_id == UUID(soon)))
+        assert case.notified_severity == "warning"

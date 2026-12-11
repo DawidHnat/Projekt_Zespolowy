@@ -251,6 +251,9 @@ def sync_vehicle_cases(
                 _resolve_by_date(session, item, current, now, actor_id, request)
             elif (
                 not vehicle.archived
+                # A cleared card date keeps the case open but sends no new reminders:
+                # there is no current deadline to escalate (PO to confirm).
+                and current is not None
                 and severity_of(urgency_of(kind, item.due_on, today)) == "urgent"
                 and item.notified_severity != "urgent"
             ):
@@ -454,12 +457,21 @@ def list_cases(
     rows = session.execute(query.order_by(*order).offset((page - 1) * page_size).limit(page_size))
     items = [_payload(item, vehicle, name, read_at, today) for item, vehicle, name, read_at in rows]
 
-    # Counters cover the whole filtered range of active cases (not only this page, and
-    # independent of the state/urgency filter), so moving a case to "todo" keeps it open.
+    # Counters cover the open cases of the same filters (vehicle, kind, search, urgency,
+    # read), across all pages. They always count open work: with a "done"/"closed"/"all"
+    # state filter they show the open cases of that range, with "open"/"todo" only those.
     level_col = level.label("level")
-    active_rows = (
-        joined.add_columns(level_col).where(DeadlineCase.state.in_(ACTIVE_STATES)).subquery()
-    )
+    counted_states = (state,) if state in ACTIVE_STATES else ACTIVE_STATES
+    counted = joined.add_columns(level_col).where(DeadlineCase.state.in_(counted_states))
+    if urgency:
+        counted = counted.where(level == urgency)
+    if read is not None:
+        counted = counted.where(
+            DeadlineCaseReceipt.read_at.is_not(None)
+            if read
+            else DeadlineCaseReceipt.read_at.is_(None)
+        )
+    active_rows = counted.subquery()
     c = active_rows.c
     summary_row = session.execute(
         select(
