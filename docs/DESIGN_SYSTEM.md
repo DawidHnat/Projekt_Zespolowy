@@ -744,3 +744,9 @@ brak danych i ma dostępny opis. Techniczne typy WEBFLEET mają polskie
 etykiety, a niepoprawne nazwy zastępcze źródła nie są pokazywane jako nazwa
 pojazdu. Prezentacja nie zmienia zapisanych wartości. Akcja edycji znajduje
 się nad danymi. Siatka edycji ma najwyżej dwie kolumny.
+
+Rejestr kart paliwowych na profilu compact utrzymuje wyszukiwanie i status
+nad listą. Pozostałe filtry są w natywnym `details` z etykietą „Filtry dodatkowe”
+i licznikiem aktywnych ustawień; zwinięcie nie resetuje filtrów. Panel używa
+`--surface`, `--border` i `--radius-card`. Historia przypisań nie pokazuje
+poprzedniej strony po nieudanym odczycie kolejnej.

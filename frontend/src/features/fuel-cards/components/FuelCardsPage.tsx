@@ -93,8 +93,6 @@ export function FuelCardsPage() {
           expired,
         }))
           if (value !== "") params.set(key, value);
-        // Empty archived means all records; the API otherwise defaults to current cards.
-        if (archived === "") params.set("archived", "");
         try {
           const [cards, meta] = await Promise.all([
             api<FuelCardList>(`/fuel-cards?${params}`, { signal }),
@@ -163,6 +161,90 @@ export function FuelCardsPage() {
     setter(value);
     setPage(1);
   };
+  const activeAdvancedFilters = [
+    operator, kind, assigned, expired,
+    archived !== "false" ? archived : "",
+    sort !== "newest" ? sort : "",
+  ].filter(Boolean).length;
+  const advancedFilters = <>
+    <label>
+      Operator
+      <select
+        aria-label="Operator"
+        value={operator}
+        onChange={(event) => filter(setOperator, event.target.value)}
+      >
+        <option value="">Wszyscy</option>
+        {operators.items.map((value) => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+    </label>
+    <label>
+      Rodzaj
+      <select
+        aria-label="Rodzaj"
+        value={kind}
+        onChange={(event) => filter(setKind, event.target.value)}
+      >
+        <option value="">Wszystkie</option>
+        {Object.entries(kindLabels).map(([id, name]) => (
+          <option key={id} value={id}>
+            {name}
+          </option>
+        ))}
+      </select>
+    </label>
+    <label>
+      Przypisanie
+      <select
+        aria-label="Przypisanie"
+        value={assigned}
+        onChange={(event) => filter(setAssigned, event.target.value)}
+      >
+        <option value="">Wszystkie</option>
+        <option value="true">Przypisane do pojazdu</option>
+        <option value="false">Nieprzypisane do pojazdu</option>
+      </select>
+    </label>
+    <label>
+      Archiwum
+      <select
+        aria-label="Archiwum"
+        value={archived}
+        onChange={(event) => filter(setArchived, event.target.value)}
+      >
+        <option value="false">Bieżące</option>
+        <option value="true">Archiwalne</option>
+      </select>
+    </label>
+    <label>
+      Ważność
+      <select
+        aria-label="Ważność"
+        value={expired}
+        onChange={(event) => filter(setExpired, event.target.value)}
+      >
+        <option value="">Wszystkie</option>
+        <option value="true">Wygasłe</option>
+        <option value="false">Niewygasłe lub bez daty</option>
+      </select>
+    </label>
+    <label>
+      Sortowanie kart
+      <select
+        aria-label="Sortowanie kart"
+        value={sort}
+        onChange={(event) => filter(setSort, event.target.value)}
+      >
+        <option value="newest">Najnowsze</option>
+        <option value="oldest">Najstarsze</option>
+        <option value="expiry-asc">Najbliższa ważność</option>
+        <option value="expiry-desc">Najdalsza ważność</option>
+        <option value="custom">Własna kolejność</option>
+      </select>
+    </label>
+  </>;
   return (
     <div className="fuel-page">
       <WidgetFrame title="Rejestr kart paliwowych" icon={CreditCard}>
@@ -306,7 +388,7 @@ export function FuelCardsPage() {
             </p>
           </fieldset>
         )}
-        <div className="fuel-controls">
+        <div className="fuel-controls fuel-primary-controls">
           <label>
             Szukaj kart
             <input
@@ -315,19 +397,6 @@ export function FuelCardsPage() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
-          </label>
-          <label>
-            Operator
-            <select
-              aria-label="Operator"
-              value={operator}
-              onChange={(event) => filter(setOperator, event.target.value)}
-            >
-              <option value="">Wszyscy</option>
-              {operators.items.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
           </label>
           <label>
             Status
@@ -344,71 +413,13 @@ export function FuelCardsPage() {
               ))}
             </select>
           </label>
-          <label>
-            Rodzaj
-            <select
-              aria-label="Rodzaj"
-              value={kind}
-              onChange={(event) => filter(setKind, event.target.value)}
-            >
-              <option value="">Wszystkie</option>
-              {Object.entries(kindLabels).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Przypisanie
-            <select
-              aria-label="Przypisanie"
-              value={assigned}
-              onChange={(event) => filter(setAssigned, event.target.value)}
-            >
-              <option value="">Wszystkie</option>
-              <option value="true">Przypisane do pojazdu</option>
-              <option value="false">Nieprzypisane do pojazdu</option>
-            </select>
-          </label>
-          <label>
-            Archiwum
-            <select
-              aria-label="Archiwum"
-              value={archived}
-              onChange={(event) => filter(setArchived, event.target.value)}
-            >
-              <option value="false">Bieżące</option>
-              <option value="true">Archiwalne</option>
-            </select>
-          </label>
-          <label>
-            Ważność
-            <select
-              aria-label="Ważność"
-              value={expired}
-              onChange={(event) => filter(setExpired, event.target.value)}
-            >
-              <option value="">Wszystkie</option>
-              <option value="true">Wygasłe</option>
-              <option value="false">Niewygasłe lub bez daty</option>
-            </select>
-          </label>
-          <label>
-            Sortowanie kart
-            <select
-              aria-label="Sortowanie kart"
-              value={sort}
-              onChange={(event) => filter(setSort, event.target.value)}
-            >
-              <option value="newest">Najnowsze</option>
-              <option value="oldest">Najstarsze</option>
-              <option value="expiry-asc">Najbliższa ważność</option>
-              <option value="expiry-desc">Najdalsza ważność</option>
-              <option value="custom">Własna kolejność</option>
-            </select>
-          </label>
         </div>
+        {layout.profile === "compact" ? (
+          <details className="fuel-filter-details">
+            <summary>Filtry dodatkowe{activeAdvancedFilters > 0 && ` (${activeAdvancedFilters})`}</summary>
+            <div className="fuel-controls">{advancedFilters}</div>
+          </details>
+        ) : <div className="fuel-controls">{advancedFilters}</div>}
         {saved && <p role="status">Zapisano kartę paliwową.</p>}
         {loading && <p role="status">Pobieranie kart…</p>}
         {error && (

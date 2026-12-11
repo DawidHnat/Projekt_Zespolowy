@@ -49,6 +49,7 @@ export function FuelCardDialog({
     if (!identity) return;
     const controller = new AbortController();
     setError(null);
+    setHistory(null);
     const tasks = [
       api<FuelCard>(`/fuel-cards/${identity}`, {
         signal: controller.signal,

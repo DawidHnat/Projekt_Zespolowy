@@ -59,3 +59,18 @@ procesu testowego, poza konfiguracją produktu.
 PR jest zależny od SCRUM-192, dalej SCRUM-82 i stosu SCRUM-41. Po scaleniu
 poprzednika należy przestawić bazę na `main`. Wymagane niezależne review
 i zielone CI; implementacja nie stanowi dowodu wdrożenia.
+
+## Poprawki po przeglądzie — 11.12.2026
+
+Zmiana strony historii czyści poprzedni wynik przed odczytem. Po awarii nie
+pokazuje starych wpisów pod numerem nowej strony; ponowienie dotyczy żądanej
+strony. Regresja odtwarza błąd 503 strony 2 i sprawdza skuteczne ponowienie.
+Na telefonie wyszukiwanie i status są nad listą; pozostałe filtry znajdują
+się w natywnym rozwijanym panelu z licznikiem aktywnych ustawień. Zamknięcie
+panelu zachowuje filtry. Pierwsza karta jest dostępna na pierwszym ekranie
+390×844; kontrolki pozostają dostępne z klawiatury.
+
+Walidacja autora (agent na polecenie Jakuba): npm test 111 PASS, build PASS,
+Playwright kart paliwowych 24/24 PASS, desktop/mobile, z axe dla obu motywów
+i materiałów. Dane syntetyczne, bez sekretów w zrzutach. Końcowy SHA i pełne
+CI wskazuje PR #282; wyniki lokalne nie zastępują niezależnego review.

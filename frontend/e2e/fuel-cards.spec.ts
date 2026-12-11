@@ -43,6 +43,11 @@ async function login(page: Page, role = "editor") {
     page.getByRole("button", { name: "Odśwież karty", exact: true }),
   ).toBeEnabled();
 }
+async function openAdvancedFilters(page: Page) {
+  const panel = page.locator(".fuel-filter-details");
+  if (await panel.count() && !await panel.evaluate(node => (node as HTMLDetailsElement).open))
+    await panel.locator("summary").click();
+}
 async function seed(page: Page, identifier = "SYN-CARD", extra = {}) {
   const result = await page.request.post(base, {
     headers: origin,
@@ -187,6 +192,7 @@ test("fuel errors and version conflict preserve draft; archive keeps assignments
   await expect(
     page.getByRole("heading", { name: "Brak kart w tym widoku", exact: true }),
   ).toBeVisible();
+  await openAdvancedFilters(page);
   await page.getByLabel("Archiwum", { exact: true }).selectOption("true");
   await rows(page)
     .getByRole("button", { name: "Edytuj kartę", exact: true })
@@ -419,6 +425,7 @@ test("fuel filters and pagination use real full results and preserve missing exp
     })
     .click();
   await expect(rows(page).getByRole("listitem")).toHaveCount(2);
+  await openAdvancedFilters(page);
   await page.getByLabel("Operator", { exact: true }).selectOption("ORLEN");
   await expect(rows(page).getByRole("listitem")).toHaveCount(1);
   await expect(rows(page)).toContainText("Brak daty ważności");
@@ -427,6 +434,60 @@ test("fuel filters and pagination use real full results and preserve missing exp
   await expect(
     page.getByRole("heading", { name: "Brak kart w tym widoku", exact: true }),
   ).toBeVisible();
+});
+
+test("fuel history removes the previous page after a failed page change and retries the requested page", async ({ page }) => {
+  await login(page);
+  const identity = await seed(page, "SYN-HISTORY-RETRY");
+  let failSecondPage = true;
+  await page.route(`**/fuel-cards/${identity}/assignments?*`, route => {
+    const number = Number(new URL(route.request().url()).searchParams.get("page"));
+    if (number === 2 && failSecondPage) return route.fulfill({ status: 503,
+      json: { error: { code: "UNAVAILABLE", message: "Synthetic unavailable history" } } });
+    return route.fulfill({ json: { items: [{ id: crypto.randomUUID(),
+      vehicle_id: "11111111-1111-4111-8111-111111111111",
+      vehicle_name: `Syntetyczna historia strony ${number}`, license_plate: null,
+      started_at: "2026-01-05T09:00:00Z", ended_at: null, author: "Syntetyczny autor" }],
+      total: 20, page: number, page_size: 10 } });
+  });
+  await page.reload();
+  await rows(page).getByRole("button", { name: "Szczegóły karty", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const history = dialog.getByRole("region", { name: "Historia przypisań", exact: true });
+  await expect(history).toContainText("Syntetyczna historia strony 1");
+  await history.getByRole("button", { name: "Następna strona: Przypisania karty", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(history.getByText("Syntetyczna historia strony 1", { exact: true })).toHaveCount(0);
+  await expect(history.getByRole("navigation")).toHaveCount(0);
+  failSecondPage = false;
+  await dialog.getByRole("button", { name: "Ponów odczyt karty", exact: true }).click();
+  await expect(history).toContainText("Syntetyczna historia strony 2");
+  await expect(history.getByLabel("Strona 2 z 2", { exact: true })).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
+test("fuel mobile shows a card before advanced filters and retains their active count", async ({ page }, info) => {
+  await login(page);
+  await seed(page, "SYN-COMPACT-FILTERS", { operator: "ORLEN" });
+  await page.reload();
+  const first = rows(page).getByRole("listitem").first();
+  await expect(first).toBeVisible();
+  const panel = page.locator(".fuel-filter-details");
+  if (info.project.name === "mobile") {
+    await expect(panel).not.toHaveAttribute("open");
+    await expect(first).toBeInViewport();
+    expect((await first.boundingBox())!.y).toBeLessThan(page.viewportSize()!.height);
+    await panel.locator("summary").focus();
+    await page.keyboard.press("Enter");
+  }
+  await page.getByLabel("Operator", { exact: true }).selectOption("ORLEN");
+  await expect(first).toContainText("ORLEN");
+  if (info.project.name === "mobile") {
+    await expect(panel.locator("summary")).toHaveText("Filtry dodatkowe (1)");
+    await panel.locator("summary").click();
+    await expect(first).toBeInViewport();
+  }
+  await page.screenshot({ path: info.outputPath("fuel-compact-filters.png"), fullPage: true });
 });
 
 // This test never records a screenshot/trace or asserts a secret value while it is visible.
