@@ -13,6 +13,7 @@ from zipfile import BadZipFile, ZipFile
 
 import defusedxml  # noqa: F401 -- required XML protection for openpyxl
 from defusedxml.common import DefusedXmlException
+from defusedxml.ElementTree import iterparse
 from openpyxl import load_workbook
 
 from app.modules.trips.service import WARSAW
@@ -180,6 +181,28 @@ def _parse_row(values, file_number, row_number, year):
     )
 
 
+def _validate_row_indices(archive, entries):
+    # openpyxl expands gaps in row numbers into empty rows. Bound the indices
+    # before its iterator, including sheets that turn out to be helper sheets.
+    for entry in entries:
+        if not (entry.filename.startswith("xl/worksheets/") and entry.filename.endswith(".xml")):
+            continue
+        previous = 0
+        with archive.open(entry) as stream:
+            for _, element in iterparse(stream, events=("end",)):
+                if element.tag == "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}row":
+                    raw = element.get("r", str(previous + 1))
+                    if not raw.isascii() or not raw.isdigit() or len(raw) > 10:
+                        raise ReportError("INVALID_WORKBOOK")
+                    index = int(raw)
+                    if index > MAX_ROWS + 1:
+                        raise ReportError("IMPORT_LIMIT")
+                    if index <= previous:
+                        raise ReportError("INVALID_WORKBOOK")
+                    previous = index
+                element.clear()
+
+
 def read_reports(contents: list[bytes], *, year: int = 2026) -> ParsedReport:
     if year != 2026:
         raise ReportError("ONLY_2026_ALLOWED")
@@ -198,6 +221,7 @@ def read_reports(contents: list[bytes], *, year: int = 2026) -> ParsedReport:
                     raise ReportError("IMPORT_LIMIT")
                 if any(i.flag_bits & 1 or "vbaproject" in i.filename.lower() for i in entries):
                     raise ReportError("UNSUPPORTED_WORKBOOK")
+                _validate_row_indices(archive, entries)
             workbook = load_workbook(
                 BytesIO(content), read_only=True, data_only=False, keep_links=False
             )

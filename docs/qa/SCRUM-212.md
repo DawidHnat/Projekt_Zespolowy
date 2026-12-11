@@ -29,6 +29,9 @@ Czas rozpoczęcia/zakończenia, Czas jazdy [h], Drogomierz rozpoczęcia/zakończ
 pomocnicze są ignorowane; dwa pasujące arkusze są błędem. Limity: 20 plików,
 5 MB na plik, 20 MB całej partii, 50 000 wierszy, 1000 elementów i 30 MB po
 rozpakowaniu pojedynczego XLSX. Czytnik działa read-only z defusedxml.
+Indeksy wierszy w XML są sprawdzane przed iteracją, także w arkuszach
+pomocniczych: rosną ściśle i nie przekraczają 50 001 (nagłówek + limit danych).
+Chroni to przed rozwijaniem ogromnych przerw między wierszami do pustych komórek.
 
 Data pochodzi z wiersza, nie z nazwy pliku. Zapis dotyczy tylko dat rozpoczęcia
 w roku 2026 w Europe/Warsaw. Pozycje innych lat są liczone jako pominięte.
@@ -144,7 +147,7 @@ Chromium Playwright. Wykonanie przez agenta na polecenie Jakuba; nie jest to
 niezależny odbiór Dawida ani Marcela. SHA końcowej wersji wskazuje PR.
 
 - `ruff check .` i `ruff format --check .`: PASS.
-- Pełny `pytest` z `TEST_DATABASE_URL`: 584 PASS, 2 pominięcia istniejących
+- Pełny `pytest` z `TEST_DATABASE_URL`: 586 PASS, 2 pominięcia istniejących
   przypadków, 0 FAIL. Obejmuje migracje upgrade/downgrade/upgrade,
   role operatora, blokadę PostgreSQL i przejęcie przejazdu przez atrapę API
   z zachowaniem UUID oraz ręcznej adnotacji.

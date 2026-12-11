@@ -192,6 +192,23 @@ def test_xml_entities_and_file_limits_are_rejected_without_cell_contents():
         read_reports([b"x" * (MAX_FILE_BYTES + 1)])
 
 
+@pytest.mark.parametrize(
+    "row_index,code", [("500000000", "IMPORT_LIMIT"), ("1", "INVALID_WORKBOOK")]
+)
+def test_sparse_or_repeated_row_indices_cannot_bypass_limits(row_index, code):
+    from zipfile import ZipFile
+
+    source, target = BytesIO(workbook([row()])), BytesIO()
+    with ZipFile(source) as original, ZipFile(target, "w") as edited:
+        for name in original.namelist():
+            data = original.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                data = data.replace(b'<row r="2">', f'<row r="{row_index}">'.encode())
+            edited.writestr(name, data)
+    with pytest.raises(ReportError, match=code):
+        read_reports([target.getvalue()])
+
+
 def test_preview_is_read_only_then_commit_is_idempotent_and_overlaps(logged_in):
     app, _ = logged_in
     source, vehicle_id = seed(app)
