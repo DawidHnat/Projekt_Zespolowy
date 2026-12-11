@@ -12,7 +12,7 @@ class AccountPreference(Base):
     __table_args__ = (
         CheckConstraint("version >= 1", name="ck_account_preferences_version"),
         CheckConstraint(
-            "module IN ('dashboard', 'vehicles', 'alerts')",
+            "module IN ('dashboard', 'vehicles', 'fuel-cards', 'alerts')",
             name="ck_account_preferences_module",
         ),
     )

@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import uvicorn
 from alembic import command
 from alembic.config import Config
+from cryptography.fernet import Fernet
 from sqlalchemy import create_engine, delete, or_, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -36,11 +37,15 @@ from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.fleet.documents import SyntheticMalwareScanner, VehicleAttachment
 from app.modules.fleet.sync import account_key
+from app.modules.fuel_cards.models import CardAssignment, CardAudit, CardMutation, FuelCard
+from app.modules.maintenance.models import OilChange, OilMutation, OilPlan
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
 from app.modules.trips.models import (
     Trip,
     TripAnnotation,
+    TripFileEntry,
+    TripFileImport,
     TripHistoryDay,
     TripHistorySource,
     TripStop,
@@ -288,9 +293,17 @@ def main():
             session.execute(delete(AuditEvent))
             if engine.dialect.name == "postgresql":
                 session.execute(text("RESET ROLE"))
+            for model in (CardMutation, CardAudit, CardAssignment, FuelCard):
+                session.execute(delete(model))
+            for model in (OilMutation, OilChange, OilPlan):
+                session.execute(delete(model))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
+            file_trips = select(TripFileEntry.trip_id)
+            session.execute(delete(TripAnnotation).where(TripAnnotation.trip_id.in_(file_trips)))
+            session.execute(delete(Trip).where(Trip.id.in_(file_trips)))
+            session.execute(delete(TripFileImport))
             # Shared photos/scans of the previous case (SCRUM-57/59); files live in a temp dir.
             session.execute(delete(VehicleAttachment))
             for user in session.scalars(
@@ -336,8 +349,49 @@ def main():
             measurement = session.get(Measurement, VEHICLE)
             measurement.position_at = measurement.received_at = datetime.now(UTC)
             measurement.standing_still = True
+            measurement.odometer_km = Decimal("1234.5")
             session.commit()
         source_state(engine, "ok")
+        engine.dispose()
+        return
+    if sys.argv[1:] == ["file-import-case"]:
+        from datetime import time
+        from io import BytesIO
+
+        from openpyxl import Workbook
+
+        from app.modules.trips.file_import import commit as commit_files
+        from app.modules.trips.file_import import preview
+        from app.modules.trips.file_parser import HEADERS, read_reports
+
+        book = Workbook()
+        sheet = book.active
+        sheet.append(list(HEADERS))
+        for day in ("1.11.2026", "2.11.2026"):
+            sheet.append(
+                [
+                    "Pojazd E2E",
+                    "ndz. " + day,
+                    time(9),
+                    time(10),
+                    timedelta(hours=1),
+                    1000,
+                    1012.5,
+                    12.5,
+                    "Synthetic file start",
+                    "Synthetic file end",
+                    None,
+                ]
+            )
+        data = BytesIO()
+        book.save(data)
+        report = read_reports([data.getvalue()])
+        with Session(engine) as session:
+            source = account_key(ACCOUNT)
+            actor = session.scalar(select(User).where(User.username == "e2e-admin"))
+            plan = preview(session, source, report)
+            commit_files(session, source, report, actor=actor, expected_plan=plan["plan_sha256"])
+            session.commit()
         engine.dispose()
         return
     if sys.argv[1:] == ["drivers-case"]:
@@ -395,6 +449,14 @@ def main():
                         driver_id=person.id, vehicle_id=VEHICLE, started_at=datetime.now(UTC)
                     )
                 )
+            session.commit()
+        engine.dispose()
+        return
+    if sys.argv[1:] == ["oil-case"]:
+        with Session(engine) as session:
+            measurement = session.get(Measurement, VEHICLE)
+            measurement.odometer_km = Decimal("112433")
+            measurement.position_at = measurement.received_at = datetime.now(UTC)
             session.commit()
         engine.dispose()
         return
@@ -464,6 +526,7 @@ def main():
         origins=("http://127.0.0.1:54173",),
         webfleet_account=ACCOUNT,
         upload_storage_dir=tempfile.mkdtemp(prefix="fleet-flow-e2e-uploads-"),
+        fuel_pin_keys=(Fernet.generate_key().decode(),),
     )
     app = create_app(settings, engine=engine)
     # Deterministic synthetic scanner (marker bytes only), never a real malware sample.

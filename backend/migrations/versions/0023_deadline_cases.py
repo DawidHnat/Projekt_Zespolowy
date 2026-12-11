@@ -64,12 +64,14 @@ def upgrade() -> None:
     # The append-only audit log accepts the new entity; existing rows are unchanged.
     op.drop_constraint("ck_audit_events_entity_type", "audit_events", type_="check")
     op.create_check_constraint("ck_audit_events_entity_type", "audit_events", ENTITY_TYPES_AFTER)
-    # Personal tiles of the alert centre are an account preference module.
+    # Personal tiles of the alert centre are an account preference module. 'fuel-cards'
+    # is allowed too: on a database that already has the fuel registry (its migration on
+    # a parallel branch), existing rows of that module must keep passing the check.
     op.drop_constraint("ck_account_preferences_module", "account_preferences", type_="check")
     op.create_check_constraint(
         "ck_account_preferences_module",
         "account_preferences",
-        "module IN ('dashboard', 'vehicles', 'alerts')",
+        "module IN ('dashboard', 'vehicles', 'fuel-cards', 'alerts')",
     )
 
 
@@ -79,7 +81,7 @@ def downgrade() -> None:
     op.create_check_constraint(
         "ck_account_preferences_module",
         "account_preferences",
-        "module IN ('dashboard', 'vehicles')",
+        "module IN ('dashboard', 'vehicles', 'fuel-cards')",
     )
     op.drop_constraint("ck_audit_events_entity_type", "audit_events", type_="check")
     # Audit rows are append-only, so earlier deadline_case events stay; the old rule then
