@@ -38,6 +38,7 @@ from app.modules.fleet.documents import (
 from app.modules.fleet.router import router as fleet_router
 from app.modules.fleet.search import router as search_router
 from app.modules.fuel_cards.router import router as fuel_cards_router
+from app.modules.maintenance.entries import router as maintenance_entries_router
 from app.modules.maintenance.router import router as maintenance_router
 from app.modules.preferences.router import router as preferences_router
 from app.modules.privacy.erasure import router as privacy_erasure_router
@@ -105,6 +106,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(email_alerts_router)
     app.include_router(maintenance_router)
+    app.include_router(maintenance_entries_router)
     app.include_router(fuel_cards_router)
     app.include_router(trip_dictionary_router)
     app.include_router(trip_file_router)

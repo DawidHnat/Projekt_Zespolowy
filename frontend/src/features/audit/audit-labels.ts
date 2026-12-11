@@ -9,6 +9,7 @@ export const ENTITY_LABELS: Record<string, string> = {
   trip_annotation: "Adnotacja podróży",
   user_account: "Konto użytkownika",
   user_session: "Sesja i uwierzytelnianie",
+  maintenance_entry: "Wpis serwisowy",
 };
 
 export const OPERATION_LABELS: Record<string, string> = {
@@ -27,6 +28,12 @@ export const OPERATION_LABELS: Record<string, string> = {
   "vehicle.photo_deleted": "Usunięto zdjęcie pojazdu",
   "driver.photo_updated": "Zaktualizowano zdjęcie kierowcy",
   "driver.photo_deleted": "Usunięto zdjęcie kierowcy",
+  "maintenance.entry_created": "Dodano wpis serwisowy",
+  "maintenance.entry_updated": "Poprawiono wpis serwisowy",
+  "maintenance.entry_archived": "Przeniesiono wpis serwisowy do archiwum",
+  "maintenance.entry_restored": "Przywrócono wpis serwisowy",
+  "maintenance.attachment_added": "Dodano dokument do wpisu serwisowego",
+  "maintenance.attachment_removed": "Usunięto dokument z wpisu serwisowego",
   "driver.created": "Dodano kierowcę",
   "driver.updated": "Zaktualizowano dane kierowcy",
   "driver_assignment.created": "Przypisano kierowcę do pojazdu",
@@ -47,6 +54,14 @@ export const OPERATION_LABELS: Record<string, string> = {
 };
 
 export const FIELD_LABELS: Record<string, string> = {
+  category: "Kategoria",
+  performed_day: "Data wykonania",
+  odometer_km: "Przebieg",
+  workshop: "Warsztat",
+  amount: "Kwota",
+  currency: "Waluta",
+  oil_change_id: "Wymiana oleju",
+  attachment: "Dokument",
   origin: "Pochodzenie",
   name: "Nazwa",
   number: "Numer obiektu",

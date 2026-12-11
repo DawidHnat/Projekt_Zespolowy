@@ -561,6 +561,18 @@ przycisku pobierania. Zastąpienie i usunięcie wymagają potwierdzenia, a nieud
 podmiana zachowuje poprzedni dokument. Skany nie trafiają do pamięci przeglądarki
 ani pod publiczny adres. Wspólne zdjęcie pojazdu nie należy do tego przyrostu.
 
+### Naprawy, opony i koszty — SCRUM-92
+
+Zakładka „Przegląd” karty pojazdu ma pod terminami badania i OC sekcję
+`.maintenance-history`: filtry roku, miesiąca i kategorii oraz „Pokaż archiwum”,
+podsumowanie kosztów osobno dla każdej waluty (bez przeliczania; wpisy bez kwoty
+są nazwane, a nie liczone jako zero) i, dla całego roku, tabelę miesięcy. Wpis ma
+etykietę kategorii, datę, przebieg, opis, warsztat, kwotę i dokumenty ze wspólnego
+mechanizmu plików SCRUM-57/59. Wymiana oleju potwierdzona w Serwisie ma jeden
+powiązany wpis „Wymiana oleju” (akcent `--accent-soft`): jej data i przebieg są
+tylko do odczytu, a koszt i faktura dochodzą tutaj. Korekta i archiwizacja z
+powodem zostają w historii zmian; viewer ma widok tylko do odczytu.
+
 ### Kontrast i fokus panelu (SCRUM-107)
 
 Stopka wersji oraz opisy fallbacku mapy używają `--wallpaper-muted`, aby zachować

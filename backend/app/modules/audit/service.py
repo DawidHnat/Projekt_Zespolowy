@@ -117,6 +117,23 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
     ),
     "driver_assignment": frozenset({"driver_id", "vehicle_id", "active", "started_at", "ended_at"}),
     "trip_annotation": frozenset({"purpose", "description", "driver_id", "version"}),
+    "maintenance_entry": frozenset(
+        {
+            "vehicle_id",
+            "category",
+            "performed_day",
+            "odometer_km",
+            "description",
+            "workshop",
+            "amount",
+            "currency",
+            "oil_change_id",
+            "archived",
+            "archived_reason",
+            "attachment",
+            "version",
+        }
+    ),
     "user_account": frozenset(
         {
             "role",

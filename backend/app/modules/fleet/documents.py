@@ -32,7 +32,8 @@ from app.core.errors import ApiError
 from app.core.models import Base
 
 DOCUMENT_KINDS = ("inspection", "insurance")
-ALL_ATTACHMENT_KINDS = ("inspection", "insurance", "vehicle_photo")
+# SCRUM-92: invoices and documents of a maintenance entry use the same private store.
+ALL_ATTACHMENT_KINDS = ("inspection", "insurance", "vehicle_photo", "service_document")
 SCAN_STATUSES = ("quarantined", "clean", "rejected", "scanner_unavailable")
 
 DOCUMENT_MIMES = {
@@ -86,7 +87,7 @@ class VehicleAttachment(Base):
     __tablename__ = "vehicle_attachments"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('inspection', 'insurance', 'vehicle_photo')",
+            "kind IN ('inspection', 'insurance', 'vehicle_photo', 'service_document')",
             name="ck_vehicle_attachments_kind",
         ),
         CheckConstraint(
@@ -103,6 +104,10 @@ class VehicleAttachment(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     vehicle_id: Mapped[UUID] = mapped_column(ForeignKey("vehicles.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
+    # SCRUM-92: set only for kind 'service_document'.
+    maintenance_entry_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("maintenance_entries.id"), index=True
+    )
     original_name: Mapped[str] = mapped_column(String(120))
     mime_type: Mapped[str] = mapped_column(String(50))
     size_bytes: Mapped[int] = mapped_column(Integer)

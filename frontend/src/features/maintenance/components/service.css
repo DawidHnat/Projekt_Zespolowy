@@ -24,3 +24,44 @@
   .service-controls > label { flex: 1 1 100%; }
   .service-dialog { padding: 16px; }
 }
+
+/* SCRUM-92: maintenance history and costs in the vehicle card */
+.maintenance-history { display: grid; gap: 14px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--border); }
+.maintenance-history .service-heading h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.maintenance-filters { margin-block: 0; }
+.maintenance-filters label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.maintenance-filters select, .maintenance-form select, .maintenance-form textarea, .maintenance-archive input { min-width: 0; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--text); font: inherit; }
+.maintenance-check { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: 8px; min-height: 40px; }
+.maintenance-check input { width: auto; }
+.maintenance-form { padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface-muted); }
+.maintenance-form h4 { margin: 0; }
+.maintenance-form-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; align-items: end; }
+.maintenance-date { display: grid; gap: 6px; }
+.maintenance-note, .maintenance-meta { color: var(--muted); font-size: 12px; }
+.maintenance-summary { display: grid; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); }
+.maintenance-summary ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.maintenance-summary li { display: grid; gap: 2px; }
+.maintenance-summary li span { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.maintenance-summary small, .maintenance-summary p { color: var(--muted); margin: 0; font-size: 12px; }
+.maintenance-months { border-collapse: collapse; font-size: 12px; width: 100%; max-width: 360px; }
+.maintenance-months caption { text-align: left; color: var(--muted); padding-bottom: 4px; }
+.maintenance-months th, .maintenance-months td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--border); font-weight: 400; }
+.maintenance-months td { font-variant-numeric: tabular-nums; }
+.maintenance-list > li { display: grid; gap: 8px; }
+.maintenance-list p { margin: 0; }
+.maintenance-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.maintenance-amount { margin-left: auto; font-variant-numeric: tabular-nums; }
+.maintenance-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--border); background: var(--surface-muted); }
+.maintenance-badge[data-category="oil"] { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-soft); }
+.maintenance-files { display: grid; gap: 6px; }
+.maintenance-files ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.maintenance-files li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.maintenance-files li span { flex: 1; min-width: 0; }
+.maintenance-files small { color: var(--muted); }
+.maintenance-upload { justify-self: start; cursor: pointer; }
+.maintenance-upload.is-disabled { opacity: .55; pointer-events: none; }
+.maintenance-archive { padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-card); }
+@media (max-width: 700px) {
+  .maintenance-form-row { grid-template-columns: 1fr; }
+  .maintenance-amount { margin-left: 0; }
+}

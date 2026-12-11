@@ -1307,6 +1307,14 @@ def link_manual_vehicle_to_source(
                     locked_drivers[assignment.driver_id].version += 1
             assignment.vehicle_id = vehicle.id
 
+        # SCRUM-92: maintenance history follows the vehicle (no ON DELETE CASCADE).
+        from app.modules.maintenance.models import MaintenanceEntry
+
+        session.execute(
+            update(MaintenanceEntry)
+            .where(MaintenanceEntry.vehicle_id == source_vehicle.id)
+            .values(vehicle_id=vehicle.id)
+        )
         session.flush()
         session.delete(source_vehicle)
         session.flush()

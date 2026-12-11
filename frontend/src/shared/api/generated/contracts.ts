@@ -80,6 +80,9 @@ export type FuelPinReveal = { "pin": string; };
 export type FuelCardList = { "items": Array<FuelCard>; "total": number; "page": number; "page_size": number; };
 export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": number; "page": number; "page_size": number; };
 export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
+export type MaintenanceAttachment = { "id": string; "name": string; "mime_type": string; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "created_at": string | null; };
+export type MaintenanceEntry = { "id": string; "vehicle_id": string; "category": "repair" | "tyres" | "other" | "oil"; "performed_day": string; "odometer_km": number | null; "description": string; "workshop": string | null; "amount": string | null; "currency": string | null; "oil_change_id": string | null; "archived": { "at": string; "reason": string | null; "by": string | null; } | null; "attachments": Array<MaintenanceAttachment>; "version": number; "created_at": string | null; "created_by": string | null; "updated_at": string | null; "updated_by": string | null; };
+export type MaintenanceEntryList = { "items": Array<MaintenanceEntry>; "total": number; "page": number; "page_size": number; "totals": Array<{ "currency": string; "amount": string; "entries": number; }>; "months": Array<{ "month": string; "currency": string; "amount": string; }>; "without_cost": number; "limits": { "max_file_bytes": number; "max_files_per_entry": number; }; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -133,6 +136,13 @@ export type Responses = {
   "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
   "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
   "GET /maintenance/oil/{vehicle_id}": OilService;
+  "GET /maintenance/entries": MaintenanceEntryList;
+  "POST /maintenance/entries": MaintenanceEntry;
+  "PATCH /maintenance/entries/{id}": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/archive": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/restore": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/attachments": MaintenanceAttachment;
+  "DELETE /maintenance/entries/{id}/attachments/{attachment_id}": OkResponse;
   "GET /fleet/vehicle-order": VehicleOrder;
   "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "GET /audit/actors": AuditActorList;
