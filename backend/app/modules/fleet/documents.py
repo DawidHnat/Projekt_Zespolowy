@@ -25,7 +25,7 @@ from typing import Protocol
 from uuid import UUID, uuid4
 
 from fastapi import Request
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, ForeignKeyConstraint, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.errors import ApiError
@@ -99,15 +99,24 @@ class VehicleAttachment(Base):
             name="ck_vehicle_attachments_size",
         ),
         CheckConstraint("version >= 1", name="ck_vehicle_attachments_version"),
+        # SCRUM-92: a service document always belongs to an entry of the same vehicle.
+        CheckConstraint(
+            "(kind = 'service_document') = (maintenance_entry_id IS NOT NULL)",
+            name="ck_vehicle_attachments_service_entry",
+        ),
+        ForeignKeyConstraint(
+            ["maintenance_entry_id", "vehicle_id"],
+            ["maintenance_entries.id", "maintenance_entries.vehicle_id"],
+            name="fk_vehicle_attachments_maintenance_entry",
+            onupdate="CASCADE",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     vehicle_id: Mapped[UUID] = mapped_column(ForeignKey("vehicles.id"), index=True)
     kind: Mapped[str] = mapped_column(String(30))
     # SCRUM-92: set only for kind 'service_document'.
-    maintenance_entry_id: Mapped[UUID | None] = mapped_column(
-        ForeignKey("maintenance_entries.id"), index=True
-    )
+    maintenance_entry_id: Mapped[UUID | None] = mapped_column(index=True)
     original_name: Mapped[str] = mapped_column(String(120))
     mime_type: Mapped[str] = mapped_column(String(50))
     size_bytes: Mapped[int] = mapped_column(Integer)

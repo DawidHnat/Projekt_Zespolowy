@@ -7767,8 +7767,18 @@
         "currency": {
           "anyOf": [
             {
-              "type": "string",
-              "pattern": "^[A-Z]{3}$"
+              "enum": [
+                "PLN",
+                "EUR",
+                "USD",
+                "GBP",
+                "CHF",
+                "CZK",
+                "SEK",
+                "NOK",
+                "DKK",
+                "HUF"
+              ]
             },
             {
               "type": "null"
@@ -7930,8 +7940,18 @@
             "type": "object",
             "properties": {
               "currency": {
-                "type": "string",
-                "pattern": "^[A-Z]{3}$"
+                "enum": [
+                  "PLN",
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "CHF",
+                  "CZK",
+                  "SEK",
+                  "NOK",
+                  "DKK",
+                  "HUF"
+                ]
               },
               "amount": {
                 "type": "string",
@@ -7960,8 +7980,18 @@
                 "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
               },
               "currency": {
-                "type": "string",
-                "pattern": "^[A-Z]{3}$"
+                "enum": [
+                  "PLN",
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "CHF",
+                  "CZK",
+                  "SEK",
+                  "NOK",
+                  "DKK",
+                  "HUF"
+                ]
               },
               "amount": {
                 "type": "string",

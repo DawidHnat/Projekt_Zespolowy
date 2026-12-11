@@ -7,6 +7,8 @@ Corrections and archiving keep their trail in the audit log; amounts in differen
 currencies are summed separately and never converted.
 """
 
+import json
+import logging
 import re
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -44,6 +46,9 @@ Amount = Annotated[
     Decimal, Field(ge=0, le=Decimal("99999999.99"), decimal_places=2, allow_inf_nan=False)
 ]
 CURRENCY = re.compile(r"^[A-Z]{3}$")
+# ISO 4217 codes used by the fleet; a code outside the list is refused, not guessed
+# (the list is a product decision to be confirmed by the PO).
+CURRENCIES = ("PLN", "EUR", "USD", "GBP", "CHF", "CZK", "SEK", "NOK", "DKK", "HUF")
 OIL_READ_ONLY = {"category", "performed_day", "odometer_km"}
 
 
@@ -98,8 +103,8 @@ class EntryFields(BaseModel):
         if value is None:
             return None
         text = str(value).strip().upper()
-        if not CURRENCY.match(text):
-            raise ValueError("Waluta to trzy litery kodu ISO, np. PLN")
+        if not CURRENCY.match(text) or text not in CURRENCIES:
+            raise ValueError("Wybierz walutę z listy: " + ", ".join(CURRENCIES))
         return text
 
 
@@ -167,6 +172,16 @@ def _locked_entry(session, source, entry_id) -> tuple[MaintenanceEntry, Vehicle]
     return entry, vehicle
 
 
+def _vehicle_writable(vehicle: Vehicle) -> None:
+    """An archived vehicle keeps its history read-only, like its documents (SCRUM-59)."""
+    if vehicle.archived:
+        raise ApiError(
+            409,
+            "VEHICLE_ARCHIVED",
+            "Pojazd jest w archiwum. Historia serwisu jest tylko do odczytu.",
+        )
+
+
 def _snapshot(entry: MaintenanceEntry) -> dict:
     return {
         "vehicle_id": entry.vehicle_id,
@@ -215,10 +230,23 @@ def attachment_payload(item: VehicleAttachment) -> dict:
     }
 
 
-def entry_payload(session, entry: MaintenanceEntry, attachments=None) -> dict:
+def _names(session, entries) -> dict:
+    ids = {
+        ident
+        for entry in entries
+        for ident in (entry.created_by, entry.updated_by, entry.archived_by)
+        if ident
+    }
+    if not ids:
+        return {}
+    return dict(session.execute(select(User.id, User.display_name).where(User.id.in_(ids))).all())
+
+
+def entry_payload(session, entry: MaintenanceEntry, attachments=None, names=None) -> dict:
+    names = names if names is not None else _names(session, [entry])
+
     def name(user_id):
-        user = session.get(User, user_id) if user_id else None
-        return user.display_name if user else None
+        return names.get(user_id) if user_id else None
 
     if attachments is None:
         attachments = session.scalars(
@@ -330,13 +358,17 @@ def list_entries(
         .group_by(month, MaintenanceEntry.currency)
         .order_by(month, MaintenanceEntry.currency)
     ).all()
+    authors = _names(session, entries)
     without_cost = session.scalar(
         select(func.count())
         .select_from(MaintenanceEntry)
         .where(*conditions, active, MaintenanceEntry.amount.is_(None))
     )
     return {
-        "items": [entry_payload(session, entry, files.get(entry.id, [])) for entry in entries],
+        # One query for the files and one for the authors of the whole page.
+        "items": [
+            entry_payload(session, entry, files.get(entry.id, []), authors) for entry in entries
+        ],
         "total": total,
         "page": page,
         "page_size": page_size,
@@ -399,7 +431,8 @@ def create_entry(body: EntryCreate, request: Request, session: SessionDep, user:
 def update_entry(
     entry_id: UUID, body: EntryPatch, request: Request, session: SessionDep, user: EditorDep
 ):
-    entry, _ = _locked_entry(session, _source(request), entry_id)
+    entry, vehicle = _locked_entry(session, _source(request), entry_id)
+    _vehicle_writable(vehicle)
     if entry.version != body.version:
         raise ApiError(409, "VERSION_CONFLICT", "Wpis zmienił się w międzyczasie. Odśwież listę.")
     if entry.archived_at is not None:
@@ -446,7 +479,8 @@ def update_entry(
 
 
 def _set_archived(entry_id, body, request, session, user, *, archive: bool):
-    entry, _ = _locked_entry(session, _source(request), entry_id)
+    entry, vehicle = _locked_entry(session, _source(request), entry_id)
+    _vehicle_writable(vehicle)
     if entry.version != body.version:
         raise ApiError(409, "VERSION_CONFLICT", "Wpis zmienił się w międzyczasie. Odśwież listę.")
     if (entry.archived_at is not None) == archive:
@@ -647,7 +681,8 @@ def delete_attachment(
     entry_id: UUID, attachment_id: UUID, request: Request, session: SessionDep, user: EditorDep
 ):
     source = _source(request)
-    entry, _ = _locked_entry(session, source, entry_id)
+    entry, vehicle = _locked_entry(session, source, entry_id)
+    _vehicle_writable(vehicle)
     if entry.archived_at is not None:
         raise ApiError(409, "ENTRY_ARCHIVED", "Wpis jest w archiwum. Najpierw go przywróć.")
     record = _attachment(session, source, entry_id, attachment_id)
@@ -664,5 +699,14 @@ def delete_attachment(
     )
     session.delete(record)
     session.commit()
-    request.app.state.attachment_store.remove(storage_key)
+    try:
+        request.app.state.attachment_store.remove(storage_key)
+    except OSError:
+        # The record is gone and the file is unreachable through the API; the stored
+        # bytes are left for the storage cleanup instead of failing the request.
+        logging.getLogger("fleet_flow.maintenance").warning(
+            json.dumps(
+                {"event": "service_document_remove_failed", "attachment": str(attachment_id)}
+            )
+        )
     return {"ok": True}

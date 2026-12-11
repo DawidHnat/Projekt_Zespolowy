@@ -79,6 +79,8 @@ class MaintenanceEntry(Base):
         ),
         CheckConstraint("version >= 1", name="ck_maintenance_version"),
         UniqueConstraint("oil_change_id", name="uq_maintenance_oil_change"),
+        # Target of the composite FK of service documents (entry and vehicle together).
+        UniqueConstraint("id", "vehicle_id", name="uq_maintenance_entry_vehicle"),
     )
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     vehicle_id: Mapped[UUID] = mapped_column(ForeignKey("vehicles.id"), index=True)

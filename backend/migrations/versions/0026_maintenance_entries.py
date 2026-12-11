@@ -3,19 +3,22 @@
 import sqlalchemy as sa
 from alembic import op
 
+from app.core.check_lists import change_check_values
+
 revision = "0026_maintenance_entries"
 down_revision = "0025_merge_trip_file_fuel_photos"
 branch_labels = None
 depends_on = None
 
 ENTITY_TYPES_BEFORE = (
-    "entity_type IN ('vehicle', 'vehicle_odometer', 'vehicle_document', "
-    "'driver', 'driver_assignment', 'trip_annotation', 'user_account', 'user_session')"
-)
-ENTITY_TYPES_AFTER = (
-    "entity_type IN ('vehicle', 'vehicle_odometer', 'vehicle_document', "
-    "'driver', 'driver_assignment', 'trip_annotation', 'user_account', 'user_session', "
-    "'maintenance_entry')"
+    "vehicle",
+    "vehicle_odometer",
+    "vehicle_document",
+    "driver",
+    "driver_assignment",
+    "trip_annotation",
+    "user_account",
+    "user_session",
 )
 
 
@@ -64,6 +67,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(["updated_by"], ["users.id"]),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("oil_change_id", name="uq_maintenance_oil_change"),
+        sa.UniqueConstraint("id", "vehicle_id", name="uq_maintenance_entry_vehicle"),
     )
     op.create_index("ix_maintenance_entries_vehicle_id", "maintenance_entries", ["vehicle_id"])
     # Every oil change recorded so far gets its single linked entry (no cost yet).
@@ -76,26 +80,42 @@ def upgrade() -> None:
     op.add_column(
         "vehicle_attachments", sa.Column("maintenance_entry_id", sa.Uuid(), nullable=True)
     )
+    # The file and its entry always belong to the same vehicle; moving the entry to
+    # another vehicle (link-source) moves its files with it.
     op.create_foreign_key(
-        "vehicle_attachments_maintenance_entry_id_fkey",
+        "fk_vehicle_attachments_maintenance_entry",
         "vehicle_attachments",
         "maintenance_entries",
-        ["maintenance_entry_id"],
-        ["id"],
+        ["maintenance_entry_id", "vehicle_id"],
+        ["id", "vehicle_id"],
+        onupdate="CASCADE",
     )
     op.create_index(
         "ix_vehicle_attachments_maintenance_entry_id",
         "vehicle_attachments",
         ["maintenance_entry_id"],
     )
-    op.drop_constraint("ck_vehicle_attachments_kind", "vehicle_attachments", type_="check")
-    op.create_check_constraint(
-        "ck_vehicle_attachments_kind",
+    # Parallel branches extend the same CHECKs (SCRUM-69 deadline_case): add only this
+    # branch's values to whatever the database already allows.
+    change_check_values(
         "vehicle_attachments",
-        "kind IN ('inspection', 'insurance', 'vehicle_photo', 'service_document')",
+        "ck_vehicle_attachments_kind",
+        "kind",
+        add=("service_document",),
+        fallback=("inspection", "insurance", "vehicle_photo"),
     )
-    op.drop_constraint("ck_audit_events_entity_type", "audit_events", type_="check")
-    op.create_check_constraint("ck_audit_events_entity_type", "audit_events", ENTITY_TYPES_AFTER)
+    op.create_check_constraint(
+        "ck_vehicle_attachments_service_entry",
+        "vehicle_attachments",
+        "(kind = 'service_document') = (maintenance_entry_id IS NOT NULL)",
+    )
+    change_check_values(
+        "audit_events",
+        "ck_audit_events_entity_type",
+        "entity_type",
+        add=("maintenance_entry",),
+        fallback=ENTITY_TYPES_BEFORE,
+    )
 
 
 def downgrade() -> None:
@@ -123,24 +143,23 @@ def downgrade() -> None:
             "SCRUM-92: maintenance entries, costs or service documents exist and cannot be "
             "represented by the old schema; keep the schema and roll back the application"
         )
-    op.drop_constraint("ck_vehicle_attachments_kind", "vehicle_attachments", type_="check")
-    op.create_check_constraint(
-        "ck_vehicle_attachments_kind",
-        "vehicle_attachments",
-        "kind IN ('inspection', 'insurance', 'vehicle_photo')",
+    op.drop_constraint("ck_vehicle_attachments_service_entry", "vehicle_attachments", type_="check")
+    change_check_values(
+        "vehicle_attachments", "ck_vehicle_attachments_kind", "kind", remove=("service_document",)
     )
     op.drop_index("ix_vehicle_attachments_maintenance_entry_id", "vehicle_attachments")
     op.drop_constraint(
-        "vehicle_attachments_maintenance_entry_id_fkey", "vehicle_attachments", type_="foreignkey"
+        "fk_vehicle_attachments_maintenance_entry", "vehicle_attachments", type_="foreignkey"
     )
     op.drop_column("vehicle_attachments", "maintenance_entry_id")
     op.drop_index("ix_maintenance_entries_vehicle_id", "maintenance_entries")
     op.drop_table("maintenance_entries")
-    op.drop_constraint("ck_audit_events_entity_type", "audit_events", type_="check")
-    # Audit rows are append-only; earlier maintenance events stay, new rows follow the old rule.
-    op.create_check_constraint(
-        "ck_audit_events_entity_type",
+    # Audit rows are append-only; earlier maintenance events stay, new rows follow the
+    # narrower rule.
+    change_check_values(
         "audit_events",
-        ENTITY_TYPES_BEFORE,
-        postgresql_not_valid=True,
+        "ck_audit_events_entity_type",
+        "entity_type",
+        remove=("maintenance_entry",),
+        not_valid=True,
     )

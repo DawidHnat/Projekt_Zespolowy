@@ -10,7 +10,8 @@ export const CATEGORY_LABELS: Record<Category, string> = {
 };
 /** Categories a user may choose; oil entries come only from the oil change in Serwis. */
 export const EDITABLE_CATEGORIES: Exclude<Category, "oil">[] = ["repair", "tyres", "other"];
-export const CURRENCIES = ["PLN", "EUR", "USD", "CZK", "GBP"];
+/** Same list as the API; other codes are refused (PO to confirm the list). */
+export const CURRENCIES = ["PLN", "EUR", "USD", "GBP", "CHF", "CZK", "SEK", "NOK", "DKK", "HUF"];
 
 /** Calendar range of a year or of one month of it (month 1-12). */
 export function periodRange(year: number, month: number | null): { from: string; through: string } {
@@ -82,8 +83,8 @@ export function draftError(draft: EntryDraft, today: string): string {
   if (draft.workshop.trim().length > 200) return "Nazwa warsztatu może mieć najwyżej 200 znaków.";
   const amount = parseAmount(draft.amount);
   if (amount === undefined) return "Kwotę podaj z najwyżej dwoma miejscami po przecinku, np. 450,50.";
-  if (amount !== null && !/^[A-Z]{3}$/.test(draft.currency.trim().toUpperCase()))
-    return "Waluta to trzy litery kodu, np. PLN.";
+  if (amount !== null && !CURRENCIES.includes(draft.currency.trim().toUpperCase()))
+    return `Wybierz walutę z listy: ${CURRENCIES.join(", ")}.`;
   return "";
 }
 

@@ -388,3 +388,214 @@ def test_postgres_downgrade_refuses_to_drop_maintenance_data():
                 session.delete(vehicle)
             session.commit()
         engine.dispose()
+
+
+def test_review_currency_list_and_archived_vehicle_is_read_only(logged_in):
+    """Review of #310: unknown currency codes are refused; archived vehicles are read-only."""
+    app, client = logged_in
+    vehicle = seed(app)
+    assert create(client, vehicle, amount="10", currency="ZZZ").status_code == 422
+    entry = create(client, vehicle, amount="10", currency="chf").json()
+    assert entry["currency"] == "CHF"
+    with app.state.sessions() as session:
+        car = session.get(Vehicle, UUID(vehicle))
+        car.archived, car.archived_at = True, datetime.now(UTC)
+        session.commit()
+    edited = client.patch(
+        f"{BASE}/{entry['id']}", headers=ORIGIN, json={"version": 1, "workshop": "X"}
+    )
+    assert edited.status_code == 409 and edited.json()["error"]["code"] == "VEHICLE_ARCHIVED"
+    archived = client.post(
+        f"{BASE}/{entry['id']}/archive", headers=ORIGIN, json={"version": 1, "reason": "x"}
+    )
+    assert archived.status_code == 409 and archived.json()["error"]["code"] == "VEHICLE_ARCHIVED"
+    assert listing(client, vehicle)["total"] == 1  # still readable
+
+
+def test_review_link_source_moves_oil_history_entries_and_documents(logged_in):
+    """Review of #310: merging vehicles keeps oil changes, their entries and invoices together."""
+    from app.modules.fleet.documents import VehicleAttachment
+    from app.modules.maintenance.models import OilChange, OilPlan
+
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        webfleet = Vehicle(
+            source_account=source, external_uid="wf-merge", name="Źródło", license_plate="SYN MRG"
+        )
+        session.add(webfleet)
+        session.commit()
+        source_id = str(webfleet.id)
+    day = (today() - timedelta(days=5)).isoformat()
+    url = f"/api/v1/maintenance/oil/{source_id}/changes"
+    body = {"version": 0, "request_id": str(uuid4()), "performed_day": day, "odometer_km": 50000}
+    assert client.post(url, headers=ORIGIN, json={**body, "scope": "oil"}).status_code == 200
+    oil = listing(client, source_id)["items"][0]
+    repair = create(client, source_id, amount="200", currency="PLN").json()
+    now = datetime.now(UTC)
+    with app.state.sessions() as session:
+        session.add(
+            VehicleAttachment(
+                vehicle_id=UUID(source_id),
+                kind="service_document",
+                maintenance_entry_id=UUID(repair["id"]),
+                original_name="faktura.pdf",
+                mime_type="application/pdf",
+                size_bytes=10,
+                sha256="0" * 64,
+                scan_status="clean",
+                version=1,
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        session.commit()
+    manual = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={"name": "Ręczny", "license_plate": "SYN MRG", "allow_source_duplicate": True},
+    ).json()
+    linked = client.post(
+        f"/api/v1/fleet/vehicles/{manual['id']}/link-source",
+        headers=ORIGIN,
+        json={"source_vehicle_id": source_id, "card_version": manual["card_version"]},
+    )
+    assert linked.status_code == 200, linked.text
+    moved = listing(client, manual["id"])
+    assert {item["id"] for item in moved["items"]} == {oil["id"], repair["id"]}
+    invoice = next(item for item in moved["items"] if item["id"] == repair["id"])
+    assert [file["name"] for file in invoice["attachments"]] == ["faktura.pdf"]
+    with app.state.sessions() as session:
+        assert session.scalar(select(func.count()).select_from(OilChange)) == 1
+        change = session.scalar(select(OilChange))
+        assert str(change.vehicle_id) == manual["id"]
+        plan = session.get(OilPlan, UUID(manual["id"]))
+        assert plan is not None and plan.last_day.isoformat() == day
+        file = session.scalar(select(VehicleAttachment))
+        assert str(file.vehicle_id) == manual["id"]
+
+
+def test_review_link_source_refuses_two_oil_changes_on_the_same_day(logged_in):
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        webfleet = Vehicle(
+            source_account=source, external_uid="wf-same", name="Źródło", license_plate="SYN SAME"
+        )
+        session.add(webfleet)
+        session.commit()
+        source_id = str(webfleet.id)
+    manual = client.post(
+        "/api/v1/fleet/vehicles",
+        headers=ORIGIN,
+        json={"name": "Ręczny", "license_plate": "SYN SAME", "allow_source_duplicate": True},
+    ).json()
+    day = (today() - timedelta(days=2)).isoformat()
+    for identity in (source_id, manual["id"]):
+        response = client.post(
+            f"/api/v1/maintenance/oil/{identity}/changes",
+            headers=ORIGIN,
+            json={
+                "version": 0,
+                "request_id": str(uuid4()),
+                "performed_day": day,
+                "odometer_km": 1000,
+                "scope": "oil",
+            },
+        )
+        assert response.status_code == 200
+    card = client.get(f"/api/v1/fleet/vehicles/{manual['id']}/documents").json()["card_version"]
+    linked = client.post(
+        f"/api/v1/fleet/vehicles/{manual['id']}/link-source",
+        headers=ORIGIN,
+        json={"source_vehicle_id": source_id, "card_version": card},
+    )
+    assert linked.status_code == 409 and linked.json()["error"]["code"] == "LINK_CONFLICT"
+    assert listing(client, source_id)["total"] == 1 and listing(client, manual["id"])["total"] == 1
+
+
+def test_postgres_service_document_must_match_its_entry_vehicle():
+    """Review of #310: the database itself ties a service document to an entry of its vehicle."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires an isolated PostgreSQL database")
+    from sqlalchemy.exc import IntegrityError
+
+    from app.modules.fleet.documents import VehicleAttachment
+
+    parsed = make_url(url)
+    assert parsed.host in ("127.0.0.1", "localhost")
+    assert parsed.database.startswith("fleet_flow_test")
+    upgrade = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        env={**os.environ, "DATABASE_URL": url, "SYNC_ENABLED": "false"},
+        capture_output=True,
+        text=True,
+    )
+    assert upgrade.returncode == 0, upgrade.stderr
+    engine = create_engine(url)
+    source = account_key(f"fk-pg-{uuid4().hex}")
+    now = datetime.now(UTC)
+
+    def document(vehicle_id, entry_id):
+        return VehicleAttachment(
+            vehicle_id=vehicle_id,
+            kind="service_document",
+            maintenance_entry_id=entry_id,
+            original_name="f.pdf",
+            mime_type="application/pdf",
+            size_bytes=1,
+            sha256="0" * 64,
+            scan_status="clean",
+            version=1,
+            created_at=now,
+            updated_at=now,
+        )
+
+    try:
+        with Session(engine) as session:
+            first = Vehicle(source_account=source, external_uid="a", name="A")
+            second = Vehicle(source_account=source, external_uid="b", name="B")
+            session.add_all([first, second])
+            session.flush()
+            entry = MaintenanceEntry(
+                vehicle_id=first.id,
+                category="repair",
+                performed_day=date(2026, 11, 3),
+                description="x",
+                version=1,
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(entry)
+            session.commit()
+            ids = (first.id, second.id, entry.id)
+        for vehicle_id, entry_id in ((ids[1], ids[2]), (ids[0], None)):
+            with Session(engine) as session:
+                session.add(document(vehicle_id, entry_id))
+                with pytest.raises(IntegrityError):
+                    session.commit()
+        # Moving the entry moves its file (ON UPDATE CASCADE).
+        with Session(engine) as session:
+            session.add(document(ids[0], ids[2]))
+            session.commit()
+            session.get(MaintenanceEntry, ids[2]).vehicle_id = ids[1]
+            session.commit()
+            moved = session.scalar(
+                select(VehicleAttachment).where(VehicleAttachment.maintenance_entry_id == ids[2])
+            )
+            assert moved.vehicle_id == ids[1]
+    finally:
+        with Session(engine) as session:
+            vehicles = select(Vehicle.id).where(Vehicle.source_account == source)
+            session.execute(
+                VehicleAttachment.__table__.delete().where(
+                    VehicleAttachment.vehicle_id.in_(vehicles)
+                )
+            )
+            session.execute(
+                MaintenanceEntry.__table__.delete().where(MaintenanceEntry.vehicle_id.in_(vehicles))
+            )
+            session.execute(Vehicle.__table__.delete().where(Vehicle.source_account == source))
+            session.commit()
+        engine.dispose()

@@ -54,7 +54,7 @@ async function addEntry(history: Locator, fields: {
   await form.getByLabel("Opis wykonanej pracy").fill(fields.description);
   if (fields.workshop) await form.getByLabel(/^Warsztat/).fill(fields.workshop);
   if (fields.amount) await form.getByLabel(/^Kwota/).fill(fields.amount);
-  if (fields.currency) await form.getByLabel("Waluta").fill(fields.currency);
+  if (fields.currency) await form.getByLabel("Waluta").selectOption(fields.currency);
   await form.getByRole("button", { name: "Dodaj wpis", exact: true }).click();
   await expect(history.getByText("Dodano wpis serwisowy.")).toBeVisible();
 }

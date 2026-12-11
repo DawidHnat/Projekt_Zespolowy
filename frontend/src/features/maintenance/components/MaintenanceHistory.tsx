@@ -106,9 +106,9 @@ function EntryForm({ vehicleId, entry, today, onSaved, onCancel, onDirty }: {
       <label>Kwota (opcjonalnie)
         <input inputMode="decimal" placeholder="np. 450,50" value={draft.amount} disabled={busy} onChange={e => set({ amount: e.target.value })} /></label>
       <label>Waluta
-        <input list={`${id}-currencies`} maxLength={3} value={draft.currency} disabled={busy}
-          onChange={e => set({ currency: e.target.value.toUpperCase() })} />
-        <datalist id={`${id}-currencies`}>{CURRENCIES.map(code => <option key={code} value={code} />)}</datalist></label>
+        <select value={draft.currency} disabled={busy} onChange={e => set({ currency: e.target.value })}>
+          {CURRENCIES.map(code => <option key={code} value={code}>{code}</option>)}
+        </select></label>
     </div>
     <small>Kwoty w różnych walutach są sumowane osobno, bez przeliczania.</small>
     {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}

@@ -35,7 +35,7 @@ test("the draft names the first problem and a cost needs a currency", () => {
   draft.performed_day = "2026-12-01"; draft.amount = "12,345";
   assert.match(draftError(draft, "2026-12-11"), /dwoma miejscami/);
   draft.amount = "100"; draft.currency = "zł";
-  assert.match(draftError(draft, "2026-12-11"), /trzy litery/);
+  assert.match(draftError(draft, "2026-12-11"), /z listy/);
 });
 
 const oil = {
