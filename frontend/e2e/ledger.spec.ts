@@ -193,3 +193,53 @@ test("SCRUM-71: drafts are protected, a failed month shows no stale rows, a conf
   await expect(list).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Podsumowanie miesiąca" })).toHaveCount(0);
 });
+
+test("SCRUM-71: a pending search and an entry moved by someone else keep the open draft", async ({ page }) => {
+  await openMileage(page);
+  await page.getByRole("tab", { name: "Miesiąc (wszystkie pojazdy)", exact: true }).click();
+  const list = page.getByRole("list", { name: "Wpisy ewidencji miesiąca" });
+  await expect(list.getByRole("listitem").filter({ hasText: "Pojazd E2E" }).first()).toBeVisible();
+
+  // Search typed, editor opened before the debounce fires: the draft survives it.
+  await page.getByLabel("Szukaj", { exact: true }).fill("zzz-brak");
+  await page.getByRole("button", { name: "Dodaj ręczny wpis", exact: true }).click();
+  const form = page.getByRole("form", { name: "Nowy ręczny wpis" });
+  await form.getByLabel(/^Cel przejazdu/).fill("Szkic po wyszukiwaniu");
+  await page.waitForTimeout(700);
+  await expect(form.getByLabel(/^Cel przejazdu/)).toHaveValue("Szkic po wyszukiwaniu");
+  await form.getByRole("button", { name: "Anuluj zmiany", exact: true }).click();
+  await form.getByRole("button", { name: "Zamknij", exact: true }).click();
+  // The typed search applies after the editor is closed.
+  await expect(page.getByText("Brak wpisów w tym miesiącu")).toBeVisible();
+  await page.getByLabel("Szukaj", { exact: true }).fill("");
+
+  // Another person moves the edited entry to the previous month.
+  const origin = new URL(page.url()).origin;
+  const created = await (await page.request.post("/api/v1/trips/manual", {
+    headers: { Origin: origin },
+    data: { vehicle_id: "11111111-1111-4111-8111-111111111111", day: warsawDay(), start_label: "Przeniesiony start" },
+  })).json();
+  await page.getByRole("combobox", { name: /^Sortowanie/ }).selectOption("newest");
+  const row = list.getByRole("listitem").filter({ hasText: "Przeniesiony start" });
+  await row.getByRole("button", { name: "Edytuj", exact: true }).click();
+  const editor = page.getByRole("form", { name: "Ręczny wpis" });
+  const [year, month] = warsawDay().split("-").map(Number);
+  const previous = month === 1 ? `${year - 1}-12-15` : `${year}-${String(month - 1).padStart(2, "0")}-15`;
+  const moved = await page.request.patch(`/api/v1/trips/${created.id}/entry`, {
+    headers: { Origin: origin },
+    data: { version: created.version, day: previous },
+  });
+  expect(moved.status()).toBe(200);
+  await editor.getByLabel(/^Cel przejazdu/).fill("Mój cel po przeniesieniu");
+  await editor.getByRole("button", { name: "Zapisz wpis", exact: true }).click();
+  await expect(editor.getByRole("alert")).toContainText("Ktoś zmienił ten wpis");
+  await editor.getByRole("button", { name: "Wczytaj bieżącą wersję", exact: true }).click();
+  await expect(editor.getByText(/Wczytano bieżącą wersję/)).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await expect(editor.getByLabel(/^Cel przejazdu/)).toHaveValue("Mój cel po przeniesieniu");
+  await editor.getByRole("button", { name: "Zapisz wpis", exact: true }).click();
+  await expect(editor.getByText("Zmiany wpisu zostały zapisane.")).toBeVisible();
+  const saved = await (await page.request.get(`/api/v1/trips/${created.id}/entry`)).json();
+  expect(saved.purpose).toBe("Mój cel po przeniesieniu");
+  expect(saved.day).toBe(previous);
+});

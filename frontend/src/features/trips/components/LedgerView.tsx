@@ -71,6 +71,9 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
   const [recheck, setRecheck] = useState(0);
   // "new" opens the manual entry form; an id opens that entry.
   const [editing, setEditing] = useState<string | null>(null);
+  // The edited entry is kept apart from the list: a refresh that no longer lists it
+  // (moved to another month or vehicle by someone else) must not unmount the draft.
+  const [editedEntry, setEditedEntry] = useState<LedgerEntry | null>(null);
   const [excluding, setExcluding] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
@@ -79,9 +82,13 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
   const currentYear = Number(today.slice(0, 4));
 
   useEffect(() => {
-    const timer = window.setTimeout(() => { setSearch(query.trim()); setPage(1); }, 300);
+    // An open editor cancels a pending search: the query must not change under a draft.
+    // The typed text is applied after the editor closes.
+    const next = query.trim();
+    if (editing || next === search) return;
+    const timer = window.setTimeout(() => { setSearch(next); setPage(1); }, 300);
     return () => window.clearTimeout(timer);
-  }, [query]);
+  }, [query, search, editing]);
 
   const params = new URLSearchParams({ month, sort, page: String(page), page_size: String(pageSize) });
   if (vehicle) params.set("vehicle_id", vehicle.id);
@@ -116,7 +123,7 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
         : withErrorReference("Nie można przywrócić wpisu.", err));
     }
   };
-  const edited = editing && editing !== "new" ? data?.items.find(item => item.id === editing) ?? null : null;
+  const edited = editing && editing !== "new" ? editedEntry : null;
   const summary = data?.summary;
   const stats = summary ? [
     { label: "Trasy", value: summary.trips, hint: `W miesiącu, bez wyłączonych (${summary.excluded})`, icon: Route },
@@ -216,7 +223,7 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
                 <strong className={`mileage-trip-distance${entry.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(entry.distance_km)}</strong>
                 <span className="ledger-actions">
                   <button className="button button-secondary" type="button" disabled={dirty}
-                    onClick={() => { setExcluding(null); setNotice(""); setEditing(entry.id); }}>
+                    onClick={() => { setExcluding(null); setNotice(""); setEditedEntry(entry); setEditing(entry.id); }}>
                     {canEdit && !entry.excluded ? "Edytuj" : "Szczegóły"}</button>
                   {canEdit && !entry.excluded && <button className="button button-secondary" type="button" disabled={dirty}
                     onClick={() => { setEditing(null); setNotice(""); setExcluding(entry.id); }}><Ban size={14} aria-hidden="true" /> Wyłącz</button>}
