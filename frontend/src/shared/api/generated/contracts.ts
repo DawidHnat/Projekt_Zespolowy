@@ -36,7 +36,7 @@ export type DriverAssignment = { "id": string; "driver_id": string; "vehicle": {
 export type DriverAssignmentList = { "items": Array<DriverAssignment>; "total": number; "page": number; "page_size": number; };
 export type DriverAssignmentResult = { "assignment": DriverAssignment; "driver_version": number; };
 export type DriverCategoryCatalog = { "version": "pl-driving-categories-v1"; "items": Array<{ "id": "AM" | "A1" | "A2" | "A" | "B1" | "B" | "B+E" | "C1" | "C1+E" | "C" | "C+E" | "D1" | "D1+E" | "D" | "D+E" | "T"; "label": "AM" | "A1" | "A2" | "A" | "B1" | "B" | "B+E" | "C1" | "C1+E" | "C" | "C+E" | "D1" | "D1+E" | "D" | "D+E" | "T"; }>; "compatibility": "evaluated"; "matrix_version": string; "po_confirmed": boolean; };
-export type TripCoverage = { "basis": "report_end_day"; "state": "unavailable" | "partial" | "complete"; "requested_days": number; "covered_days": Array<string>; "failed_days": Array<string>; "last_success_at": string | null; };
+export type TripCoverage = { "basis": "report_end_day"; "state": "unavailable" | "partial" | "complete"; "requested_days": number; "covered_days": Array<string>; "failed_days": Array<string>; "last_success_at": string | null; "file_trips"?: number; "file_days"?: Array<string>; };
 export type TripStop = { "start_at": string; "end_at": string; "duration_seconds": number; "address": string | null; "latitude": number | null; "longitude": number | null; "withdrawn_at": string | null; };
 export type TripStopList = { "items": Array<TripStop>; "total": number; "page": number; "page_size": number; "coverage": TripCoverage | null; };
 export type MileageSummary = { "known_km": number | null; "missing_purpose": number; "missing_distance": number; };
@@ -66,6 +66,10 @@ export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type"
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
+export type TripFileImportSummary = { "year": number; "files": number; "input_rows": number; "outside_year": number; "parsed_rows": number; "invalid_rows": number; "unmatched_labels": number; "conflicts": number; "new_trips": number; "existing_trips": number; "kept_existing": number; "duplicate_rows": number; "vehicles": number; "new_historical_vehicles": number; "issues": { "MISSING_DISTANCE"?: number; "NEGATIVE_DISTANCE"?: number; "DISTANCE_REQUIRES_REVIEW"?: number; }; };
+export type TripFileImportReceipt = { "id": string; "year": number; "created_at": string; "first_day": string; "last_day": string; "summary": TripFileImportSummary; };
+export type TripFileHistoryVehicle = { "id": string; "name": string; "archived": boolean; "trips": number; "first_day": string; "last_day": string; };
+export type TripFileHistory = { "total_trips": number; "suggested": { "vehicle_id": string; "vehicle_name": string; "from_day": string; "through": string; } | null; "vehicles": Array<TripFileHistoryVehicle>; "imports": Array<TripFileImportReceipt>; };
 export type DriverPhotoResult = { "photo_version": number; };
 export type FuelCard = { "id": string; "identifier": string; "name": string; "operator": string; "status": "active" | "inactive" | "blocked"; "kind": "vehicle" | "canister" | "other"; "last_four": string | null; "vehicle_name": string | null; "license_plate": string | null; "vehicle_id": string | null; "expires_on": string | null; "expired": boolean; "archived": boolean; "has_pin": boolean; "version": number; "created_at": string; "updated_at": string; };
 export type FuelCardMutation = { "id": string; "version": number; };
@@ -133,6 +137,7 @@ export type Responses = {
   "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "GET /audit/actors": AuditActorList;
   "GET /audit/events": AuditEventList;
+  "GET /trips/file-imports": TripFileHistory;
   "PUT /drivers/{id}/photo": DriverPhotoResult;
   "DELETE /drivers/{id}/photo": DriverPhotoResult;
   "GET /fuel-cards": FuelCardList;
