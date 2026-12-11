@@ -34,15 +34,20 @@ services:
       # SYNC_ENABLED comes from env_file; default false in runtime.env.example.
       FORWARDED_ALLOW_IPS: ${FLEET_FLOW_PROXY_IP:-172.30.96.3}
       WORKER_METRICS_PATH: /var/run/fleet-flow/sync-worker-metrics.json
+      FLEET_FLOW_UPLOAD_DIR: /var/lib/fleet-flow/uploads
+      CLAMAV_HOST: clamav
     depends_on:
       database:
         condition: service_healthy
+      uploads-init:
+        condition: service_completed_successfully
     networks:
       default:
       proxy:
         aliases: [api-proxy]
     volumes:
       - worker_state:/var/run/fleet-flow:ro
+      - uploads:/var/lib/fleet-flow/uploads
     read_only: true
     tmpfs: [/tmp]
     healthcheck:
@@ -51,6 +56,33 @@ services:
       timeout: 5s
       retries: 12
       start_period: 10s
+
+  uploads-init:
+    image: fleet-flow-api:${FLEET_FLOW_BUILD_SHA:?Set FLEET_FLOW_BUILD_SHA}
+    user: '0:0'
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]
+    command: [python, -c, "import os; os.chmod('/uploads', 0o700); os.chown('/uploads', 10001, 10001)"]
+    volumes:
+      - uploads:/uploads
+
+  clamav:
+    image: clamav/clamav@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    restart: unless-stopped
+    mem_limit: 2560m
+    cpus: 1.0
+    volumes:
+      - clamav_data:/var/lib/clamav
+      - ./clamd.conf:/etc/clamav/clamd.conf:ro
+    # No published ports. Only containers on the deployment network can reach ClamD.
+    healthcheck:
+      test: [CMD-SHELL, "printf 'PING\\n' | nc -w 5 127.0.0.1 3310 | grep -qx PONG"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 180s
 
   worker:
     image: fleet-flow-api:${FLEET_FLOW_BUILD_SHA:?Set FLEET_FLOW_BUILD_SHA}
@@ -99,6 +131,8 @@ services:
         condition: service_healthy
 
 volumes:
+  uploads:
+  clamav_data:
   database:
   worker_state:
   caddy_data:
