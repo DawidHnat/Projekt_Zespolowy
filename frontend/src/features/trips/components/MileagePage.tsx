@@ -15,6 +15,7 @@ import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
 import { TripDictionaryPanel } from "./TripDictionaryPanel";
 import type { TripDictionaryEntry } from "../model/dictionary";
+import { LedgerView } from "./LedgerView";
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { withErrorReference } from "../../../shared/api/error-reference";
 
@@ -39,11 +40,36 @@ function TripRowGaps({ purpose, driver }: { purpose: string | null; driver: stri
   return <small className={missing.length ? "mileage-missing" : ""}>{text}</small>;
 }
 
+type MileageMode = "period" | "month";
+
+/** SCRUM-71: the period view (SCRUM-62) stays the default; the monthly log of all vehicles is a second mode. */
 export function MileagePage() {
+  const { user } = useAuth();
+  const [mode, setMode] = useState<MileageMode>("period");
+  const [purposes, setPurposes] = useState<TripDictionaryEntry[]>([]);
+  // An unsaved draft of either view blocks switching: the other view would unmount it.
+  const [viewDirty, setViewDirty] = useState(false);
+  const canEdit = user?.role === "editor" || user?.role === "admin";
+  const modes: [MileageMode, string][] = [["period", "Okres pojazdu"], ["month", "Miesiąc (wszystkie pojazdy)"]];
+  return <div className="mileage-page">
+    <div role="tablist" aria-label="Widok ewidencji" className="ledger-mode">
+      {modes.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value}
+        className={`button ${mode === value ? "button-primary" : "button-secondary"}`}
+        disabled={viewDirty && mode !== value} onClick={() => setMode(value)}>{label}</button>)}
+    </div>
+    {viewDirty && <p className="mileage-help">Zapisz albo anuluj edycję wpisu przed zmianą widoku.</p>}
+    {mode === "period" ? <PeriodView canEdit={canEdit} purposes={purposes} onDirty={setViewDirty} />
+      : <LedgerView canEdit={canEdit} purposes={purposes} today={warsawDay()} onDirty={setViewDirty} />}
+    <TripDictionaryPanel canEdit={canEdit} onPurposesChanged={setPurposes} />
+  </div>;
+}
+
+function PeriodView({ canEdit, purposes, onDirty }: {
+  canEdit: boolean; purposes: TripDictionaryEntry[]; onDirty: (value: boolean) => void;
+}) {
   const [initial] = useState(() => initialPeriod());
   // Recomputed on render: the page may stay open past Warsaw midnight.
   const today = warsawDay();
-  const { user } = useAuth();
   const [from, setFrom] = useState(initial.from);
   const [through, setThrough] = useState(initial.through);
   const rangeError = periodError(from, through);
@@ -54,10 +80,10 @@ export function MileagePage() {
   const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  useEffect(() => { onDirty(dirty); return () => onDirty(false); }, [dirty, onDirty]);
   const [recheck, setRecheck] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [purposes, setPurposes] = useState<TripDictionaryEntry[]>([]);
 
   useEffect(() => {
     // An invalid range or no vehicle means no active request: clear any pending status.
@@ -91,7 +117,6 @@ export function MileagePage() {
   };
   const edited = data?.items.find(trip => trip.id === selected);
 
-  const canEdit = user?.role === "editor" || user?.role === "admin";
   const unknown = data?.total === 0 && data.coverage?.state !== "complete";
   // Every report of the period is in and lists no trip: a real zero, not missing data.
   const knownKm = data?.total === 0 && !unknown ? 0 : data?.summary.known_km ?? null;
@@ -102,7 +127,7 @@ export function MileagePage() {
     { label: "Brak dystansu", value: unknown ? "—" : data.summary.missing_distance, hint: "Braki w danych źródłowych", icon: CircleHelp },
   ] : [];
 
-  return <div className="mileage-page">
+  return <>
     <section className="widget mileage-filters" aria-label="Filtry ewidencji">
       <header className="mileage-section-heading">
         <div><h2><Route size={19} aria-hidden="true" /> Ewidencja pojazdu</h2>
@@ -182,6 +207,5 @@ export function MileagePage() {
           canEdit={canEdit} purposes={purposes} onDirty={setDirty} onSaved={() => setRecheck(value => value + 1)} /></aside>}
       </div>
     </section>}
-    <TripDictionaryPanel canEdit={canEdit} onPurposesChanged={setPurposes} />
-  </div>;
+  </>;
 }
