@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import uvicorn
 from alembic import command
 from alembic.config import Config
+from cryptography.fernet import Fernet
 from sqlalchemy import create_engine, delete, or_, select, text, update
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
@@ -29,6 +30,8 @@ from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.fleet.documents import SyntheticMalwareScanner, VehicleAttachment
 from app.modules.fleet.sync import account_key
+from app.modules.fuel_cards.models import CardAssignment, CardAudit, CardMutation, FuelCard
+from app.modules.maintenance.models import OilChange, OilMutation, OilPlan
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
 from app.modules.trips.models import (
@@ -277,6 +280,10 @@ def main():
             session.execute(delete(AuditEvent))
             if engine.dialect.name == "postgresql":
                 session.execute(text("RESET ROLE"))
+            for model in (CardMutation, CardAudit, CardAssignment, FuelCard):
+                session.execute(delete(model))
+            for model in (OilMutation, OilChange, OilPlan):
+                session.execute(delete(model))
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
@@ -324,6 +331,7 @@ def main():
             measurement = session.get(Measurement, VEHICLE)
             measurement.position_at = measurement.received_at = datetime.now(UTC)
             measurement.standing_still = True
+            measurement.odometer_km = Decimal("1234.5")
             session.commit()
         source_state(engine, "ok")
         engine.dispose()
@@ -426,6 +434,14 @@ def main():
             session.commit()
         engine.dispose()
         return
+    if sys.argv[1:] == ["oil-case"]:
+        with Session(engine) as session:
+            measurement = session.get(Measurement, VEHICLE)
+            measurement.odometer_km = Decimal("112433")
+            measurement.position_at = measurement.received_at = datetime.now(UTC)
+            session.commit()
+        engine.dispose()
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "alerts-case":
         if sys.argv[2] not in ("single", "pages"):
             raise RuntimeError("Invalid synthetic alerts case")
@@ -492,6 +508,7 @@ def main():
         origins=("http://127.0.0.1:54173",),
         webfleet_account=ACCOUNT,
         upload_storage_dir=tempfile.mkdtemp(prefix="fleet-flow-e2e-uploads-"),
+        fuel_pin_keys=(Fernet.generate_key().decode(),),
     )
     app = create_app(settings, engine=engine)
     # Deterministic synthetic scanner (marker bytes only), never a real malware sample.

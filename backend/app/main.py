@@ -28,6 +28,7 @@ from app.modules.auth.profile import router as profile_router
 from app.modules.auth.reset import router as reset_router
 from app.modules.auth.router import router as auth_router
 from app.modules.drivers.access_logs import protect_driver_access_logs
+from app.modules.drivers.photos import router as driver_photos_router
 from app.modules.drivers.router import router as drivers_router
 from app.modules.fleet.documents import (
     PrivateAttachmentStore,
@@ -36,6 +37,7 @@ from app.modules.fleet.documents import (
 )
 from app.modules.fleet.router import router as fleet_router
 from app.modules.fleet.search import router as search_router
+from app.modules.fuel_cards.router import router as fuel_cards_router
 from app.modules.maintenance.router import router as maintenance_router
 from app.modules.preferences.router import router as preferences_router
 from app.modules.privacy.erasure import router as privacy_erasure_router
@@ -95,6 +97,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(accounts_router)
     protect_driver_access_logs()
     app.include_router(drivers_router)
+    app.include_router(driver_photos_router)
     app.include_router(reset_router)
     app.include_router(profile_router)
     app.include_router(fleet_router)
@@ -102,6 +105,7 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(email_alerts_router)
     app.include_router(maintenance_router)
+    app.include_router(fuel_cards_router)
     app.include_router(trip_dictionary_router)
     app.include_router(trip_file_router)
     app.include_router(trips_router)

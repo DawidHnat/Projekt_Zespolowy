@@ -29,7 +29,7 @@ export type SourceRefreshState = { "enabled": boolean; "running": boolean; "serv
 export type SourceRefreshResult = { "enabled": boolean; "running": boolean; "server_time": string; "next_allowed_at": string | null; "retry_after_seconds": number; "result": "updated" | "cooldown" | "busy" | "failed" | "disabled"; };
 export type DriverCompatibility = { "status": "compatible" | "incompatible" | "unverified"; "reason": string; "reasons": Array<string>; "incompatible_count": number; "unverified_count": number; "message": string; };
 export type DriverVehiclePreview = { "id": string; "name": string; "active": boolean; };
-export type DriverProfile = { "id": string; "display_name": string; "first_name": string | null; "last_name": string | null; "identifier": string | null; "phone": string | null; "email": string | null; "active": boolean; "version": number; "needs_completion": boolean; "categories": Array<"AM" | "A1" | "A2" | "A" | "B1" | "B" | "B+E" | "C1" | "C1+E" | "C" | "C+E" | "D1" | "D1+E" | "D" | "D+E" | "T">; "categories_version": "pl-driving-categories-v1"; "vehicles_total": number; "first_vehicle": DriverVehiclePreview | null; "compatibility": DriverCompatibility; };
+export type DriverProfile = { "id": string; "display_name": string; "first_name": string | null; "last_name": string | null; "identifier": string | null; "phone": string | null; "email": string | null; "active": boolean; "version": number; "needs_completion": boolean; "categories": Array<"AM" | "A1" | "A2" | "A" | "B1" | "B" | "B+E" | "C1" | "C1+E" | "C" | "C+E" | "D1" | "D1+E" | "D" | "D+E" | "T">; "categories_version": "pl-driving-categories-v1"; "vehicles_total": number; "first_vehicle": DriverVehiclePreview | null; "compatibility": DriverCompatibility; "photo_version": number; "has_photo": boolean; };
 export type DriverSummary = { "total": number; "active": number; "active_unassigned": number; "active_missing_categories": number; "assignments_to_check": { "status": "evaluated"; "total": number; "incompatible": number; "unverified": number; "by_reason": { "category_mismatch": number; "missing_driver_categories": number; "missing_vehicle_dmc": number; "missing_passenger_seats": number; "missing_vehicle_requirements": number; "missing_vehicle_length": number; }; "matrix_version": string; "po_confirmed": boolean; }; "scope": "current_source_and_filters"; };
 export type DriverList = { "items": Array<DriverProfile>; "total": number; "page": number; "page_size": number; "summary"?: DriverSummary; };
 export type DriverAssignment = { "id": string; "driver_id": string; "vehicle": { "id": string; "name": string; "license_plate": string | null; "active": boolean; "archived"?: boolean; }; "active": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; "start_known": boolean; "compatibility": AssignmentCompatibility; };
@@ -70,6 +70,16 @@ export type TripFileImportSummary = { "year": number; "files": number; "input_ro
 export type TripFileImportReceipt = { "id": string; "year": number; "created_at": string; "first_day": string; "last_day": string; "summary": TripFileImportSummary; };
 export type TripFileHistoryVehicle = { "id": string; "name": string; "archived": boolean; "trips": number; "first_day": string; "last_day": string; };
 export type TripFileHistory = { "total_trips": number; "suggested": { "vehicle_id": string; "vehicle_name": string; "from_day": string; "through": string; } | null; "vehicles": Array<TripFileHistoryVehicle>; "imports": Array<TripFileImportReceipt>; };
+export type DriverPhotoResult = { "photo_version": number; };
+export type FuelCard = { "id": string; "identifier": string; "name": string; "operator": string; "status": "active" | "inactive" | "blocked"; "kind": "vehicle" | "canister" | "other"; "last_four": string | null; "vehicle_name": string | null; "license_plate": string | null; "vehicle_id": string | null; "expires_on": string | null; "expired": boolean; "archived": boolean; "has_pin": boolean; "version": number; "created_at": string; "updated_at": string; };
+export type FuelCardMutation = { "id": string; "version": number; };
+export type FuelOperators = { "items": Array<string>; "pin_enabled": boolean; };
+export type FuelAssignment = { "id": string; "vehicle_id": string; "vehicle_name": string; "license_plate": string | null; "started_at": string; "ended_at": string | null; "author": string; };
+export type FuelAudit = { "action": string; "author": string; "occurred_at": string; };
+export type FuelPinReveal = { "pin": string; };
+export type FuelCardList = { "items": Array<FuelCard>; "total": number; "page": number; "page_size": number; };
+export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": number; "page": number; "page_size": number; };
+export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -128,4 +138,16 @@ export type Responses = {
   "GET /audit/actors": AuditActorList;
   "GET /audit/events": AuditEventList;
   "GET /trips/file-imports": TripFileHistory;
+  "PUT /drivers/{id}/photo": DriverPhotoResult;
+  "DELETE /drivers/{id}/photo": DriverPhotoResult;
+  "GET /fuel-cards": FuelCardList;
+  "GET /fuel-cards/operators": FuelOperators;
+  "GET /fuel-cards/{card_id}": FuelCard;
+  "POST /fuel-cards": FuelCardMutation;
+  "PUT /fuel-cards/{card_id}": FuelCardMutation;
+  "GET /fuel-cards/{card_id}/assignments": FuelAssignmentList;
+  "GET /fuel-cards/{card_id}/access-log": FuelAuditList;
+  "PUT /fuel-cards/{card_id}/pin": FuelCardMutation;
+  "DELETE /fuel-cards/{card_id}/pin": FuelCardMutation;
+  "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
 };

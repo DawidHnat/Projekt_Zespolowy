@@ -167,3 +167,38 @@ niezależny odbiór Dawida ani Marcela. SHA końcowej wersji wskazuje PR.
 
 Wymagane CI, niezależne review i import/odbiór na serwerze pozostają osobnymi
 dowodami. Nie zastępuje ich żaden z powyższych wyników lokalnych.
+
+## Poprawki po przeglądzie — 11.12.2026
+
+Podgląd rozpoznaje także nakładające się przedziały z różnymi granicami,
+w tym rekord zaczynający się przed początkiem importowanego okna. Kod
+`AMBIGUOUS_TRIP_OVERLAP` blokuje całą transakcję; `--keep-existing` nie jest
+zgodą na utworzenie drugiego niejednoznacznego przejazdu. Dotyczy to istniejącej
+historii oraz wierszy z nakładających się plików. Stykające się końce kolejnych
+przejazdów pozostają prawidłowe. Indeks przedziałów używa posortowanych czasów
+startu i maksymalnych końców, zamiast pełnego skanowania historii dla każdego
+wiersza. Dokładne powtórzenie zachowuje dotychczasową idempotencję.
+
+Późniejszy odczyt API również odmawia zapisu przy niejednoznacznym pokryciu
+wpisu XLSX (`AMBIGUOUS_FILE_HISTORY`). Nie dopisuje duplikatu ani nie zmienia
+ręcznej adnotacji. Bezpośrednie dopasowanie nadal przejmuje ten sam UUID.
+Regresje PostgreSQL sprawdzają oba kierunki oraz istniejący niejednoznaczny
+stan historyczny. Rozstrzygnięcie niejednoznacznych źródeł należy do operatora;
+program nie wybiera arbitralnie jednego wpisu.
+
+PR #305 jest teraz zależny od #282. Migracja
+`0025_merge_trip_file_fuel_photos` łączy `0023_trip_file_imports` z
+`0024_merge_fuel_driver_photos`, zachowując obie ścieżki upgrade. Kontrakty
+wygenerowano po połączeniu definicji obu modułów; zależności zachowują
+cryptography, openpyxl i defusedxml. Kolejność: review/merge #282, następnie
+przestawienie bazy #305 na main, ponowna kontrola aktualnej wersji i review/merge
+#305. Sam merge #282 nie obejmuje importera tras.
+
+Końcowa lokalna regresja połączonej wersji: Ruff check/format PASS,
+pytest PostgreSQL 620 PASS / 2 istniejące SKIP, npm test 111 PASS i build PASS.
+Playwright dla importu, kart, serwisu, kierowców i ręcznych pojazdów: 78/78 PASS,
+profile desktop/mobile. Kontrakty generowane i linki Markdown PASS.
+Dodatkowa próba dump/restore wspólnej bazy zachowała 3 przejazdy, 2 pochodzenia,
+1 potwierdzenie importu, 1 ręczny cel oraz 2 karty paliwowe. `alembic check`
+na odtworzonej bazie PASS. Dane wyłącznie syntetyczne. Jest to autorski wynik
+agenta na polecenie Jakuba, nie niezależne zatwierdzenie właściciela infrastruktury.
