@@ -383,9 +383,22 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         "POST",
         "/drivers",
         expected=201,
-        json={"first_name": "Jan", "last_name": "Kontrakt", "identifier": "contract-driver"},
+        json={
+            "phone": "+48 435 322 245",
+            "first_name": "Jan",
+            "last_name": "Kontrakt",
+            "identifier": "contract-driver",
+        },
     )
     driver_id = profile["id"]
+    check(
+        "PUT",
+        "/drivers/{id}/photo",
+        f"/drivers/{driver_id}/photo",
+        content=tiny_png(),
+        headers={"Content-Type": "image/png", "X-Upload-Filename": "driver.png"},
+    )
+    check("DELETE", "/drivers/{id}/photo", f"/drivers/{driver_id}/photo")
     check("GET", "/drivers/categories")
     check("GET", "/drivers/summary")
     check("GET", "/drivers")
