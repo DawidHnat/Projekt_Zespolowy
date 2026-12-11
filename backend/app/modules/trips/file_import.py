@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app.core.models import Vehicle
 from app.modules.audit.service import record_audit_event
@@ -19,6 +19,7 @@ from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet.sync import source_lock_id
 from app.modules.trips.file_parser import ParsedReport, ReportError
 from app.modules.trips.models import Trip, TripFileEntry, TripFileImport
+from app.modules.trips.overlap import IntervalIndex
 from app.modules.trips.service import WARSAW
 
 
@@ -131,17 +132,34 @@ def preview(
         else:
             unresolved.append(label)
     existing = defaultdict(list)
+    existing_intervals, input_intervals = defaultdict(list), defaultdict(list)
     ids = {v.id for v in matches.values()}
     if ids and report.rows:
         low, high = min(r.start for r in report.rows), max(r.end for r in report.rows)
         for trip in session.scalars(
             select(Trip).where(
-                Trip.vehicle_id.in_(ids), Trip.start_at >= low, Trip.start_at <= high
+                Trip.vehicle_id.in_(ids),
+                Trip.start_at <= high,
+                func.coalesce(Trip.end_at, Trip.start_at) >= low,
             )
         ):
             existing[
                 natural_key(trip.vehicle_id, trip.start_at, trip.end_at or trip.start_at)
             ].append(trip)
+            existing_intervals[trip.vehicle_id].append(
+                (
+                    trip.start_at,
+                    trip.end_at,
+                    natural_key(trip.vehicle_id, trip.start_at, trip.end_at or trip.start_at),
+                )
+            )
+    for row in report.rows:
+        if vehicle := matches.get(row.label):
+            input_intervals[vehicle.id].append(
+                (row.start, row.end, natural_key(vehicle.id, row.start, row.end))
+            )
+    existing_intervals = {vid: IntervalIndex(rows) for vid, rows in existing_intervals.items()}
+    input_intervals = {vid: IntervalIndex(rows) for vid, rows in input_intervals.items()}
     entries = (
         {
             item.trip_id: item
@@ -164,6 +182,12 @@ def preview(
                 conflicts.append({"file": row.file, "row": row.row, "code": "OVERLAP_CONFLICT"})
             continue
         seen[key] = facts_hash
+        indexes = (existing_intervals.get(vehicle.id), input_intervals.get(vehicle.id))
+        if any(
+            index and index.has_overlap(row.start, row.end, excluding_key=key) for index in indexes
+        ):
+            conflicts.append({"file": row.file, "row": row.row, "code": "AMBIGUOUS_TRIP_OVERLAP"})
+            continue
         candidates = existing.get(key, [])
         trip = candidates[0] if len(candidates) == 1 else None
         conflict = len(candidates) > 1

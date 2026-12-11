@@ -22,6 +22,7 @@ from app.modules.trips.models import (
     TripHistorySource,
     TripStop,
 )
+from app.modules.trips.overlap import intervals_overlap
 from app.modules.trips.service import WARSAW, polish_day
 
 REPORT_INTERVAL = timedelta(seconds=REQUEST_INTERVALS["showTripReportExtern"])
@@ -148,20 +149,31 @@ def save_day(session, vehicle, start, end, trips, stops, now):
                 Trip.vehicle_id == vehicle.id, Trip.external_uid == values["external_uid"]
             )
         )
+        file_matches = session.scalars(
+            select(Trip)
+            .join(TripFileEntry)
+            .where(
+                Trip.vehicle_id == vehicle.id,
+                Trip.external_uid.startswith("xlsx:"),
+                Trip.start_at <= (values["end_at"] or values["start_at"]),
+                func.coalesce(Trip.end_at, Trip.start_at) >= values["start_at"],
+            )
+            .with_for_update(of=Trip)
+        ).all()
+        file_matches = [
+            trip
+            for trip in file_matches
+            if intervals_overlap(trip.start_at, trip.end_at, values["start_at"], values["end_at"])
+        ]
+        if file_matches and (
+            known is not None
+            or len(file_matches) != 1
+            or aware(file_matches[0].start_at) != aware(values["start_at"])
+            or aware(file_matches[0].end_at or file_matches[0].start_at)
+            != aware(values["end_at"] or values["start_at"])
+        ):
+            raise WebfleetError("AMBIGUOUS_FILE_HISTORY")
         if known is None:
-            file_matches = session.scalars(
-                select(Trip)
-                .join(TripFileEntry)
-                .where(
-                    Trip.vehicle_id == vehicle.id,
-                    Trip.external_uid.startswith("xlsx:"),
-                    Trip.start_at == values["start_at"],
-                    Trip.end_at == values["end_at"],
-                )
-                .with_for_update(of=Trip)
-            ).all()
-            if len(file_matches) > 1:
-                raise WebfleetError("AMBIGUOUS_FILE_HISTORY")
             if file_matches:
                 known = file_matches[0]
                 for field, value in values.items():

@@ -230,6 +230,59 @@ def test_preview_is_read_only_then_commit_is_idempotent_and_overlaps(logged_in):
         assert session.get(Vehicle, vehicle_id).name == "Synthetic vehicle"
 
 
+@pytest.mark.parametrize("start_shift,end_shift", [(-1, 0), (0, 1), (-60, 60), (1800, 1801)])
+def test_nearby_api_interval_is_a_conflict_not_another_file_trip(logged_in, start_shift, end_shift):
+    app, _ = logged_in
+    source, vid = seed(app)
+    report = read_reports([workbook([row()])])
+    incoming = report.rows[0]
+    with app.state.sessions() as session:
+        session.add(
+            Trip(
+                vehicle_id=vid,
+                external_uid="existing-api",
+                distance_km=incoming.distance,
+                start_at=incoming.start + timedelta(seconds=start_shift),
+                end_at=incoming.end + timedelta(seconds=end_shift),
+            )
+        )
+        session.commit()
+        plan = preview(session, source, report, keep_existing=True)
+        assert plan["summary"]["new_trips"] == 0
+        assert plan["errors"][0]["code"] == "AMBIGUOUS_TRIP_OVERLAP"
+        actor = session.scalar(select(User).where(User.username == "test-user"))
+        with pytest.raises(ReportError, match="UNRESOLVED_IMPORT"):
+            commit(
+                session,
+                source,
+                report,
+                actor=actor,
+                expected_plan=plan["plan_sha256"],
+                keep_existing=True,
+            )
+        assert session.scalar(select(func.count()).select_from(Trip)) == 1
+        assert not session.scalar(select(func.count()).select_from(TripFileImport))
+
+
+def test_file_intervals_must_not_overlap_but_can_touch(logged_in):
+    app, _ = logged_in
+    source, _ = seed(app)
+    overlap = read_reports(
+        [
+            workbook(
+                [row(), row(**{"Czas rozpoczęcia": time(9, 30), "Czas zakończenia": time(10, 30)})]
+            )
+        ]
+    )
+    with app.state.sessions() as session:
+        plan = preview(session, source, overlap)
+        assert plan["summary"]["conflicts"] == 2 and plan["summary"]["new_trips"] == 0
+    adjacent = read_reports(
+        [workbook([row(), row(**{"Czas rozpoczęcia": time(10), "Czas zakończenia": time(11)})])]
+    )
+    assert execute(app, source, adjacent)["new_trips"] == 2
+
+
 def test_changed_plan_source_isolation_and_admin_permission(logged_in):
     app, _ = logged_in
     source, vehicle_id = seed(app)
@@ -498,3 +551,85 @@ def test_postgres_import_lock_is_shared_with_history_worker(postgres_logged_in):
         finally:
             owner.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": lock})
     engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "start_shift,end_shift,existing_api", [(-1, 0, False), (0, 1, False), (0, 1, True)]
+)
+def test_postgres_api_refuses_ambiguous_file_overlap_without_touching_annotation(
+    postgres_logged_in, start_shift, end_shift, existing_api
+):
+    from uuid import UUID
+
+    from app.integrations.webfleet.client import WebfleetError
+    from app.modules.trips.importer import save_day
+    from app.modules.trips.service import polish_day
+
+    app, client = postgres_logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    report = read_reports([workbook([row()])])
+    incoming = report.rows[0]
+    with app.state.sessions() as session:
+        actor = session.get(User, UUID(client.get("/api/v1/auth/me").json()["user"]["id"]))
+        vehicle = Vehicle(
+            source_account=source,
+            external_uid="synthetic-overlap-file",
+            name="Synthetic vehicle",
+            license_plate="SYN12345",
+            active=True,
+        )
+        session.add(vehicle)
+        session.flush()
+        plan = preview(session, source, report)
+        commit(session, source, report, actor=actor, expected_plan=plan["plan_sha256"])
+        original = session.scalar(select(Trip).where(Trip.vehicle_id == vehicle.id))
+        original_id = original.id
+        session.add(
+            TripAnnotation(
+                trip_id=original.id,
+                purpose="Keep manual purpose",
+                version=2,
+                updated_by=actor.id,
+                updated_at=datetime.now(UTC),
+            )
+        )
+        start = incoming.start + timedelta(seconds=start_shift)
+        end = incoming.end + timedelta(seconds=end_shift)
+        if existing_api:
+            # Legacy ambiguous state must also block refresh of a known API UID.
+            session.add(
+                Trip(
+                    vehicle_id=vehicle.id,
+                    external_uid="991299",
+                    start_at=start,
+                    end_at=end,
+                    distance_km=13,
+                )
+            )
+        session.flush()
+        lower, upper = polish_day(incoming.start.date())
+        with pytest.raises(WebfleetError, match="AMBIGUOUS_FILE_HISTORY"):
+            with session.begin_nested():
+                save_day(
+                    session,
+                    vehicle,
+                    lower,
+                    upper,
+                    [
+                        {
+                            "tripid": "991299",
+                            "objectuid": vehicle.external_uid,
+                            "start_time": start.isoformat(),
+                            "end_time": end.isoformat(),
+                            "distance": 15000,
+                        }
+                    ],
+                    [],
+                    datetime.now(UTC),
+                )
+        assert session.get(Trip, original_id).external_uid.startswith("xlsx:")
+        assert session.get(Trip, original_id).distance_km == incoming.distance
+        assert session.get(TripAnnotation, original_id).purpose == "Keep manual purpose"
+        assert session.scalar(
+            select(func.count()).select_from(Trip).where(Trip.vehicle_id == vehicle.id)
+        ) == (2 if existing_api else 1)
