@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.core.errors import ApiError
 from app.modules.auth.service import aware
 from app.modules.drivers.compatibility import HISTORICAL_ASSIGNMENT_WARNING
-from app.modules.trips.models import TripHistoryDay
+from app.modules.trips.models import Trip, TripFileEntry, TripHistoryDay
 
 WARSAW = ZoneInfo("Europe/Warsaw")
 
@@ -43,10 +43,30 @@ def report_coverages(session, vehicle_ids, lower, upper):
     ):
         by_vehicle[row.vehicle_id].append(row)
     requested = (last - first).days + 1
-    return {
+    result = {
         vehicle_id: coverage_payload(by_vehicle[vehicle_id], requested)
         for vehicle_id in vehicle_ids
     }
+    file_days = defaultdict(set)
+    file_counts = defaultdict(int)
+    for vehicle_id, start_at, external_uid in session.execute(
+        select(Trip.vehicle_id, Trip.start_at, Trip.external_uid)
+        .join(TripFileEntry)
+        .where(
+            Trip.vehicle_id.in_(vehicle_ids),
+            Trip.start_at >= lower,
+            Trip.start_at < upper,
+            Trip.withdrawn_at.is_(None),
+        )
+    ):
+        file_days[vehicle_id].add(aware(start_at).astimezone(WARSAW).date().isoformat())
+        file_counts[vehicle_id] += 1
+        if external_uid.startswith("xlsx:"):
+            result[vehicle_id]["state"] = "partial"
+    for vehicle_id, count in file_counts.items():
+        result[vehicle_id]["file_trips"] = count
+        result[vehicle_id]["file_days"] = sorted(file_days[vehicle_id])
+    return result
 
 
 def coverage_payload(rows, requested):

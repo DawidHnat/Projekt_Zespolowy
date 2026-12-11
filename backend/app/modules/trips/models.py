@@ -149,3 +149,36 @@ class TripDictionaryEntry(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     updated_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+
+
+class TripFileImport(Base):
+    """Immutable receipt of one operator-approved set of reports; no raw workbook."""
+
+    __tablename__ = "trip_file_imports"
+    __table_args__ = (
+        UniqueConstraint("source_account", "content_hash", name="uq_trip_file_import_content"),
+        CheckConstraint("report_year = 2026", name="ck_trip_file_import_year"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    source_account: Mapped[str] = mapped_column(String(64), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    report_year: Mapped[int]
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    first_day: Mapped[date]
+    last_day: Mapped[date]
+    summary: Mapped[dict] = mapped_column(JSON)
+
+
+class TripFileEntry(Base):
+    """Provenance retained when an API report adopts the same trip UUID."""
+
+    __tablename__ = "trip_file_entries"
+    trip_id: Mapped[UUID] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True
+    )
+    import_id: Mapped[UUID] = mapped_column(ForeignKey("trip_file_imports.id"), index=True)
+    natural_key: Mapped[str] = mapped_column(String(64), unique=True)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    source_values: Mapped[dict] = mapped_column(JSON)
+    issues: Mapped[list] = mapped_column(JSON)
