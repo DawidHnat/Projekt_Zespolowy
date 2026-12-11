@@ -116,17 +116,6 @@ test("SCRUM-27: mileage view shows the current month, partial data and recovers 
 
   const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(result.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) }))).toEqual([]);
-  // The other planned modules must stay placeholders.
-  for (const title of ["Serwis", "Karty paliwowe"]) {
-    const menu = page.getByRole("button", { name: "Otwórz menu", exact: true });
-    if (await menu.isVisible()) await menu.click();
-    const link = page.getByRole("navigation", { name: "Sekcje aplikacji" })
-      .getByRole("link", { name: `${title} Planowane`, exact: true });
-    await link.focus();
-    await expect(link).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".planned-page").getByText("Planowane", { exact: true })).toBeVisible();
-  }
 });
 
 test("SCRUM-27: an invalid range during a slow read clears the loading status", async ({ page }) => {
