@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import "./global-search.css";
 import { Search } from "lucide-react";
 import { api } from "../../shared/api/client";
 import { withErrorReference } from "../../shared/api/error-reference";
@@ -23,6 +24,7 @@ export function GlobalSearch({
   const [result, setResult] = useState<GlobalSearchResult | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const seqRef = useRef(0);
+  const resultsRef = useRef<HTMLElement>(null);
   const query = normalizeSearchQuery(rawQuery);
 
   useEffect(() => {
@@ -62,6 +64,11 @@ export function GlobalSearch({
   }, [query]);
 
   const hits: FlatSearchHit[] = result ? flattenSearchHits(result) : [];
+  useEffect(() => {
+    if (open && !loading && !error) {
+      resultsRef.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [open, loading, error, activeIndex, result]);
 
   const selectHit = (hit: FlatSearchHit) => {
     if (onSelectHit) {
@@ -74,24 +81,27 @@ export function GlobalSearch({
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") {
+      event.preventDefault();
       setOpen(false);
       return;
     }
-    if (!hits.length) return;
+    if (!hits.length || loading || error) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
+      setOpen(true);
       setActiveIndex((idx) => (idx + 1) % hits.length);
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
+      setOpen(true);
       setActiveIndex((idx) => (idx - 1 + hits.length) % hits.length);
-    } else if (event.key === "Enter" && hits[activeIndex]) {
+    } else if (event.key === "Enter" && open && hits[activeIndex]) {
       event.preventDefault();
       selectHit(hits[activeIndex]);
     }
   };
 
   return (
-    <div style={{ position: "relative" }}>
+    <div className="global-search">
       <label className="module-search">
         <Search size={17} aria-hidden="true" />
         <input
@@ -109,17 +119,9 @@ export function GlobalSearch({
       </label>
       {open && query && (
         <section
+          ref={resultsRef}
           aria-label="Wyniki wyszukiwania globalnego"
-          className="widget"
-          style={{
-            position: "absolute",
-            top: "calc(100% + 6px)",
-            right: 0,
-            minWidth: 280,
-            maxWidth: 360,
-            zIndex: 40,
-            padding: 12,
-          }}
+          className="global-search-results"
         >
           {loading && <p role="status">Wyszukiwanie…</p>}
           {error && (
@@ -129,18 +131,19 @@ export function GlobalSearch({
           )}
           {!loading && !error && hits.length === 0 && <p>Brak pasujących rekordów.</p>}
           {!loading && !error && hits.length > 0 && (
-            <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 6 }}>
+            <ul className="global-search-list">
               {hits.map((hit, idx) => (
                 <li key={`${hit.group}-${hit.id}`}>
                   <button
                     type="button"
-                    className={`button ${idx === activeIndex ? "button-primary" : "button-secondary"}`}
-                    style={{ width: "100%", justifyContent: "space-between", textAlign: "left" }}
+                    className="global-search-hit"
+                    data-active={idx === activeIndex}
+                    onPointerMove={event => { if (event.pointerType === "mouse") setActiveIndex(idx); }}
                     onClick={() => selectHit(hit)}
                   >
-                    <span>
+                    <span className="global-search-identity">
                       <strong>{hit.title}</strong>
-                      <small style={{ display: "block" }}>{hit.subtitle}</small>
+                      <small>{hit.subtitle}</small>
                     </span>
                     <small>
                       {hit.group === "vehicles"

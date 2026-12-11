@@ -1,0 +1,136 @@
+.fuel-page .widget-content-inner {
+  padding: 20px;
+}
+.fuel-actions,
+.fuel-controls,
+.fuel-layout-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-block: 12px;
+}
+.fuel-controls label,
+.fuel-form label,
+.fuel-pin label,
+.fuel-layout-editor label,
+.fuel-card-controls label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.fuel-primary-controls > label:first-child { flex: 1 1 240px; }
+.fuel-filter-details {
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+.fuel-filter-details > summary { cursor: pointer; font-weight: 600; }
+.fuel-filter-details > .fuel-controls { margin-bottom: 0; }
+.fuel-page :is(input, select),
+.fuel-dialog :is(input, select) {
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+}
+.fuel-register {
+  display: grid;
+  grid-template-columns: repeat(var(--fuel-columns), minmax(0, 1fr));
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+}
+.fuel-register-list {
+  grid-template-columns: 1fr;
+}
+.fuel-register > li {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.fuel-register-tiles > li[data-size="large"] {
+  grid-column: span var(--fuel-large-span);
+}
+.fuel-register-tiles > li[data-size="small"] .fuel-preview {
+  padding: 12px;
+}
+.fuel-register-tiles > li[data-size="small"] .fuel-preview-number {
+  font-size: 15px;
+}
+.fuel-dialog {
+  width: min(700px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 24px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.fuel-dialog::backdrop {
+  background: color-mix(in srgb, var(--text) 48%, transparent);
+}
+.fuel-dialog h2 {
+  margin-top: 0;
+}
+.fuel-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.fuel-form > :is(p, fieldset, div, button, .fuel-check) {
+  grid-column: 1 / -1;
+}
+.fuel-check {
+  display: flex !important;
+  align-items: center;
+}
+.fuel-pin {
+  margin-block: 20px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+.fuel-pin-revealed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.fuel-pin output {
+  font: 600 18px var(--font-sans);
+  user-select: none;
+}
+.fuel-dialog [role="alert"],
+.fuel-page [role="alert"] {
+  border: 1px solid var(--danger);
+  padding: 12px;
+  border-radius: 12px;
+}
+.fuel-card-controls {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+@media (max-width: 600px) {
+  .fuel-page .widget-content-inner,
+  .fuel-dialog {
+    padding: 12px;
+  }
+  .fuel-controls > label {
+    flex: 1 1 100%;
+  }
+  .fuel-form {
+    grid-template-columns: 1fr;
+  }
+}

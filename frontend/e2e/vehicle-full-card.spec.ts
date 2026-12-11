@@ -87,7 +87,7 @@ test("SCRUM-68: category, leasing buyout, technical data, validation and persist
   await dialog.getByRole("button", { name: "Zapisz kartotekę", exact: true }).click();
   await expect(dialog.getByRole("status").filter({ hasText: "Zapisano kartotekę" })).toBeVisible();
 
-  const card = dialog.locator("dl.vehicle-card-fields");
+  const card = dialog.locator(".vehicle-record-sections");
   await expect(card).toContainText("Leasing");
   await expect(card).toContainText("Syntetyczny Leasing");
   await expect(card).toContainText("110 kW");
@@ -105,7 +105,7 @@ test("SCRUM-68: category, leasing buyout, technical data, validation and persist
   // After a reload the card is read back from the server.
   await page.reload();
   dialog = await openCard(page);
-  await expect(dialog.locator("dl.vehicle-card-fields")).toContainText("Firmowe");
+  await expect(dialog.locator(".vehicle-record-sections")).toContainText("Firmowe");
   await dialog.getByRole("button", { name: "Edytuj kartotekę", exact: true }).click();
   await dialog.getByLabel("Kategoria pojazdu").selectOption("Leasing");
   await expect(dialog.getByLabel("Firma leasingowa")).toHaveValue("Syntetyczny Leasing");
