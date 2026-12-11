@@ -6,7 +6,7 @@ Poprawka dobiera rozszerzenie do rzeczywistego MIME przygotowanego blobu. Obsłu
 
 Sprawdzenie 11.12.2026:
 
-- npm test: 107 PASS. Regresja sprawdza JPEG/PNG/WebP na wejściu oraz rzeczywisty wynik canvas PNG/JPEG/WebP, zgodność części multipart i zwolnienie ImageBitmap.
+- npm test: 112 PASS po aktualizacji z main b46ca28. Regresja sprawdza JPEG/PNG/WebP na wejściu oraz rzeczywisty wynik canvas PNG/JPEG/WebP, zgodność części multipart i zwolnienie ImageBitmap.
 - npm run build: PASS.
 - Safari, lokalny podgląd rzeczywistej funkcji przygotowania: JPEG audi-a6.jpg -> `{"name":"zdjecie.png","type":"image/png","size":189460}`. Bez uploadu tego pliku na serwer.
 
