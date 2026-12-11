@@ -1,7 +1,7 @@
 """SCRUM-72: persistent ledger order per vehicle-month and continuity warnings."""
 
 from datetime import UTC, datetime
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
@@ -315,3 +315,66 @@ def test_review_missing_start_time_is_unknown_and_edges_follow_the_full_order(lo
     top = next(i for i in ledger(client, vehicle_id=other)["items"] if i["id"] == full[0])
     assert top["movable"] == {"up": False, "down": True}
     assert ledger(client, vehicle_id=other, sort="newest")["items"][0]["movable"] is None
+
+
+def test_postgres_downgrade_refuses_to_drop_mileage_log_data():
+    """Review of #296: rolling back 0024/0023 never deletes manual entries or the order."""
+    import os
+    import subprocess
+    import sys
+
+    import pytest
+    from sqlalchemy import create_engine, inspect
+    from sqlalchemy.engine import make_url
+    from sqlalchemy.orm import Session
+
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        pytest.skip("Requires an isolated PostgreSQL database")
+    parsed = make_url(url)
+    assert parsed.host in ("127.0.0.1", "localhost")
+    assert parsed.database.startswith("fleet_flow_test")
+
+    def migrate(*args):
+        return subprocess.run(
+            [sys.executable, "-m", "alembic", *args],
+            env={**os.environ, "DATABASE_URL": url, "SYNC_ENABLED": "false"},
+            capture_output=True,
+            text=True,
+        )
+
+    assert migrate("upgrade", "head").returncode == 0
+    engine = create_engine(url)
+    source = account_key(f"ledger-pg-{uuid4().hex}")
+    try:
+        with Session(engine) as session:
+            car = Vehicle(source_account=source, external_uid="ledger-pg", name="Ewidencja PG")
+            session.add(car)
+            session.flush()
+            session.add(
+                Trip(
+                    vehicle_id=car.id,
+                    external_uid=f"manual:{uuid4()}",
+                    origin="manual",
+                    start_at=datetime(2026, 11, 3, 7, 0, tzinfo=UTC),
+                )
+            )
+            session.commit()
+            car_id = car.id
+        blocked = migrate("downgrade", "0025_merge_trip_file_fuel_photos")
+        assert blocked.returncode != 0
+        assert "SCRUM-71" in (blocked.stderr + blocked.stdout)
+        # The whole downgrade ran in one transaction: nothing of 0024 was dropped either.
+        assert "start_time_known" in {c["name"] for c in inspect(engine).get_columns("trips")}
+        with Session(engine) as session:
+            assert session.scalar(select(Trip).where(Trip.vehicle_id == car_id)) is not None
+    finally:
+        with Session(engine) as session:
+            for trip in session.scalars(
+                select(Trip).join(Vehicle).where(Vehicle.source_account == source)
+            ):
+                session.delete(trip)
+            for vehicle in session.scalars(select(Vehicle).where(Vehicle.source_account == source)):
+                session.delete(vehicle)
+            session.commit()
+        engine.dispose()

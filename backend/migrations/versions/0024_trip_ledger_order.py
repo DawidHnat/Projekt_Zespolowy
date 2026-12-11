@@ -30,5 +30,16 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # A saved order or a manual entry without its start time would be lost: refuse.
+    connection = op.get_bind()
+    if connection.dialect.name == "postgresql":
+        connection.execute(sa.text("LOCK TABLE trips, trip_ledger_orders IN ACCESS EXCLUSIVE MODE"))
+    orders = connection.scalar(sa.text("SELECT count(*) FROM trip_ledger_orders"))
+    untimed = connection.scalar(sa.text("SELECT count(*) FROM trips WHERE NOT start_time_known"))
+    if orders or untimed:
+        raise RuntimeError(
+            "SCRUM-72: a saved mileage log order or an entry without its start time exists and "
+            "cannot be represented by the old schema; keep the schema and roll back the application"
+        )
     op.drop_column("trips", "start_time_known")
     op.drop_table("trip_ledger_orders")

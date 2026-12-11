@@ -32,12 +32,23 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    # Manual entries have no WEBFLEET source; they cannot exist without the origin column.
-    op.execute(
-        "DELETE FROM trip_annotations "
-        "WHERE trip_id IN (SELECT id FROM trips WHERE origin = 'manual')"
+    # Manual entries, corrections and exclusions cannot be represented by the old schema:
+    # refuse instead of deleting them (same rule as SCRUM-58).
+    connection = op.get_bind()
+    if connection.dialect.name == "postgresql":
+        connection.execute(sa.text("LOCK TABLE trips, trip_annotations IN ACCESS EXCLUSIVE MODE"))
+    manual = connection.scalar(sa.text("SELECT count(*) FROM trips WHERE origin = 'manual'"))
+    local = connection.scalar(
+        sa.text(
+            "SELECT count(*) FROM trip_annotations WHERE start_label IS NOT NULL "
+            "OR end_label IS NOT NULL OR distance_km IS NOT NULL OR excluded_at IS NOT NULL"
+        )
     )
-    op.execute("DELETE FROM trips WHERE origin = 'manual'")
+    if manual or local:
+        raise RuntimeError(
+            "SCRUM-71: manual mileage entries, corrections or exclusions exist and cannot be "
+            "represented by the old schema; keep the schema and roll back the application"
+        )
     op.drop_constraint("ck_trip_annotations_distance", "trip_annotations", type_="check")
     op.drop_constraint("trip_annotations_excluded_by_fkey", "trip_annotations", type_="foreignkey")
     for column in ("excluded_reason", "excluded_by", "excluded_at", "distance_km", "end_label"):
