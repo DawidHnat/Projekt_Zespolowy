@@ -134,7 +134,7 @@ test("SCRUM-72: a single search hit keeps both directions; a missing start time 
   await chooseVehicle(page);
   const list = page.getByRole("list", { name: "Wpisy ewidencji miesiąca" });
   const rows = list.getByRole("listitem");
-  const unknownTime = rows.filter({ hasText: "Bez godziny cel" });
+  const unknownTime = rows.filter({ hasText: "→ Bez godziny cel" });
   await expect(unknownTime).toContainText("brak godziny");
 
   // Only "beta" is listed, yet it sits in the middle of the month: both moves stay possible.
@@ -150,7 +150,7 @@ test("SCRUM-72: a single search hit keeps both directions; a missing start time 
   await expect(order.filter({ hasText: /^Start (alfa|beta|gamma)$/ })).toHaveText(["Start beta", "Start alfa", "Start gamma"]);
 
   // The untimed entry placed after a timed one: "to check", never a red time conflict.
-  const untimedRow = rows.filter({ hasText: "Bez godziny cel" });
+  const untimedRow = rows.filter({ hasText: "→ Bez godziny cel" });
   await page.getByRole("button", { name: /^Przenieś niżej: .*Koniec beta$/ }).click();
   await expect(page.getByText("Zmieniono kolejność tras.")).toBeVisible();
   // Same place as the end of "beta" and no start time: to check, never a red conflict.
