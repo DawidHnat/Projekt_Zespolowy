@@ -254,3 +254,19 @@ obiekt (`entity_type`, wewnętrzny UUID `entity_id`, opcjonalny `vehicle_id`), `
 `outcome`, `correlation_id` oraz zmianę wyłącznie dozwolonych pól (`changes`) bez haseł,
 tokenów, PIN, numerów kart ani GPS.
 [Polityka bezpieczeństwa i retencji dziennika](security/SCRUM-87-audit-log.md).
+
+## Zdjęcie kierowcy — SCRUM-209
+
+`driver_photos` przechowuje pojedynczy obraz kierowcy w PostgreSQL. API
+przyjmuje JPG/PNG/WebP do 10 MB, dekoduje i ponownie koduje obraz bez
+metadanych, ogranicza wymiary wspólnym walidatorem floty i wymaga pozytywnego
+wyniku istniejącego skanera. Niedostępny skaner lub odrzucony plik zachowuje
+poprzednie zdjęcie. Tymczasowy plik kwarantanny jest usuwany po kontroli.
+Treść wymaga sesji i zgodności źródła kierowcy, ma `Cache-Control: no-store`
+i nie trafia do localStorage ani publicznego katalogu. Zmiany wymagają
+admin/editor i poprawnego Origin. Licznik `drivers.photo_version` rośnie
+niezależnie od wersji danych kierowcy. Audyt zawiera wersję, bez obrazu,
+nazwy pliku lub telefonu. Anonimizacja kierowcy usuwa również zdjęcie.
+Kopia bazy obejmuje zdjęcia, bez dodatkowego magazynu produkcyjnego.
+Telefon jest wymagany w nowych profilach i nie może zostać jawnie wyczyszczony
+przez PATCH. Pozostałe zmiany starych rekordów bez telefonu pozostają możliwe.

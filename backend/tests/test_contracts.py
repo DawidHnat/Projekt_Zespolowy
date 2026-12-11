@@ -379,13 +379,47 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         f"/analytics/alerts/{alert}/receipt",
         json={"read": False},
     )
+    # SCRUM-69: an OC date inside the window raises one deadline case for the vehicle.
+    with app.state.sessions() as session:
+        contract_vehicle = session.get(Vehicle, UUID(vehicle))
+        contract_vehicle.insurance_due_on = (datetime.now(UTC) + timedelta(days=5)).date()
+        session.commit()
+    deadlines = check("GET", "/analytics/deadlines")
+    assert deadlines["total"] == 1 and deadlines["summary"]["urgent"] == 1
+    deadline = deadlines["items"][0]
+    check(
+        "PATCH",
+        "/analytics/deadlines/{id}/receipt",
+        f"/analytics/deadlines/{deadline['id']}/receipt",
+        json={"read": True},
+    )
+    handled = check(
+        "PATCH",
+        "/analytics/deadlines/{id}",
+        f"/analytics/deadlines/{deadline['id']}",
+        json={"state": "done", "version": deadline["version"], "reason": "Polisa odnowiona"},
+    )
+    assert handled["resolution"] == "handled" and handled["read_at"]
     profile = check(
         "POST",
         "/drivers",
         expected=201,
-        json={"first_name": "Jan", "last_name": "Kontrakt", "identifier": "contract-driver"},
+        json={
+            "phone": "+48 435 322 245",
+            "first_name": "Jan",
+            "last_name": "Kontrakt",
+            "identifier": "contract-driver",
+        },
     )
     driver_id = profile["id"]
+    check(
+        "PUT",
+        "/drivers/{id}/photo",
+        f"/drivers/{driver_id}/photo",
+        content=tiny_png(),
+        headers={"Content-Type": "image/png", "X-Upload-Filename": "driver.png"},
+    )
+    check("DELETE", "/drivers/{id}/photo", f"/drivers/{driver_id}/photo")
     check("GET", "/drivers/categories")
     check("GET", "/drivers/summary")
     check("GET", "/drivers")
@@ -429,10 +463,64 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
             "scope": "oil",
         },
     )
+    check("GET", "/trips/file-imports")
     audit_actors = check("GET", "/audit/actors")
     assert len(audit_actors["items"]) >= 1
     audit_events = check("GET", "/audit/events")
     assert audit_events["total"] >= 1
+    import secrets
+    from dataclasses import replace
+
+    from cryptography.fernet import Fernet
+
+    app.state.settings = replace(
+        app.state.settings, fuel_pin_keys=(Fernet.generate_key().decode(),)
+    )
+    check("GET", "/fuel-cards/operators")
+    created = check(
+        "POST",
+        "/fuel-cards",
+        expected=201,
+        json={
+            "request_id": str(uuid4()),
+            "identifier": "synthetic-contract-card",
+            "operator": "MOL",
+            "last_four": "0012",
+            "vehicle_id": vehicle,
+        },
+    )
+    identity = created["id"]
+    check("GET", "/fuel-cards")
+    check("GET", "/fuel-cards/{card_id}", f"/fuel-cards/{identity}")
+    check(
+        "PUT",
+        "/fuel-cards/{card_id}",
+        f"/fuel-cards/{identity}",
+        json={
+            "version": 1,
+            "request_id": str(uuid4()),
+            "identifier": "synthetic-contract-card",
+            "operator": "MOL",
+            "last_four": "0012",
+            "vehicle_id": vehicle,
+        },
+    )
+    check("GET", "/fuel-cards/{card_id}/assignments", f"/fuel-cards/{identity}/assignments")
+    pin_value = "".join(str(secrets.randbelow(10)) for _ in range(4))
+    check(
+        "PUT",
+        "/fuel-cards/{card_id}/pin",
+        f"/fuel-cards/{identity}/pin",
+        json={"version": 2, "request_id": str(uuid4()), "pin": pin_value},
+    )
+    check("POST", "/fuel-cards/{card_id}/pin/reveal", f"/fuel-cards/{identity}/pin/reveal")
+    check(
+        "DELETE",
+        "/fuel-cards/{card_id}/pin",
+        f"/fuel-cards/{identity}/pin",
+        json={"version": 3, "request_id": str(uuid4())},
+    )
+    check("GET", "/fuel-cards/{card_id}/access-log", f"/fuel-cards/{identity}/access-log")
     check("POST", "/auth/logout")
     check(
         "POST", "/auth/password/request", json={"username": "nonexistent-synthetic-contract-user"}
@@ -522,6 +610,7 @@ def test_auth_validation_conflict_and_dependency_errors_have_the_contract_shape(
         f"/trips/{trip}",
         "/analytics/rules",
         "/analytics/alerts",
+        "/analytics/deadlines",
         "/audit/events",
         "/audit/actors",
     ):

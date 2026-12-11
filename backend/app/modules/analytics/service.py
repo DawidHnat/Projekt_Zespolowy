@@ -104,6 +104,7 @@ def evaluate_distance_rules(
     now: datetime | None = None,
     stale_seconds=DEFAULT_STALE_SECONDS,
     rule_id=None,
+    settings=None,
 ) -> int:
     """Evaluate the observed daily distance, not the absolute odometer.
 
@@ -168,9 +169,12 @@ def evaluate_distance_rules(
                     if vehicle.license_plate
                     else vehicle.name
                 )
-                import os
+                if settings is not None:
+                    alerts_url = resolve_alerts_url(settings.public_app_url, settings.origins)
+                else:
+                    import os
 
-                alerts_url = resolve_alerts_url(os.environ.get("PUBLIC_APP_URL", ""))
+                    alerts_url = resolve_alerts_url(os.environ.get("PUBLIC_APP_URL", ""))
                 enqueue_for_active_subscriptions(
                     session,
                     source_account=source,

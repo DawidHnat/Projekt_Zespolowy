@@ -375,18 +375,37 @@ def test_resolve_alerts_url_daily_digest_schedule_and_commit_crash_safety(logged
             severity="warning",
             period_key="2026-12-10",
             title="Podsumowanie",
-            summary="Test",
+            summary="Przekroczenie 120 km",
             vehicle_label="Auto 1",
             app_url="https://fleet-flow.pl/#alerts",
             now=now,
         )
         assert count == 1
-        session.commit()
-        digest_item = (
-            session.query(AlertEmailOutbox).filter_by(recipient_email="digest@example.com").one()
+        # Second alert on the same day must aggregate into the SAME pending digest row.
+        count2 = enqueue_for_active_subscriptions(
+            session,
+            source_account=source,
+            alert_id=uuid4(),
+            alert_type="daily_distance",
+            severity="warning",
+            period_key="2026-12-10",
+            title="Podsumowanie",
+            summary="Przekroczenie 180 km",
+            vehicle_label="Auto 2",
+            app_url="https://fleet-flow.pl/#alerts",
+            now=now,
         )
+        assert count2 == 0
+        session.commit()
+        digest_rows = (
+            session.query(AlertEmailOutbox).filter_by(recipient_email="digest@example.com").all()
+        )
+        assert len(digest_rows) == 1
+        digest_item = digest_rows[0]
         assert digest_item.next_attempt_at.replace(tzinfo=UTC) == expected_digest
         assert digest_item.period_key.startswith("digest:")
+        assert "Auto 1" in digest_item.body_text and "Auto 2" in digest_item.body_text
+        assert "Auto 1" in digest_item.body_html and "Auto 2" in digest_item.body_html
 
         # Simulate crash/DB error AFTER SMTP send completes: row stays durably 'uncertain'
         # so a subsequent dispatch pass will NOT send a duplicate email.

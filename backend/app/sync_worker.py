@@ -23,7 +23,7 @@ from app.core.observability import (
     write_worker_sync_events,
 )
 from app.core.settings import Settings
-from app.modules.fleet.sync import minimum_sync_interval, sync_worker
+from app.modules.fleet.sync import account_key, minimum_sync_interval, sync_worker
 
 DEFAULT_HEARTBEAT_PATH = Path(tempfile.gettempdir()) / "fleet-flow-sync-worker.heartbeat"
 IDLE_HEARTBEAT_SECONDS = 30
@@ -90,6 +90,21 @@ def check_worker_health(
     return True, mode
 
 
+async def evaluate_deadlines_idle(engine, settings: Settings) -> None:
+    """SCRUM-69: deadline cases follow the calendar also when WEBFLEET sync is disabled."""
+    try:
+        from app.modules.analytics.deadlines import evaluate_deadlines_once
+
+        await asyncio.to_thread(
+            evaluate_deadlines_once, engine, account_key(settings.webfleet_account)
+        )
+    except Exception:
+        # Same separate logger as in the active loop; idle mode keeps running.
+        logging.getLogger("fleet_flow.deadlines").warning(
+            json.dumps({"event": "deadline_evaluation_failed", "event_id": uuid4().hex})
+        )
+
+
 async def run_worker(
     *,
     settings: Settings | None = None,
@@ -106,18 +121,52 @@ async def run_worker(
     resolved_metrics_path = metrics_path or metrics_path_from_env(env)
     stop = stop_event or asyncio.Event()
 
+    smtp_settings = (
+        SmtpSettings.from_environment(env) if settings.alert_email_dispatch_enabled else None
+    )
+
+    def _dispatch_alert_emails(db_engine) -> None:
+        if smtp_settings is None:
+            return
+        from app.modules.analytics.email_alerts import dispatch_once_for_worker
+
+        try:
+            counts = dispatch_once_for_worker(db_engine, smtp_settings, limit=10)
+            if any(counts.values()):
+                log_worker_event("alert_email_dispatch", **counts)
+        except Exception:
+            logger.warning("alert_email_dispatch_failed")
+
     with bind_correlation_id(None):
         if not settings.sync_enabled:
             log_worker_event("webfleet_worker_idle", reason="sync_disabled")
             write_heartbeat(hb_path, "idle")
-            if once:
-                log_worker_event("webfleet_worker_stopped", mode="idle")
-                return 0
-            while not stop.is_set():
-                try:
-                    await asyncio.wait_for(stop.wait(), timeout=IDLE_HEARTBEAT_SECONDS)
-                except TimeoutError:
-                    write_heartbeat(hb_path, "idle")
+            owns_engine = engine is None
+            engine = engine or make_engine(settings)
+            interval = minimum_sync_interval(settings.sync_interval_seconds)
+            loop = asyncio.get_running_loop()
+            try:
+                # Without WEBFLEET the worker still evaluates deadlines and bounded email dispatch.
+                await evaluate_deadlines_idle(engine, settings)
+                if smtp_settings is not None:
+                    await asyncio.to_thread(_dispatch_alert_emails, engine)
+                last_evaluation = loop.time()
+                if once:
+                    log_worker_event("webfleet_worker_stopped", mode="idle")
+                    return 0
+                while not stop.is_set():
+                    try:
+                        await asyncio.wait_for(stop.wait(), timeout=IDLE_HEARTBEAT_SECONDS)
+                    except TimeoutError:
+                        write_heartbeat(hb_path, "idle")
+                        if loop.time() - last_evaluation >= interval:
+                            await evaluate_deadlines_idle(engine, settings)
+                            if smtp_settings is not None:
+                                await asyncio.to_thread(_dispatch_alert_emails, engine)
+                            last_evaluation = loop.time()
+            finally:
+                if owns_engine:
+                    engine.dispose()
             log_worker_event("webfleet_worker_stopped", mode="idle")
             return 0
 
@@ -140,28 +189,24 @@ async def run_worker(
                 except OSError:
                     logger.warning("worker_metrics_write_failed")
 
-        smtp_settings = (
-            SmtpSettings.from_environment(env) if settings.alert_email_dispatch_enabled else None
-        )
-
-        def _dispatch_alert_emails() -> None:
-            if smtp_settings is None:
-                return
-            from app.modules.analytics.email_alerts import dispatch_once_for_worker
-
-            try:
-                counts = dispatch_once_for_worker(engine, smtp_settings)
-                if any(counts.values()):
-                    log_worker_event("alert_email_dispatch", **counts)
-            except Exception:
-                logger.warning("alert_email_dispatch_failed")
-
         def _on_heartbeat(mode: str) -> None:
             write_heartbeat(hb_path, mode)
             _flush_metrics()
-            if mode == "active":
-                _dispatch_alert_emails()
 
+        async def _email_dispatch_loop() -> None:
+            interval = minimum_sync_interval(settings.sync_interval_seconds)
+            while not stop.is_set():
+                await asyncio.to_thread(_dispatch_alert_emails, engine)
+                if once:
+                    return
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=interval)
+                except TimeoutError:
+                    continue
+
+        dispatch_task = (
+            asyncio.create_task(_email_dispatch_loop()) if smtp_settings is not None else None
+        )
         try:
             await sync_worker(
                 engine,
@@ -174,6 +219,13 @@ async def run_worker(
                 max_cycles=1 if once else None,
             )
         finally:
+            if dispatch_task is not None:
+                if not dispatch_task.done():
+                    dispatch_task.cancel()
+                try:
+                    await dispatch_task
+                except asyncio.CancelledError:
+                    pass
             _flush_metrics()
             if owns_engine:
                 engine.dispose()

@@ -112,6 +112,7 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
             "categories",
             "phone_configured",
             "email_configured",
+            "photo_version",
         }
     ),
     "driver_assignment": frozenset({"driver_id", "vehicle_id", "active", "started_at", "ended_at"}),
@@ -133,6 +134,9 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
         }
     ),
     "user_session": frozenset({"action", "revoked_all"}),
+    "deadline_case": frozenset(
+        {"kind", "due_on", "state", "reason", "resolution", "new_due_on", "version"}
+    ),
 }
 
 
