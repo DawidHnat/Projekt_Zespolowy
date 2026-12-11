@@ -429,6 +429,7 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
             "scope": "oil",
         },
     )
+    check("GET", "/trips/file-imports")
     audit_actors = check("GET", "/audit/actors")
     assert len(audit_actors["items"]) >= 1
     audit_events = check("GET", "/audit/events")

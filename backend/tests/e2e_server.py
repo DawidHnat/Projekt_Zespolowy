@@ -34,6 +34,8 @@ from app.modules.trips.importer import import_one_day
 from app.modules.trips.models import (
     Trip,
     TripAnnotation,
+    TripFileEntry,
+    TripFileImport,
     TripHistoryDay,
     TripHistorySource,
     TripStop,
@@ -278,6 +280,10 @@ def main():
             session.execute(delete(LoginAttempt))
             session.execute(delete(LoginSession))
             session.execute(delete(AccountPreference))
+            file_trips = select(TripFileEntry.trip_id)
+            session.execute(delete(TripAnnotation).where(TripAnnotation.trip_id.in_(file_trips)))
+            session.execute(delete(Trip).where(Trip.id.in_(file_trips)))
+            session.execute(delete(TripFileImport))
             # Shared photos/scans of the previous case (SCRUM-57/59); files live in a temp dir.
             session.execute(delete(VehicleAttachment))
             for user in session.scalars(
@@ -320,6 +326,46 @@ def main():
             measurement.standing_still = True
             session.commit()
         source_state(engine, "ok")
+        engine.dispose()
+        return
+    if sys.argv[1:] == ["file-import-case"]:
+        from datetime import time
+        from io import BytesIO
+
+        from openpyxl import Workbook
+
+        from app.modules.trips.file_import import commit as commit_files
+        from app.modules.trips.file_import import preview
+        from app.modules.trips.file_parser import HEADERS, read_reports
+
+        book = Workbook()
+        sheet = book.active
+        sheet.append(list(HEADERS))
+        for day in ("1.11.2026", "2.11.2026"):
+            sheet.append(
+                [
+                    "Pojazd E2E",
+                    "ndz. " + day,
+                    time(9),
+                    time(10),
+                    timedelta(hours=1),
+                    1000,
+                    1012.5,
+                    12.5,
+                    "Synthetic file start",
+                    "Synthetic file end",
+                    None,
+                ]
+            )
+        data = BytesIO()
+        book.save(data)
+        report = read_reports([data.getvalue()])
+        with Session(engine) as session:
+            source = account_key(ACCOUNT)
+            actor = session.scalar(select(User).where(User.username == "e2e-admin"))
+            plan = preview(session, source, report)
+            commit_files(session, source, report, actor=actor, expected_plan=plan["plan_sha256"])
+            session.commit()
         engine.dispose()
         return
     if sys.argv[1:] == ["drivers-case"]:

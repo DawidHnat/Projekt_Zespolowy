@@ -15,7 +15,13 @@ from app.integrations.webfleet.history import stop_values, trip_values
 from app.modules.auth.service import aware
 from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet.sync import account_key, source_lock_id
-from app.modules.trips.models import Trip, TripHistoryDay, TripHistorySource, TripStop
+from app.modules.trips.models import (
+    Trip,
+    TripFileEntry,
+    TripHistoryDay,
+    TripHistorySource,
+    TripStop,
+)
 from app.modules.trips.service import WARSAW, polish_day
 
 REPORT_INTERVAL = timedelta(seconds=REQUEST_INTERVALS["showTripReportExtern"])
@@ -134,6 +140,35 @@ def save_day(session, vehicle, start, end, trips, stops, now):
             stop_rows[values["start_at"]] = values
 
     for values in trip_rows.values():
+        # A spreadsheet has no provider tripid. Adopt a uniquely matching file
+        # trip when the authoritative API later supplies it, retaining its UUID,
+        # local annotation and import provenance instead of duplicating it.
+        known = session.scalar(
+            select(Trip).where(
+                Trip.vehicle_id == vehicle.id, Trip.external_uid == values["external_uid"]
+            )
+        )
+        if known is None:
+            file_matches = session.scalars(
+                select(Trip)
+                .join(TripFileEntry)
+                .where(
+                    Trip.vehicle_id == vehicle.id,
+                    Trip.external_uid.startswith("xlsx:"),
+                    Trip.start_at == values["start_at"],
+                    Trip.end_at == values["end_at"],
+                )
+                .with_for_update(of=Trip)
+            ).all()
+            if len(file_matches) > 1:
+                raise WebfleetError("AMBIGUOUS_FILE_HISTORY")
+            if file_matches:
+                known = file_matches[0]
+                for field, value in values.items():
+                    setattr(known, field, value)
+                known.withdrawn_at = None
+                session.flush()
+                continue
         assigned = list(
             session.scalars(
                 select(DriverAssignment.driver_id)
@@ -190,6 +225,9 @@ def reconcile_day(session, vehicle, start, end, trip_uids, stop_starts, now):
             trip_day >= start,
             trip_day < end,
             Trip.external_uid.not_in(trip_uids),
+            # File reports are not complete API day reports. Their absence in
+            # one API response cannot withdraw unadopted spreadsheet records.
+            ~Trip.external_uid.startswith("xlsx:"),
             Trip.withdrawn_at.is_(None),
         )
         .values(withdrawn_at=now)

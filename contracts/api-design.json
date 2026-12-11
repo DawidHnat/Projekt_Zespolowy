@@ -2390,6 +2390,35 @@
       "error_schema": {
         "$ref": "#/$defs/Error"
       }
+    },
+    {
+      "method": "GET",
+      "path": "/trips/file-imports",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "total_trips": 0,
+        "suggested": null,
+        "vehicles": [],
+        "imports": []
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_note": "SCRUM-212: current-source import receipts and available XLSX history, without raw report cells. Writes use the private admin operator command.",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/TripFileHistory"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
     }
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -4534,6 +4563,17 @@
               "type": "null"
             }
           ]
+        },
+        "file_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_days": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          }
         }
       },
       "required": [
@@ -6536,6 +6576,233 @@
         "page_size"
       ],
       "additionalProperties": false
+    },
+    "TripFileImportSummary": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outside_year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parsed_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmatched_labels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "existing_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kept_existing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_historical_vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "object",
+          "properties": {
+            "MISSING_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NEGATIVE_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "DISTANCE_REQUIRES_REVIEW": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": []
+        }
+      },
+      "required": [
+        "year",
+        "files",
+        "input_rows",
+        "outside_year",
+        "parsed_rows",
+        "invalid_rows",
+        "unmatched_labels",
+        "conflicts",
+        "new_trips",
+        "existing_trips",
+        "kept_existing",
+        "duplicate_rows",
+        "vehicles",
+        "new_historical_vehicles",
+        "issues"
+      ]
+    },
+    "TripFileImportReceipt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "first_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "last_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "summary": {
+          "$ref": "#/$defs/TripFileImportSummary"
+        }
+      },
+      "required": [
+        "id",
+        "year",
+        "created_at",
+        "first_day",
+        "last_day",
+        "summary"
+      ]
+    },
+    "TripFileHistoryVehicle": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "last_day": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "archived",
+        "trips",
+        "first_day",
+        "last_day"
+      ]
+    },
+    "TripFileHistory": {
+      "type": "object",
+      "properties": {
+        "total_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "vehicle_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "vehicle_name": {
+                  "type": "string"
+                },
+                "from_day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "through": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "vehicle_id",
+                "vehicle_name",
+                "from_day",
+                "through"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileHistoryVehicle"
+          }
+        },
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileImportReceipt"
+          }
+        }
+      },
+      "required": [
+        "total_trips",
+        "suggested",
+        "vehicles",
+        "imports"
+      ]
     }
   }
 }

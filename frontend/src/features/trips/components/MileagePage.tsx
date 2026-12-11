@@ -13,6 +13,7 @@ import { initialPeriod, periodError } from "../model/mileage-period";
 import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
+import { TripFileHistory } from "./TripFileHistory";
 import { TripDictionaryPanel } from "./TripDictionaryPanel";
 import type { TripDictionaryEntry } from "../model/dictionary";
 import { ErrorText } from "../../../shared/components/ErrorText";
@@ -103,6 +104,10 @@ export function MileagePage() {
   ] : [];
 
   return <div className="mileage-page">
+    <TripFileHistory disabled={dirty} onSelect={value => {
+      resetView(); setVehicle({ id: value.id, name: value.name });
+      setFrom(value.from); setThrough(value.through);
+    }} />
     <section className="widget mileage-filters" aria-label="Filtry ewidencji">
       <header className="mileage-section-heading">
         <div><h2><Route size={19} aria-hidden="true" /> Ewidencja pojazdu</h2>

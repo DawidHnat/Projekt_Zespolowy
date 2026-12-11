@@ -640,6 +640,13 @@ cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
 dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
 To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
 
+SCRUM-212 dodaje nad filtrami panel historii z raportów WEBFLEET, widoczny
+wyłącznie przy zapisanych przejazdach plikowych. Korzysta z powierzchni
+`widget`, wspólnych przycisków i tokenów. Licznik pochodzi z API; wybór pojazdu
+(także archiwalnego) lub ostatniego dostępnego okresu otwiera rzeczywisty
+miesiąc danych. Niezapisany szkic blokuje oba wybory. Pokrycie XLSX jest
+opisane osobno jako częściowe, bez sugerowania dostępności GPS lub postojów.
+
 ### Czytelne przestrzenie i kolejność floty — SCRUM-188
 
 Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni
