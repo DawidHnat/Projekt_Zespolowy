@@ -91,7 +91,8 @@ export function GlobalSearch({
       setOpen(false);
       return;
     }
-    if (!open || loading || error || !hits.length) return;
+    // Arrow keys can reopen current results; Enter requires an open panel.
+    if (loading || error || !hits.length) return;
     if (event.key === "ArrowDown") {
       event.preventDefault();
       setOpen(true);
