@@ -379,6 +379,27 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         f"/analytics/alerts/{alert}/receipt",
         json={"read": False},
     )
+    # SCRUM-69: an OC date inside the window raises one deadline case for the vehicle.
+    with app.state.sessions() as session:
+        contract_vehicle = session.get(Vehicle, UUID(vehicle))
+        contract_vehicle.insurance_due_on = (datetime.now(UTC) + timedelta(days=5)).date()
+        session.commit()
+    deadlines = check("GET", "/analytics/deadlines")
+    assert deadlines["total"] == 1 and deadlines["summary"]["urgent"] == 1
+    deadline = deadlines["items"][0]
+    check(
+        "PATCH",
+        "/analytics/deadlines/{id}/receipt",
+        f"/analytics/deadlines/{deadline['id']}/receipt",
+        json={"read": True},
+    )
+    handled = check(
+        "PATCH",
+        "/analytics/deadlines/{id}",
+        f"/analytics/deadlines/{deadline['id']}",
+        json={"state": "done", "version": deadline["version"], "reason": "Polisa odnowiona"},
+    )
+    assert handled["resolution"] == "handled" and handled["read_at"]
     profile = check(
         "POST",
         "/drivers",
@@ -589,6 +610,7 @@ def test_auth_validation_conflict_and_dependency_errors_have_the_contract_shape(
         f"/trips/{trip}",
         "/analytics/rules",
         "/analytics/alerts",
+        "/analytics/deadlines",
         "/audit/events",
         "/audit/actors",
     ):
