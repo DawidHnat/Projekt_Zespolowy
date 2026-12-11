@@ -112,6 +112,7 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
             "categories",
             "phone_configured",
             "email_configured",
+            "photo_version",
         }
     ),
     "driver_assignment": frozenset({"driver_id", "vehicle_id", "active", "started_at", "ended_at"}),

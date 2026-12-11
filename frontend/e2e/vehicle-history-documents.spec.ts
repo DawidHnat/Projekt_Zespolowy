@@ -49,7 +49,7 @@ async function archivedCardWithHistory(page: Page) {
   });
   expect(dates.ok()).toBeTruthy();
   const driverResponse = await page.request.post("/api/v1/drivers", {
-    headers: origin, data: { first_name: "Ewa", last_name: "Historyczna", identifier: "SYN-HIST-07", categories: ["B", "C"] },
+    headers: origin, data: { phone: "+48 435 322 245", first_name: "Ewa", last_name: "Historyczna", identifier: "SYN-HIST-07", categories: ["B", "C"] },
   });
   expect(driverResponse.status()).toBe(201);
   const driver = await driverResponse.json();
