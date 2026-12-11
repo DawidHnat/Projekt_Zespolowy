@@ -5,6 +5,8 @@ from decimal import Decimal
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    JSON,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -83,3 +85,63 @@ class TripHistorySource(Base):
     __tablename__ = "trip_history_sources"
     source_account: Mapped[str] = mapped_column(String(64), primary_key=True)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripDictionaryEntry(Base):
+    __tablename__ = "trip_dictionary_entries"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_account",
+            "kind",
+            "normalized_name",
+            name="uq_trip_dict_account_kind_name",
+        ),
+        CheckConstraint("kind IN ('place', 'purpose')", name="ck_trip_dict_kind"),
+        CheckConstraint("version >= 1", name="ck_trip_dict_version"),
+        Index("ix_trip_dict_account_kind_archived", "source_account", "kind", "archived"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    source_account: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(16))
+    name: Mapped[str] = mapped_column(String(200))
+    normalized_name: Mapped[str] = mapped_column(String(200))
+    address: Mapped[str | None] = mapped_column(String(500))
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    version: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+
+
+class TripFileImport(Base):
+    """Immutable receipt of one operator-approved set of reports; no raw workbook."""
+
+    __tablename__ = "trip_file_imports"
+    __table_args__ = (
+        UniqueConstraint("source_account", "content_hash", name="uq_trip_file_import_content"),
+        CheckConstraint("report_year = 2026", name="ck_trip_file_import_year"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    source_account: Mapped[str] = mapped_column(String(64), index=True)
+    content_hash: Mapped[str] = mapped_column(String(64))
+    report_year: Mapped[int]
+    created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    first_day: Mapped[date]
+    last_day: Mapped[date]
+    summary: Mapped[dict] = mapped_column(JSON)
+
+
+class TripFileEntry(Base):
+    """Provenance retained when an API report adopts the same trip UUID."""
+
+    __tablename__ = "trip_file_entries"
+    trip_id: Mapped[UUID] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), primary_key=True
+    )
+    import_id: Mapped[UUID] = mapped_column(ForeignKey("trip_file_imports.id"), index=True)
+    natural_key: Mapped[str] = mapped_column(String(64), unique=True)
+    source_hash: Mapped[str] = mapped_column(String(64))
+    source_values: Mapped[dict] = mapped_column(JSON)
+    issues: Mapped[list] = mapped_column(JSON)

@@ -74,6 +74,32 @@ klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
 z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
 tło i ukrywa ilustrację; grafika nie ma animacji.
 
+## Komunikaty — SCRUM-174
+
+`shared/components/FeedbackMessage` jest wspólną powierzchnią błędu,
+potwierdzenia, ostrzeżenia i informacji w formularzach, kartotekach, ustawieniach,
+ewidencji i analityce. Treść używa `--text` na pełnej powierzchni z delikatną
+domieszką tokenu stanu, także w szkle i nad tapetą; minimum 14 px i interlinia
+1,6. Mała ikona na tonalnym tle rozróżnia stany. Obramowanie jest neutralne,
+równe ze wszystkich stron, bez bocznych pasków. Znaczenie wynika też z tekstu,
+nie wyłącznie z koloru.
+Zachowuj `ErrorText` i kopiowanie ID błędu oraz istniejące akcje ponowienia.
+
+Błędy mają `role="alert"`, pozostałe komunikaty `role="status"`. Gdy nadrzędny
+region już ogłasza zmiany, użyj `announce={false}` bez zagnieżdżania regionów
+live. Puste regiony przy resecie hasła i zmianie e-maila pozostają w DOM;
+pojawienie się potwierdzenia jest aktualizacją istniejącego regionu.
+Nie stosuj dużego panelu do każdej zmiany czasu GPS lub zapisu układu:
+kompaktowe statusy zachowują geometrię mapy i nagłówka, a błędy przy polach
+mają osobny tekst o rozmiarze co najmniej 13 px.
+
+Reset hasła potwierdza przyjęcie prośby przy przycisku, z tą samą treścią dla
+każdego loginu. Kolejna próba i zmiana loginu czyszczą poprzedni wynik.
+Błąd nie zostawia starego potwierdzenia, zachowuje login i pozwala ponowić.
+Oczekujące żądanie blokuje ponowne wysłanie i zmianę formularza; przejście
+do innego widoku unieważnia jego spóźnioną odpowiedź. Komunikat przewija się
+do widocznego miejsca bez przenoszenia fokusu.
+
 ## Komponenty i rejestr
 
 - `Brand` składa wybrany przez zespół monogram FF ze strzałką i napis
@@ -589,6 +615,16 @@ Suwak i strzałki są alternatywą dla przeciągania; różne rozmiary są opisa
 Dialog chroni niezapisany formularz/wybór auta przy zamknięciu, a Escape
 i powrót fokusu są objęte E2E. Odbiór Safari i niezależny QA należą do SCRUM-54.
 
+### Wiersz ewidencji — SCRUM-81
+
+`trips/model/mileage-row.ts` formatuje wiersz ewidencji: `rowDay` (data kalendarzowa
+`YYYY-MM-DD` bez przesunięcia strefy albo znacznik czasu jako dzień Europe/Warsaw,
+polski skrót dnia tygodnia, `weekend`), `formatDistance` („Brak dystansu”, nigdy
+„0 km” dla braku) i `missingDetails` („Brak celu”, „Brak kierowcy”, braki mogą się
+nakładać). Sobota i niedziela mają tekstową etykietę `.mileage-weekend` w tonie
+`--warning` — to oznaczenie, nie błąd; kolor nie jest jedyną informacją. SCRUM-71
+używa tych samych helperów w nowym wierszu ewidencji.
+
 ### Ewidencja przebiegu — SCRUM-186
 
 Filtry są jednym kompaktowym panelem: zwijany VehiclePicker z wyszukiwaniem
@@ -603,6 +639,13 @@ Pokrycie importem ma osobny opis. Lista pokazuje datę, dostępny początek/koni
 cel, braki oraz dystans; wybór otwiera istniejący edytor celu/opisu obok na
 dużym ekranie i poniżej na telefonie. Nie dodajemy fikcyjnych tras ani śladu.
 To widok strony, bez nowych identyfikatorów widgetów lub migracji układów.
+
+SCRUM-212 dodaje nad filtrami panel historii z raportów WEBFLEET, widoczny
+wyłącznie przy zapisanych przejazdach plikowych. Korzysta z powierzchni
+`widget`, wspólnych przycisków i tokenów. Licznik pochodzi z API; wybór pojazdu
+(także archiwalnego) lub ostatniego dostępnego okresu otwiera rzeczywisty
+miesiąc danych. Niezapisany szkic blokuje oba wybory. Pokrycie XLSX jest
+opisane osobno jako częściowe, bez sugerowania dostępności GPS lub postojów.
 
 ### Czytelne przestrzenie i kolejność floty — SCRUM-188
 
@@ -619,6 +662,9 @@ nienadającą się do prezentacji nazwę źródła (np. `????`); nie zmieniamy d
 Dialog pojazdu ma do 1120 px szerokości, większe zdjęcie i siatkę pól; na telefonie
 pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar,
 tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
+Pod miarami rozwijany blok „Jak liczymy wskaźniki” definiuje dystans, przejazdy,
+dni z przejazdem i raporty (SCRUM-61); brak raportu opisujemy jako brak danych,
+nie zerowe wykorzystanie, a kosztów i spalania nie szacujemy.
 Pięć zakładek karty (z historią zmian) pozostaje w jednym wierszu, bez
 przenoszenia ostatniej pod pozostałe. Współdzielone zdjęcie i stan skanów
 pozostają niezależne od preferencji kolejności/rozmiaru. Informacja o blokadzie
@@ -642,6 +688,15 @@ między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sort
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
 
+## Rejestr kart paliwowych — SCRUM-193
+
+Osobna sekcja nawigacji używa `WidgetFrame`, `ListPagination`, `DatePicker`
+i wspólnego `VehiclePicker`. `FuelCardPreview` otrzymuje wyłącznie jawne pola
+podglądu; panel PIN jest osobny i nie przekazuje sekretu do kart ani układu.
+Rejestr ma własne preferencje konta (`fuel-cards`), niezależne od Pulpitu
+oraz Pojazdów, z profilami desktop/compact. Kafelki mają trzy rozmiary;
+lista zachowuje gęstość tekstową. Przesuwanie działa przyciskami klawiatury,
+a nie wyłącznie przeciąganiem. Nie dodaje nowego kafelka do Pulpitu.
 ## Edycja układu i status zapisu — SCRUM-201
 
 Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.
@@ -655,3 +710,50 @@ ikona i opis zapewniają czytelność bez bocznych pasków. Panel nie zmienia
 położenia nagłówka ani kafelków. Po udanym zapisie pokazuje potwierdzenie
 przez 2,5 s; błąd lub konflikt nie mogą wywołać potwierdzenia sukcesu.
 Animacja postępu respektuje ograniczenie ruchu.
+
+## Wyjaśnienie uprawnień — SCRUM-208
+
+`PermissionButton` utrzymuje akcje dodawania i edycji kierowców oraz pojazdów
+w kolejności klawiatury także dla konta tylko do odczytu. Próba otwiera natywny
+dialog „Brak uprawnień” ze wspólnym `FeedbackMessage` i wskazaniem wymaganej
+roli. Dialog jest w górnej warstwie przeglądarki, więc pozostaje czytelny
+w kafelku i wewnątrz szczegółów. Zamknięcie przywraca fokus do akcji.
+Wywołanie formularza i zapis nadal wymagają uprawnień do edycji.
+Dialog jest portalem do `body`, ma własną pułapkę fokusu i zatrzymuje
+zdarzenia klawiatury, cancel i close przed obsługą nadrzędnego profilu.
+
+## Profil kierowcy — SCRUM-209
+
+Profil jest centralnym natywnym dialogiem o szerokości do 960 px, z pełnym
+tłem `--surface`, nagłówkiem ze zdjęciem i zakładkami „Dane kierowcy” oraz
+„Pojazdy”. Zakładki obsługują strzałki, Home i End. Formularz, wybór auta
+i zapis zdjęcia chronią trwającą operację przed zamknięciem lub zmianą zakładki.
+„Przejdź do przypisania pojazdu” otwiera zakładkę i od razu wybór pojazdu
+z fokusem w wyszukiwaniu. Aktualne pojazdy i historia mają jawne etykiety.
+
+Telefon w formularzu jest wymagany. Osobne pole prefiksu domyślnie pokazuje
++48, a cyfry numeru są grupowane po trzy. Wklejenie pełnego numeru
+międzynarodowego rozdziela prefiks i numer. Odczyt starych rekordów bez
+telefonu pozostaje dostępny. Zdjęcie kierowcy jest wspólne dla floty,
+a jego zapis jest niezależny od danych formularza i preferencji układu.
+
+## Formularz i szczegóły pojazdu — SCRUM-210
+
+Dodawanie pojazdu używa centralnego dialogu do 800 px, pełnej powierzchni
+`--surface`, stałego nagłówka i stopki z zapisem oraz przewijanej treści.
+Dane podstawowe mają dwie kolumny, a na telefonie jedną. Wymagane nazwa
+i rejestracja są oznaczone tekstem. Opcjonalne terminy i przebieg, leasing
+oraz parametry prawa jazdy są osobnymi rozwijanymi sekcjami. Błąd walidacji
+otwiera odpowiednią sekcję i kieruje fokus do pola.
+
+Szczegóły grupują dane w sekcje z parami etykieta–wartość. Kreska oznacza
+brak danych i ma dostępny opis. Techniczne typy WEBFLEET mają polskie
+etykiety, a niepoprawne nazwy zastępcze źródła nie są pokazywane jako nazwa
+pojazdu. Prezentacja nie zmienia zapisanych wartości. Akcja edycji znajduje
+się nad danymi. Siatka edycji ma najwyżej dwie kolumny.
+
+Rejestr kart paliwowych na profilu compact utrzymuje wyszukiwanie i status
+nad listą. Pozostałe filtry są w natywnym `details` z etykietą „Filtry dodatkowe”
+i licznikiem aktywnych ustawień; zwinięcie nie resetuje filtrów. Panel używa
+`--surface`, `--border` i `--radius-card`. Historia przypisań nie pokazuje
+poprzedniej strony po nieudanym odczycie kolejnej.

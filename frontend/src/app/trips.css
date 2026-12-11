@@ -169,6 +169,11 @@
 /* SCRUM-186: one compact workspace, using the same surfaces and tokens as fleet. */
 .mileage-page { display: grid; gap: 22px; min-width: 0; }
 .mileage-page .widget { height: auto; }
+.trip-file-history { padding: 22px; min-width: 0; }
+.trip-file-history .mileage-section-heading { flex-wrap: wrap; gap: 16px; }
+.trip-file-vehicle { display: grid; gap: 8px; max-width: 540px; margin-block: 18px; font-size: 13px; font-weight: 600; }
+.trip-file-vehicle select { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); font: inherit; }
+.trip-file-vehicle select:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .mileage-filters { padding: 24px; overflow: visible; position: relative; z-index: 2; }
 .mileage-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .mileage-section-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 0; letter-spacing: -.025em; }
@@ -230,6 +235,9 @@
 .mileage-trip-route strong { font-size: 13px; }
 .mileage-trip-route small { font-size: 11px; }
 .mileage-missing { color: var(--warning); }
+/* Weekend is a label, not an error (SCRUM-81): text + a soft warning tone from tokens. */
+.mileage-trip-date strong { white-space: nowrap; }
+.mileage-weekend { justify-self: start; white-space: nowrap; padding: 1px 5px; border-radius: 999px; font-size: 10px; font-weight: 600; color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); }
 .mileage-trip-distance { white-space: nowrap; font-size: 14px; font-variant-numeric: tabular-nums; }
 .mileage-editor { padding: 22px; min-width: 0; }
 .mileage-editor .trip-annotation-form { margin: 0; border: 0; padding: 0; }
@@ -248,7 +256,7 @@
  .mileage-stats dd { font-size: 22px; }
  .mileage-stats dt { align-items: start; gap: 6px; font-size: 11px; }
  .mileage-log-header { padding: 18px; }
- .mileage-trip-row { padding: 17px 14px; grid-template-columns: 54px minmax(0, 1fr) auto; gap: 10px; }
+ .mileage-trip-row { padding: 17px 14px; grid-template-columns: 68px minmax(0, 1fr) auto; gap: 10px; }
  .mileage-trip-row > svg { display: none; }
  .mileage-trip-distance { font-size: 12px; }
 }

@@ -809,7 +809,9 @@
           "incompatible_count": 0,
           "unverified_count": 0,
           "message": "Kierowca nie ma wpisanych kategorii prawa jazdy."
-        }
+        },
+        "photo_version": 0,
+        "has_photo": false
       },
       "error_example": {
         "status": 403,
@@ -1645,7 +1647,9 @@
           "incompatible_count": 0,
           "unverified_count": 0,
           "message": "Kierowca nie ma wpisanych kategorii prawa jazdy."
-        }
+        },
+        "photo_version": 0,
+        "has_photo": false
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -1683,7 +1687,9 @@
           "incompatible_count": 0,
           "unverified_count": 0,
           "message": "Kierowca nie ma wpisanych kategorii prawa jazdy."
-        }
+        },
+        "photo_version": 0,
+        "has_photo": false
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
@@ -2013,48 +2019,6 @@
       }
     },
     {
-      "method": "GET",
-      "path": "/fleet/vehicles/{id}/assignments",
-      "delivery": "SCRUM-59",
-      "implementation_status": "implemented",
-      "request_example": {
-        "path": {
-          "id": "11111111-1111-4111-8111-111111111111"
-        },
-        "query": {
-          "active": false,
-          "page": 1,
-          "page_size": 10
-        }
-      },
-      "response_schema": {
-        "$ref": "#/$defs/VehicleAssignmentHistory"
-      },
-      "response_example": {
-        "items": [
-          {
-            "id": "55555555-5555-4555-8555-555555555555",
-            "driver": {
-              "id": "66666666-6666-4666-8666-666666666666",
-              "display_name": "Kierowca Syntetyczny",
-              "active": false
-            },
-            "active": false,
-            "start_known": true,
-            "started_at": "2026-10-01T08:00:00+00:00",
-            "ended_at": "2026-11-01T08:00:00+00:00",
-            "recorded_at": "2026-10-01T08:00:00+00:00"
-          }
-        ],
-        "total": 1,
-        "page": 1,
-        "page_size": 10
-      },
-      "error_schema": {
-        "$ref": "#/$defs/Error"
-      }
-    },
-    {
       "method": "PATCH",
       "path": "/fleet/vehicles/{id}/documents/dates",
       "delivery": "SCRUM-58",
@@ -2211,6 +2175,165 @@
     },
     {
       "method": "GET",
+      "path": "/maintenance/oil",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/OilServiceList"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/maintenance/oil/{vehicle_id}/history",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/OilHistory"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/maintenance/oil/{vehicle_id}/interval",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/OilMutationResult"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/maintenance/oil/{vehicle_id}/changes",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/OilMutationResult"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/maintenance/oil/{vehicle_id}",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "name": "Syntetyczny pojazd",
+        "license_plate": null,
+        "version": 0,
+        "interval_km": 10000,
+        "interval_days": 365,
+        "current_odometer_km": null,
+        "last_service_odometer_km": null,
+        "next_service_odometer_km": null,
+        "used_km": null,
+        "used_days": null,
+        "remaining_km": null,
+        "remaining_days": null,
+        "last_service_day": null,
+        "next_service_day": null,
+        "observed_at": null,
+        "odometer_warning": "missing_odometer",
+        "status": "unconfigured"
+      },
+      "response_schema": {
+        "$ref": "#/$defs/OilService"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicle-order",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "ids": [
+          "11111111-1111-4111-8111-111111111111"
+        ],
+        "editable": true
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-188: account-specific full active vehicle ID order, capped at 2000; custom sort is applied before fleet list filtering/pagination. Vehicles preferences accept an optional unique UUID order array. Unknown/new active vehicles follow saved IDs in stable alphabetical order.",
+      "response_schema": {
+        "$ref": "#/$defs/VehicleOrder"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fleet/vehicles/{id}/assignments",
+      "delivery": "SCRUM-59",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "11111111-1111-4111-8111-111111111111"
+        },
+        "query": {
+          "active": false,
+          "page": 1,
+          "page_size": 10
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/VehicleAssignmentHistory"
+      },
+      "response_example": {
+        "items": [
+          {
+            "id": "55555555-5555-4555-8555-555555555555",
+            "driver": {
+              "id": "66666666-6666-4666-8666-666666666666",
+              "display_name": "Kierowca Syntetyczny",
+              "active": false
+            },
+            "active": false,
+            "start_known": true,
+            "started_at": "2026-10-01T08:00:00+00:00",
+            "ended_at": "2026-11-01T08:00:00+00:00",
+            "recorded_at": "2026-10-01T08:00:00+00:00"
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 10
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
       "path": "/audit/actors",
       "delivery": "SCRUM-87",
       "implementation_status": "implemented",
@@ -2276,14 +2399,14 @@
     },
     {
       "method": "GET",
-      "path": "/fleet/vehicle-order",
+      "path": "/trips/file-imports",
       "delivery": "first",
       "request_example": {},
       "response_example": {
-        "ids": [
-          "11111111-1111-4111-8111-111111111111"
-        ],
-        "editable": true
+        "total_trips": 0,
+        "suggested": null,
+        "vehicles": [],
+        "imports": []
       },
       "error_example": {
         "status": 401,
@@ -2294,13 +2417,210 @@
           }
         }
       },
+      "implementation_note": "SCRUM-212: current-source import receipts and available XLSX history, without raw report cells. Writes use the private admin operator command.",
       "implementation_status": "implemented",
-      "implementation_note": "SCRUM-188: account-specific full active vehicle ID order, capped at 2000; custom sort is applied before fleet list filtering/pagination. Vehicles preferences accept an optional unique UUID order array. Unknown/new active vehicles follow saved IDs in stable alphabetical order.",
       "response_schema": {
-        "$ref": "#/$defs/VehicleOrder"
+        "$ref": "#/$defs/TripFileHistory"
       },
       "error_schema": {
         "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/drivers/{id}/photo",
+      "delivery": "SCRUM-209",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverPhotoResult"
+      },
+      "response_example": {
+        "photo_version": 1
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/drivers/{id}/photo",
+      "delivery": "SCRUM-209",
+      "implementation_status": "implemented",
+      "response_schema": {
+        "$ref": "#/$defs/DriverPhotoResult"
+      },
+      "response_example": {
+        "photo_version": 1
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/drivers/{id}/photo/content",
+      "delivery": "SCRUM-209",
+      "implementation_status": "implemented-binary",
+      "implementation_note": "Authenticated, source-scoped clean image. No public URL or cache."
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardList"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/operators",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "pin_enabled": false
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelOperators"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "identifier": "SYNTHETIC-CARD",
+        "name": "Karta paliwowa",
+        "operator": "MOL",
+        "status": "active",
+        "kind": "vehicle",
+        "last_four": "0012",
+        "vehicle_name": null,
+        "license_plate": null,
+        "vehicle_id": null,
+        "expires_on": null,
+        "expired": false,
+        "archived": false,
+        "has_pin": false,
+        "version": 1,
+        "created_at": "2026-01-10T12:00:00+00:00",
+        "updated_at": "2026-01-10T12:00:00+00:00"
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCard"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fuel-cards",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/fuel-cards/{card_id}",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}/assignments",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelAssignmentList"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}/access-log",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelAuditList"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/fuel-cards/{card_id}/pin",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/fuel-cards/{card_id}/pin",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "id": "11111111-1111-4111-8111-111111111111",
+        "version": 1
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelCardMutation"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/fuel-cards/{card_id}/pin/reveal",
+      "delivery": "first",
+      "implementation_status": "implemented",
+      "request_example": {},
+      "response_example": {
+        "pin": "[REDACTED]"
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelPinReveal"
       }
     }
   ],
@@ -4016,6 +4336,13 @@
         },
         "compatibility": {
           "$ref": "#/$defs/DriverCompatibility"
+        },
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "has_photo": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -4033,7 +4360,9 @@
         "categories_version",
         "vehicles_total",
         "first_vehicle",
-        "compatibility"
+        "compatibility",
+        "photo_version",
+        "has_photo"
       ],
       "additionalProperties": true
     },
@@ -4446,6 +4775,17 @@
               "type": "null"
             }
           ]
+        },
+        "file_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_days": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "date"
+          }
         }
       },
       "required": [
@@ -5725,6 +6065,302 @@
         "photo_version"
       ]
     },
+    "OilService": {
+      "type": "object",
+      "required": [
+        "vehicle_id",
+        "name",
+        "license_plate",
+        "version",
+        "interval_km",
+        "interval_days",
+        "current_odometer_km",
+        "last_service_odometer_km",
+        "next_service_odometer_km",
+        "used_km",
+        "used_days",
+        "remaining_km",
+        "remaining_days",
+        "last_service_day",
+        "next_service_day",
+        "observed_at",
+        "odometer_warning",
+        "status"
+      ],
+      "properties": {
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "interval_km": {
+          "type": "number"
+        },
+        "interval_days": {
+          "type": "number"
+        },
+        "current_odometer_km": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_service_odometer_km": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_service_odometer_km": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "used_km": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "used_days": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remaining_km": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "remaining_days": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_service_day": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_service_day": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "observed_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "odometer_warning": {
+          "enum": [
+            null,
+            "missing_odometer",
+            "stale_odometer",
+            "before_service"
+          ]
+        },
+        "status": {
+          "enum": [
+            "unconfigured",
+            "in_time",
+            "due",
+            "overdue",
+            "insufficient_data"
+          ]
+        }
+      }
+    },
+    "OilChange": {
+      "type": "object",
+      "required": [
+        "id",
+        "performed_day",
+        "odometer_km",
+        "scope",
+        "author",
+        "recorded_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "performed_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "odometer_km": {
+          "type": "number"
+        },
+        "scope": {
+          "const": "oil"
+        },
+        "author": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "OilMutationResult": {
+      "type": "object",
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "OilServiceList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OilService"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "OilHistory": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/OilChange"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "VehicleOrder": {
+      "type": "object",
+      "required": [
+        "ids",
+        "editable"
+      ],
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "maxItems": 2000
+        },
+        "editable": {
+          "type": "boolean"
+        }
+      }
+    },
     "VehicleLicenseRequirement": {
       "type": "object",
       "properties": {
@@ -6153,23 +6789,573 @@
       ],
       "additionalProperties": false
     },
-    "VehicleOrder": {
+    "TripFileImportSummary": {
       "type": "object",
-      "required": [
-        "ids",
-        "editable"
-      ],
       "properties": {
-        "ids": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outside_year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parsed_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmatched_labels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "existing_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kept_existing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_historical_vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "object",
+          "properties": {
+            "MISSING_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NEGATIVE_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "DISTANCE_REQUIRES_REVIEW": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": []
+        }
+      },
+      "required": [
+        "year",
+        "files",
+        "input_rows",
+        "outside_year",
+        "parsed_rows",
+        "invalid_rows",
+        "unmatched_labels",
+        "conflicts",
+        "new_trips",
+        "existing_trips",
+        "kept_existing",
+        "duplicate_rows",
+        "vehicles",
+        "new_historical_vehicles",
+        "issues"
+      ]
+    },
+    "TripFileImportReceipt": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "first_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "last_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "summary": {
+          "$ref": "#/$defs/TripFileImportSummary"
+        }
+      },
+      "required": [
+        "id",
+        "year",
+        "created_at",
+        "first_day",
+        "last_day",
+        "summary"
+      ]
+    },
+    "TripFileHistoryVehicle": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "first_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "last_day": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "archived",
+        "trips",
+        "first_day",
+        "last_day"
+      ]
+    },
+    "TripFileHistory": {
+      "type": "object",
+      "properties": {
+        "total_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "suggested": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "vehicle_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "vehicle_name": {
+                  "type": "string"
+                },
+                "from_day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "through": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "vehicle_id",
+                "vehicle_name",
+                "from_day",
+                "through"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicles": {
           "type": "array",
           "items": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "maxItems": 2000
+            "$ref": "#/$defs/TripFileHistoryVehicle"
+          }
         },
-        "editable": {
+        "imports": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileImportReceipt"
+          }
+        }
+      },
+      "required": [
+        "total_trips",
+        "suggested",
+        "vehicles",
+        "imports"
+      ]
+    },
+    "DriverPhotoResult": {
+      "type": "object",
+      "properties": {
+        "photo_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "photo_version"
+      ],
+      "additionalProperties": false
+    },
+    "FuelCard": {
+      "type": "object",
+      "required": [
+        "id",
+        "identifier",
+        "name",
+        "operator",
+        "status",
+        "kind",
+        "last_four",
+        "vehicle_name",
+        "license_plate",
+        "vehicle_id",
+        "expires_on",
+        "expired",
+        "archived",
+        "has_pin",
+        "version",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "identifier": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "operator": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "active",
+            "inactive",
+            "blocked"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "vehicle",
+            "canister",
+            "other"
+          ]
+        },
+        "last_four": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_on": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expired": {
           "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "has_pin": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FuelCardMutation": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FuelOperators": {
+      "type": "object",
+      "required": [
+        "items",
+        "pin_enabled"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pin_enabled": {
+          "type": "boolean"
+        }
+      }
+    },
+    "FuelAssignment": {
+      "type": "object",
+      "required": [
+        "id",
+        "vehicle_id",
+        "vehicle_name",
+        "license_plate",
+        "started_at",
+        "ended_at",
+        "author"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_name": {
+          "type": "string"
+        },
+        "license_plate": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ended_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "author": {
+          "type": "string"
+        }
+      }
+    },
+    "FuelAudit": {
+      "type": "object",
+      "required": [
+        "action",
+        "author",
+        "occurred_at"
+      ],
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "FuelPinReveal": {
+      "type": "object",
+      "required": [
+        "pin"
+      ],
+      "properties": {
+        "pin": {
+          "type": "string"
+        }
+      }
+    },
+    "FuelCardList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelCard"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FuelAssignmentList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelAssignment"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "FuelAuditList": {
+      "type": "object",
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelAudit"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }

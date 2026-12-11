@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { Route, Car, Gauge, FilePenLine, CircleHelp, ChevronRight, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
@@ -7,15 +8,37 @@ import { DatePicker } from "../../../shared/components/DatePicker";
 import { ListPagination } from "../../../shared/components/ListPagination";
 import { useAuth } from "../../auth/AuthProvider";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
+import { formatDistance, missingDetails, rowDay } from "../model/mileage-row";
 import { initialPeriod, periodError } from "../model/mileage-period";
 import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
+import { TripFileHistory } from "./TripFileHistory";
+import { TripDictionaryPanel } from "./TripDictionaryPanel";
+import type { TripDictionaryEntry } from "../model/dictionary";
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { withErrorReference } from "../../../shared/api/error-reference";
 
 const kmFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
 const kilometres = (value: number | null) => value === null ? "Brak danych" : `${kmFormat.format(value)} km`;
+const tripTimeOfDay = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" });
+
+/** Day of the trip start in Europe/Warsaw, weekday and a text weekend label (SCRUM-81). */
+function TripRowDate({ start }: { start: string }) {
+  const day = rowDay(start);
+  return <span className="mileage-trip-date">
+    <strong title={day?.weekdayName}>{day ? `${day.weekday} ${day.date.slice(0, 5)}` : "Brak daty"}</strong>
+    <small>{tripTimeOfDay.format(new Date(start))}</small>
+    {day?.weekend && <span className="mileage-weekend">Weekend</span>}
+  </span>;
+}
+
+/** Purpose and named gaps; overlapping gaps are all listed, never an empty, unexplained row. */
+function TripRowGaps({ purpose, driver }: { purpose: string | null; driver: string | null | undefined }) {
+  const missing = missingDetails({ purpose, driver });
+  const text = [purpose?.trim(), ...missing].filter(Boolean).join(" · ");
+  return <small className={missing.length ? "mileage-missing" : ""}>{text}</small>;
+}
 
 export function MileagePage() {
   const [initial] = useState(() => initialPeriod());
@@ -35,6 +58,7 @@ export function MileagePage() {
   const [recheck, setRecheck] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [purposes, setPurposes] = useState<TripDictionaryEntry[]>([]);
 
   useEffect(() => {
     // An invalid range or no vehicle means no active request: clear any pending status.
@@ -80,6 +104,10 @@ export function MileagePage() {
   ] : [];
 
   return <div className="mileage-page">
+    <TripFileHistory disabled={dirty} onSelect={value => {
+      resetView(); setVehicle({ id: value.id, name: value.name });
+      setFrom(value.from); setThrough(value.through);
+    }} />
     <section className="widget mileage-filters" aria-label="Filtry ewidencji">
       <header className="mileage-section-heading">
         <div><h2><Route size={19} aria-hidden="true" /> Ewidencja pojazdu</h2>
@@ -102,7 +130,7 @@ export function MileagePage() {
         </div>
       </div>
       {dirty && <p className="mileage-help">Zapisz albo anuluj edycję przejazdu przed zmianą pojazdu lub okresu.</p>}
-      {rangeError && <p className="form-error" role="alert">{rangeError}</p>}
+      {rangeError && <FeedbackMessage tone="error" className="form-error">{rangeError}</FeedbackMessage>}
     </section>
 
     {!vehicle && <section className="widget mileage-intro">
@@ -110,12 +138,12 @@ export function MileagePage() {
         description="Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy." />
       <p>Przejazdy pozostają zapisane w historii. Tutaj uzupełniasz ich cel i opis.</p>
     </section>}
-    {loading && !rangeError && <p className="workspace-message mileage-feedback" role="status">Pobieranie ewidencji…</p>}
-    {error && <div className="widget mileage-feedback" role="alert"><p><ErrorText message={error} /></p>
+    {loading && !rangeError && <FeedbackMessage tone="info" className="workspace-message mileage-feedback">Pobieranie ewidencji…</FeedbackMessage>}
+    {error && <FeedbackMessage tone="error" className="widget mileage-feedback"><p><ErrorText message={error} /></p>
       <button className="button button-secondary" type="button" onClick={() => setRecheck(value => value + 1)}>
         <RefreshCw size={15} aria-hidden="true" /> Ponów odczyt
       </button>
-    </div>}
+    </FeedbackMessage>}
     {data && <section aria-label="Podsumowanie ewidencji" className="mileage-results" aria-busy={loading}>
       <div className="widget mileage-section-heading mileage-selected-heading">
         <div><span className="eyebrow">WYBRANY POJAZD</span><h2>{vehicle?.name}</h2></div>
@@ -141,12 +169,11 @@ export function MileagePage() {
             {data.items.map(trip => <li key={trip.id}>
               <button className="mileage-trip-row" type="button" aria-pressed={selected === trip.id}
                 disabled={dirty && selected !== trip.id} onClick={() => setSelected(trip.id)}>
-                <span className="mileage-trip-date"><strong>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "short" }).format(new Date(trip.start_at))}</strong>
-                  <small>{new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", hour: "2-digit", minute: "2-digit" }).format(new Date(trip.start_at))}</small></span>
+                <TripRowDate start={trip.start_at} />
                 <span className="mileage-trip-route"><strong>{trip.start_address || "Brak miejsca rozpoczęcia"}</strong>
                   <span>→ {trip.end_address || "Brak miejsca zakończenia"}</span>
-                  <small className={trip.annotation.purpose ? "" : "mileage-missing"}>{trip.annotation.purpose || "Brak celu"}{!trip.driver_id && " · Brak kierowcy"}</small></span>
-                <strong className="mileage-trip-distance">{kilometres(trip.distance_km)}</strong>
+                  <TripRowGaps purpose={trip.annotation.purpose} driver={trip.annotation.driver?.display_name ?? trip.driver_id} /></span>
+                <strong className={`mileage-trip-distance${trip.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(trip.distance_km)}</strong>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
             </li>)}
@@ -157,8 +184,9 @@ export function MileagePage() {
             onPageSize={size => { resetView(); setPageSize(size); }} />}
         </section>
         {edited && <aside className="widget mileage-editor"><TripAnnotationEditor key={edited.id} trip={edited}
-          canEdit={canEdit} onDirty={setDirty} onSaved={() => setRecheck(value => value + 1)} /></aside>}
+          canEdit={canEdit} purposes={purposes} onDirty={setDirty} onSaved={() => setRecheck(value => value + 1)} /></aside>}
       </div>
     </section>}
+    <TripDictionaryPanel canEdit={canEdit} onPurposesChanged={setPurposes} />
   </div>;
 }

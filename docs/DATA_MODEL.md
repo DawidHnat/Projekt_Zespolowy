@@ -228,6 +228,22 @@ i `unverified`, blokując nowe niezgodne przypisania oraz zmianę kierowcy w ewi
 przy zachowaniu historycznych rekordów z jawnym ostrzeżeniem.
 [Macierz reguł SCRUM-70](SCRUM-70-license-matrix.md).
 
+## Pełna kartoteka pojazdu — SCRUM-68
+
+Migracja `0016_vehicle_full_card` dodaje do `vehicles` tylko brakujące pola kartoteki:
+`ownership_category` (Firmowe/Prywatne/Leasing, ograniczenie w bazie), `leasing_buyout_on`
+(data wykupu), `first_registration_on`, `first_registration_pl_on`, `engine_capacity_cc`,
+`power_kw`, `curb_weight_kg`, `payload_kg` i `axles`. Paliwo, firma, umowa i koniec leasingu
+pochodzą z SCRUM-85 (`0013`), a DMC i miejsca pasażerskie (bez kierowcy) z SCRUM-70 (`0015`);
+kartoteka i ocena prawa jazdy czytają te same kolumny. Liczby są dodatnie lub puste
+(brak danych zamiast zera), masa własna i ładowność nie przekraczają DMC, a pierwsza
+rejestracja w Polsce nie poprzedza pierwszej rejestracji. Zmiana kategorii nie kasuje danych
+leasingu; interfejs je ukrywa poza kategorią Leasing. Synchronizacja WEBFLEET nie zapisuje
+tych pól. Downgrade poniżej `0016` jest blokowany, gdy którekolwiek z nich ma wartość;
+na PostgreSQL migracja najpierw blokuje tabelę `vehicles` (`ACCESS EXCLUSIVE`), więc
+równoległy zapis kartoteki jest widoczny dla kontroli albo czeka. Przed downgrade
+wycisz ruch aplikacji (zatrzymaj backend i worker synchronizacji).
+
 ## Wspólny dziennik zmian — SCRUM-87
 
 Migracja `0016_audit_events` (scalona w grafie przez `0019_merge_audit_and_full_card`) wprowadza
@@ -238,3 +254,19 @@ obiekt (`entity_type`, wewnętrzny UUID `entity_id`, opcjonalny `vehicle_id`), `
 `outcome`, `correlation_id` oraz zmianę wyłącznie dozwolonych pól (`changes`) bez haseł,
 tokenów, PIN, numerów kart ani GPS.
 [Polityka bezpieczeństwa i retencji dziennika](security/SCRUM-87-audit-log.md).
+
+## Zdjęcie kierowcy — SCRUM-209
+
+`driver_photos` przechowuje pojedynczy obraz kierowcy w PostgreSQL. API
+przyjmuje JPG/PNG/WebP do 10 MB, dekoduje i ponownie koduje obraz bez
+metadanych, ogranicza wymiary wspólnym walidatorem floty i wymaga pozytywnego
+wyniku istniejącego skanera. Niedostępny skaner lub odrzucony plik zachowuje
+poprzednie zdjęcie. Tymczasowy plik kwarantanny jest usuwany po kontroli.
+Treść wymaga sesji i zgodności źródła kierowcy, ma `Cache-Control: no-store`
+i nie trafia do localStorage ani publicznego katalogu. Zmiany wymagają
+admin/editor i poprawnego Origin. Licznik `drivers.photo_version` rośnie
+niezależnie od wersji danych kierowcy. Audyt zawiera wersję, bez obrazu,
+nazwy pliku lub telefonu. Anonimizacja kierowcy usuwa również zdjęcie.
+Kopia bazy obejmuje zdjęcia, bez dodatkowego magazynu produkcyjnego.
+Telefon jest wymagany w nowych profilach i nie może zostać jawnie wyczyszczony
+przez PATCH. Pozostałe zmiany starych rekordów bez telefonu pozostają możliwe.

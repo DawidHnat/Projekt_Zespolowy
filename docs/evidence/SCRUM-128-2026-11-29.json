@@ -1,0 +1,230 @@
+{
+  "jira": "SCRUM-128",
+  "read_at": "2026-11-29T08:03:03.568467+01:00",
+  "baseline_at": "2026-11-21T22:50:22+01:00",
+  "planned_seven_day_at": "2026-11-28T22:50:22+01:00",
+  "formal_seven_day_status": "PASS:read-after-168h",
+  "elapsed_from_baseline_hours": 177.2115,
+  "executor": "Codex on behalf of Jakub Czaja",
+  "environment": "read-only GitHub GraphQL",
+  "main_sha": "13a40c3b31120b39fe3757a35de114f4a0863b32",
+  "definition": "Open non-draft PRs excluding 24/77/78; ready period from created/latest ReadyForReview/Reopened; first published comment or review by a non-author human, excluding bots/pending reviews; calendar time on declared reviewer availability days, fallback to team except author; strict >24h threshold. Includes ready Dependabot PRs.",
+  "open": 16,
+  "ready": 11,
+  "without_first_response": 2,
+  "over_24h": 0,
+  "excluded": [
+    {
+      "pr": 24,
+      "reason": "intentional-red-CI"
+    },
+    {
+      "pr": 77,
+      "reason": "intentional-red-CI"
+    },
+    {
+      "pr": 78,
+      "reason": "intentional-red-CI"
+    },
+    {
+      "pr": 207,
+      "reason": "draft"
+    },
+    {
+      "pr": 209,
+      "reason": "draft"
+    }
+  ],
+  "rows": [
+    {
+      "pr": 127,
+      "head_sha": "8ddb84a378d61b06e7e3c8edd5bc7df4502bd93c",
+      "author": "dependabot",
+      "ready_since": "2026-11-19T21:43:34+01:00",
+      "first_response": {
+        "at": "2026-11-19T22:43:56+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/127#pullrequestreview-5983891857",
+        "author": "DawidHnat"
+      },
+      "availability_people": [
+        "DawidHnat"
+      ],
+      "calendar_hours": 1.0061,
+      "availability_day_hours": 1.0061,
+      "over_24h": false
+    },
+    {
+      "pr": 139,
+      "head_sha": "34fe65dfebdc193f578e61d05e153462b90765fe",
+      "author": "dependabot",
+      "ready_since": "2026-11-19T21:44:18+01:00",
+      "first_response": {
+        "at": "2026-11-20T07:36:55+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/139#pullrequestreview-5988516304",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "jczaja51",
+        "DawidHnat",
+        "jnazarewiczs",
+        "mglowacki0"
+      ],
+      "calendar_hours": 9.8769,
+      "availability_day_hours": 9.8769,
+      "over_24h": false
+    },
+    {
+      "pr": 171,
+      "head_sha": "f8377938017ebffef2b64fbc3aa078faa8962229",
+      "author": "DawidHnat",
+      "ready_since": "2026-11-25T20:51:52+01:00",
+      "first_response": {
+        "at": "2026-11-25T21:20:06+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/171#pullrequestreview-6064381056",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "jczaja51",
+        "jnazarewiczs",
+        "mglowacki0"
+      ],
+      "calendar_hours": 0.4706,
+      "availability_day_hours": 0.4706,
+      "over_24h": false
+    },
+    {
+      "pr": 185,
+      "head_sha": "15c074018a8b5005c41805bbadff44d01057f890",
+      "author": "dependabot",
+      "ready_since": "2026-11-26T03:07:32+01:00",
+      "first_response": {
+        "at": "2026-11-26T20:20:37+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/185#pullrequestreview-6079461634",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "jnazarewiczs"
+      ],
+      "calendar_hours": 17.2181,
+      "availability_day_hours": 17.2181,
+      "over_24h": false
+    },
+    {
+      "pr": 186,
+      "head_sha": "07c172b3b4c25a5cdfed61dfa13a5fb45fcf3e4b",
+      "author": "dependabot",
+      "ready_since": "2026-11-26T03:07:43+01:00",
+      "first_response": {
+        "at": "2026-11-26T20:07:12+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/186#pullrequestreview-6079322543",
+        "author": "DawidHnat"
+      },
+      "availability_people": [
+        "jczaja51",
+        "DawidHnat",
+        "jnazarewiczs",
+        "mglowacki0"
+      ],
+      "calendar_hours": 16.9914,
+      "availability_day_hours": 16.9914,
+      "over_24h": false
+    },
+    {
+      "pr": 191,
+      "head_sha": "452642d5925b524e216356d890a44ccc3a0e9539",
+      "author": "jnazarewiczs",
+      "ready_since": "2026-11-26T20:11:59+01:00",
+      "first_response": {
+        "at": "2026-11-26T20:22:37+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/191#pullrequestreview-6079481436",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "DawidHnat"
+      ],
+      "calendar_hours": 0.1772,
+      "availability_day_hours": 0.1772,
+      "over_24h": false
+    },
+    {
+      "pr": 202,
+      "head_sha": "ab1c7626d6424a79b2efa24c8fb7e92b2ca167b4",
+      "author": "mglowacki0",
+      "ready_since": "2026-11-28T09:35:02+01:00",
+      "first_response": {
+        "at": "2026-11-28T09:40:44+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/202#pullrequestreview-6096799482",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "DawidHnat"
+      ],
+      "calendar_hours": 0.095,
+      "availability_day_hours": 0.0,
+      "over_24h": false
+    },
+    {
+      "pr": 203,
+      "head_sha": "73fd6191be3af519f42b39d973064ee23db9c093",
+      "author": "jnazarewiczs",
+      "ready_since": "2026-11-27T13:49:58+01:00",
+      "first_response": {
+        "at": "2026-11-27T14:36:18+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/203#pullrequestreview-6088978603",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "jczaja51",
+        "DawidHnat",
+        "mglowacki0"
+      ],
+      "calendar_hours": 0.7722,
+      "availability_day_hours": 0.7722,
+      "over_24h": false
+    },
+    {
+      "pr": 204,
+      "head_sha": "8f1ec543038e36951faf959b565d752ebcb5dfc5",
+      "author": "jnazarewiczs",
+      "ready_since": "2026-11-27T13:45:07+01:00",
+      "first_response": {
+        "at": "2026-11-27T16:16:23+01:00",
+        "url": "https://github.com/DawidHnat/Projekt_Zespolowy/pull/204#pullrequestreview-6090225592",
+        "author": "jczaja51"
+      },
+      "availability_people": [
+        "DawidHnat"
+      ],
+      "calendar_hours": 2.5211,
+      "availability_day_hours": 2.5211,
+      "over_24h": false
+    },
+    {
+      "pr": 205,
+      "head_sha": "14c4185b1b513801917a754d55a7480c8adc0195",
+      "author": "jczaja51",
+      "ready_since": "2026-11-28T17:41:11+01:00",
+      "first_response": null,
+      "availability_people": [
+        "DawidHnat"
+      ],
+      "calendar_hours": 14.3646,
+      "availability_day_hours": 8.051,
+      "over_24h": false
+    },
+    {
+      "pr": 208,
+      "head_sha": "24c534996d90ba829a0e10427f1196dc8bf37c12",
+      "author": "jczaja51",
+      "ready_since": "2026-11-28T16:41:09+01:00",
+      "first_response": null,
+      "availability_people": [
+        "DawidHnat",
+        "mglowacki0"
+      ],
+      "calendar_hours": 15.3652,
+      "availability_day_hours": 15.3652,
+      "over_24h": false
+    }
+  ]
+}

@@ -1,3 +1,6 @@
+import { formatPhone } from "./model/phone";
+import { PermissionButton } from "../../shared/components/PermissionButton";
+import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront } from "lucide-react";
@@ -37,19 +40,52 @@ import { EmptyState } from "../../shared/components/EmptyState";
 import { ErrorText } from "../../shared/components/ErrorText";
 
 type Preferences = ReturnType<typeof useDriverPreferences>;
-export function DriversPage() {
+export function DriversPage({
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+} = {}) {
   const { user } = useAuth();
-  return user ? <AccountDriversPage key={user.id} userId={user.id} /> : null;
+  return user ? (
+    <AccountDriversPage
+      key={user.id}
+      userId={user.id}
+      requestedDriverId={requestedDriverId}
+      onDriverRequestHandled={onDriverRequestHandled}
+    />
+  ) : null;
 }
-function AccountDriversPage({ userId }: { userId: string }) {
+function AccountDriversPage({
+  userId,
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  userId: string;
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+}) {
   const preferences = useDriverPreferences(userId);
   return (
     <DriverProvider customOrder={preferences.saved.order}>
-      <DriverWorkspace preferences={preferences} />
+      <DriverWorkspace
+        preferences={preferences}
+        requestedDriverId={requestedDriverId}
+        onDriverRequestHandled={onDriverRequestHandled}
+      />
     </DriverProvider>
   );
 }
-function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
+function DriverWorkspace({
+  preferences: p,
+  requestedDriverId,
+  onDriverRequestHandled,
+}: {
+  preferences: Preferences;
+  requestedDriverId?: string | null;
+  onDriverRequestHandled?: () => void;
+}) {
   const { user } = useAuth();
   const d = useDrivers();
   const canEdit = user?.role === "admin" || user?.role === "editor";
@@ -100,6 +136,11 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
     opener.current = document.activeElement as HTMLElement;
     setPanel({ id, mode });
   };
+  useEffect(() => {
+    if (!requestedDriverId) return;
+    setPanel({ id: requestedDriverId, mode: "view" });
+    onDriverRequestHandled?.();
+  }, [requestedDriverId, onDriverRequestHandled]);
   useLayoutEffect(() => {
     if (panel || !opener.current) return;
     const target = opener.current.isConnected
@@ -167,11 +208,11 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           <h2>Kierowcy i ich pojazdy</h2>
           <p>Dodawaj osoby ręcznie i zarządzaj przypisaniami bez utraty historii.</p>
         </div>
-        <button className="button button-primary" disabled={!canEdit || editing}
+        <PermissionButton allowed={canEdit} className="button button-primary" disabled={editing}
           aria-describedby={!canEdit ? "driver-permission-note" : "driver-layout-note"}
           onClick={() => open(null, "create")}>
           <UserPlus size={18} aria-hidden="true" /> Dodaj kierowcę
-        </button>
+        </PermissionButton>
         {!canEdit && <p className="driver-permission-note" id="driver-permission-note">
           <LockKeyhole size={16} aria-hidden="true" /> Masz dostęp tylko do odczytu.
           Dodawanie kierowców i przypisywanie pojazdów wymaga roli Administrator lub Kierownik floty.
@@ -215,11 +256,11 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
         />, controlsHost,
       )}
       {!p.persistent && (
-        <p className="workspace-message" role="status">
+        <FeedbackMessage tone="info" className="workspace-message">
           Układ działa w tej sesji. Zapis przeglądarki jest niedostępny.
-        </p>
+        </FeedbackMessage>
       )}
-      {layoutNotice && <p className="workspace-message" role="status">{layoutNotice}</p>}
+      {layoutNotice && <FeedbackMessage tone="info" className="workspace-message">{layoutNotice}</FeedbackMessage>}
       {editing && (
         <div className="driver-widget-choices" role="group" aria-labelledby="driver-modules-label">
           <h3 id="driver-modules-label">Moduły przeglądu kierowców</h3>
@@ -414,7 +455,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
           uprawnień oczekuje na potwierdzenie PO.
         </p>
         {d.catalogError && (
-          <p role="alert">
+          <FeedbackMessage tone="error">
             <ErrorText message={d.catalogError} />{" "}
             <button
               className="button button-secondary"
@@ -422,10 +463,10 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
             >
               Ponów kategorie
             </button>
-          </p>
+          </FeedbackMessage>
         )}
-        {d.error && <p role="alert"><ErrorText message={d.error} /></p>}
-        {d.loading && !d.data && <p className="workspace-message" role="status">Pobieranie kierowców…</p>}
+        {d.error && <FeedbackMessage tone="error"><ErrorText message={d.error} /></FeedbackMessage>}
+        {d.loading && !d.data && <FeedbackMessage tone="info" className="workspace-message">Pobieranie kierowców…</FeedbackMessage>}
         {d.data && (
           <>
             {!display.length ? (
@@ -476,7 +517,7 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
                             <a
                               href={`tel:${person.phone.replace(/[^+0-9]/g, "")}`}
                             >
-                              {person.phone}
+                              {formatPhone(person.phone)}
                             </a>
                           ) : (
                             "Brak telefonu"
@@ -525,15 +566,18 @@ function DriverWorkspace({ preferences: p }: { preferences: Preferences }) {
                               Szczegóły
                             </button>
                             {canEdit && (
-                              <><button className="button button-secondary" disabled={editing || !person.active}
-                                onClick={() => open(person.id, "assignments")}><CarFront size={15} aria-hidden="true" /> Pojazdy</button><button
-                                className="button button-secondary"
-                                disabled={editing}
-                                onClick={() => open(person.id, "edit")}
-                              >
-                                Edytuj
-                              </button></>
+                              <button className="button button-secondary" disabled={editing || !person.active}
+                                onClick={() => open(person.id, "assignments")}>
+                                <CarFront size={15} aria-hidden="true" /> Pojazdy
+                              </button>
                             )}
+                            <PermissionButton allowed={canEdit}
+                              className="button button-secondary"
+                              disabled={editing}
+                              onClick={() => open(person.id, "edit")}
+                            >
+                              Edytuj
+                            </PermissionButton>
                           </div>
                         </td>
                       </tr>

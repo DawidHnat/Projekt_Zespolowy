@@ -1,3 +1,4 @@
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
 import { Route } from "lucide-react";
 import { api } from "../../../shared/api/client";
@@ -10,6 +11,7 @@ import { DatePicker } from "../../../shared/components/DatePicker";
 import { TripCoverageNote } from "./TripCoverageNote";
 import { TripStops } from "./TripStops";
 import { tripListPath, tripTime, type TripList } from "../model/annotations";
+import type { TripDictionaryEntry } from "../model/dictionary";
 import { ErrorText } from "../../../shared/components/ErrorText";
 
 export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
@@ -27,7 +29,15 @@ export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
   const [selected, setSelected] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [purposes, setPurposes] = useState<TripDictionaryEntry[]>([]);
   useEffect(() => { onUnsaved(dirty); return () => onUnsaved(false); }, [dirty, onUnsaved]);
+  useEffect(() => {
+    const controller = new AbortController();
+    api<{ items: TripDictionaryEntry[] }>("/trips/dictionary?kind=purpose&include_archived=false&page=1&page_size=200", { signal: controller.signal })
+      .then(result => { if (!controller.signal.aborted) setPurposes(result.items.filter(e => e.kind === "purpose" && !e.archived)); })
+      .catch(() => { /* Optional suggestions; manual input remains available. */ });
+    return () => controller.abort();
+  }, [vehicleId]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setData(null); setSelected(null); setError(null);
@@ -45,8 +55,8 @@ export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
       <DatePicker label="Koniec okresu podróży" value={lastDay} minDate={day} maxDate={today}
         disabled={dirty} onChange={value => { setPage(1); setThrough(value || null); }} />
       <p className="trip-time-hint">Czas polski · przejazdy obejmujące wybrany okres</p>
-      {loading && <p role="status">Pobieranie przejazdów…</p>}
-      {error && <div role="alert"><p><ErrorText message={error} /></p><button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button></div>}
+      {loading && <FeedbackMessage tone="info">Pobieranie przejazdów…</FeedbackMessage>}
+      {error && <FeedbackMessage tone="error"><p><ErrorText message={error} /></p><button className="button button-secondary" onClick={() => setRevision(v => v + 1)}>Spróbuj ponownie</button></FeedbackMessage>}
       {data && <>
         <TripCoverageNote coverage={data.coverage} />
         {data.items.length === 0 ? <EmptyState icon={Route} title="Brak zapisanych przejazdów" description="Zmień zakres, aby sprawdzić inny okres." /> :
@@ -67,6 +77,7 @@ export function VehicleTrips({ vehicleId, day, today, onDay, onUnsaved }: {
           {trip.geometry === null && <p>Brak zapisanego śladu trasy.</p>}
         </div>}
         {trip && <TripAnnotationEditor key={trip.id} trip={trip} canEdit={user?.role === "admin" || user?.role === "editor"}
+          purposes={purposes}
           onDirty={setDirty} onSaved={value => setData(current => current ? { ...current, items: current.items.map(item => item.id === trip.id ? { ...item, annotation: value } : item) } : current)} />}
         {dirty && <small>Przed zmianą dnia lub przejazdu zapisz albo anuluj edycję.</small>}
       </>}

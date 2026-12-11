@@ -1,3 +1,5 @@
+import { PermissionButton } from "../../../shared/components/PermissionButton";
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { api } from "../../../shared/api/client";
 import { driverLabel, driverNames } from "../model/driver-label";
 import { useState, useEffect, useRef, memo, type KeyboardEvent } from "react";
@@ -285,8 +287,7 @@ export function VehicleCardsPage() {
             </select>
           </label>
         </FleetFilters>
-        {canEdit && (
-          <button
+          <PermissionButton allowed={canEdit}
             disabled={p.editing}
             type="button"
             className="button button-primary"
@@ -294,14 +295,13 @@ export function VehicleCardsPage() {
           >
             <Plus size={16} aria-hidden="true" />
             Dodaj pojazd ręcznie
-          </button>
-        )}
+          </PermissionButton>
         <FleetNotice />
         {p.sort === "custom" && <p className="vehicle-order-note">
           Poza edycją rozmiarów przeciągnij uchwyt na kafelku lub użyj strzałek.
           Strzałki zmieniają pozycję także między stronami. Kolejność zapisuje się na Twoim koncie.
         </p>}
-        {p.sort === "custom" && orderError && <p role="alert">{orderError} <button className="button button-secondary" onClick={() => setOrderRetry(value => value + 1)}>Ponów kolejność</button></p>}
+        {p.sort === "custom" && orderError && <FeedbackMessage tone="error">{orderError} <button className="button button-secondary" onClick={() => setOrderRetry(value => value + 1)}>Ponów kolejność</button></FeedbackMessage>}
         <span className="sr-only" role="status">{notice}</span>
         <div className="vehicle-gallery-hint">
           <span>
