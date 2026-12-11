@@ -1,11 +1,13 @@
 """Protect manual vehicle card edits written by pre-0011 backends during rollback (SCRUM-169).
 
-When an older backend runs on an expanded schema (0011+), its PATCH updates
-``vehicles.name`` / ``license_plate`` / ``vehicle_type`` and increments
-``vehicles.card_version`` without setting ``manual_name`` / ``manual_license_plate`` /
-``manual_vehicle_type``. This PostgreSQL BEFORE UPDATE trigger preserves field
-ownership automatically so resuming sync on the newer backend never overwrites
-those manual edits.
+When an older backend (e.g. dff6240) runs on an expanded schema (0011+), its PATCH
+updates ``vehicles.name`` / ``license_plate`` / ``vehicle_type`` (without incrementing
+``card_version`` or setting ``manual_*`` flags). The new backend explicitly signals
+managed writes with transaction-local ``SET LOCAL fleet_flow.card_ownership_managed = 'true'``.
+Any unmanaged UPDATE (legacy backend) that changes ``name``, ``license_plate``, or
+``vehicle_type`` automatically marks the corresponding ``manual_*`` flag and
+``locally_edited = TRUE``, while managed writes (sync or explicit reset to FALSE)
+are never overridden by the trigger.
 """
 
 from alembic import op
@@ -27,19 +29,23 @@ def upgrade() -> None:
         LANGUAGE plpgsql
         AS $$
         BEGIN
-            IF NEW.card_version > OLD.card_version THEN
-                IF NEW.name IS DISTINCT FROM OLD.name
-                   AND NEW.manual_name = OLD.manual_name THEN
-                    NEW.manual_name := TRUE;
-                END IF;
-                IF NEW.license_plate IS DISTINCT FROM OLD.license_plate
-                   AND NEW.manual_license_plate = OLD.manual_license_plate THEN
-                    NEW.manual_license_plate := TRUE;
-                END IF;
-                IF NEW.vehicle_type IS DISTINCT FROM OLD.vehicle_type
-                   AND NEW.manual_vehicle_type = OLD.manual_vehicle_type THEN
-                    NEW.manual_vehicle_type := TRUE;
-                END IF;
+            IF COALESCE(
+                current_setting('fleet_flow.card_ownership_managed', true),
+                ''
+            ) = 'true' THEN
+                RETURN NEW;
+            END IF;
+            IF NEW.name IS DISTINCT FROM OLD.name THEN
+                NEW.manual_name := TRUE;
+                NEW.locally_edited := TRUE;
+            END IF;
+            IF NEW.license_plate IS DISTINCT FROM OLD.license_plate THEN
+                NEW.manual_license_plate := TRUE;
+                NEW.locally_edited := TRUE;
+            END IF;
+            IF NEW.vehicle_type IS DISTINCT FROM OLD.vehicle_type THEN
+                NEW.manual_vehicle_type := TRUE;
+                NEW.locally_edited := TRUE;
             END IF;
             RETURN NEW;
         END;

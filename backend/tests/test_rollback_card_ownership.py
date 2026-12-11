@@ -20,8 +20,11 @@ from app.modules.fleet import sync
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
-def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
-    """Simulate C15: legacy backend updates card fields without manual_* flags, then sync runs."""
+@pytest.mark.parametrize("initial_locally_edited", [False, True])
+def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync(
+    initial_locally_edited: bool,
+):
+    """Simulate C15 (dff6240): legacy PATCH updates name/plate without changing card_version."""
     url = os.environ.get("TEST_DATABASE_URL", "")
     if not url.startswith("postgresql+psycopg://"):
         pytest.skip("PostgreSQL TEST_DATABASE_URL required for SCRUM-169 trigger test")
@@ -50,19 +53,20 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
                 name="WEBFLEET Original",
                 license_plate="GD 00001",
                 vehicle_type="dostawczy",
+                locally_edited=initial_locally_edited,
                 active=True,
             )
             session.add(vehicle)
             session.commit()
             vehicle_id = vehicle.id
 
-        # Simulate legacy backend (pre-0011) PATCH: updates name/plate and bumps card_version,
-        # WITHOUT setting manual_name / manual_license_plate flags.
+        # Simulate real legacy backend (dff6240) PATCH: updates name/plate + locally_edited=True,
+        # WITHOUT touching card_version or manual_* columns and WITHOUT setting the GUC.
         with engine.begin() as conn:
             conn.execute(
                 text(
                     "UPDATE vehicles "
-                    "SET name = :name, license_plate = :plate, card_version = card_version + 1 "
+                    "SET name = :name, license_plate = :plate, locally_edited = TRUE "
                     "WHERE id = :vid"
                 ),
                 {"name": "Ręczna Nazwa Rollback", "plate": "GD 99169", "vid": vehicle_id},
@@ -122,6 +126,24 @@ def test_postgres_rollback_legacy_patch_preserves_manual_fields_across_sync():
             assert final.name == "Ręczna Nazwa Rollback"
             assert final.license_plate == "GD 99169"
             assert final.vehicle_type == "ciezarowy"
+
+        # Explicit reset by new backend (GUC set): changing name + setting manual_name=FALSE
+        # must NOT be re-locked to TRUE by the rollback trigger.
+        with engine.begin() as conn:
+            conn.execute(text("SET LOCAL fleet_flow.card_ownership_managed = 'true'"))
+            conn.execute(
+                text(
+                    "UPDATE vehicles "
+                    "SET name = :name, manual_name = FALSE, card_version = card_version + 1 "
+                    "WHERE id = :vid"
+                ),
+                {"name": "WEBFLEET Reset", "vid": vehicle_id},
+            )
+        with Session(engine) as session:
+            reset_row = session.get(Vehicle, vehicle_id)
+            assert reset_row is not None
+            assert reset_row.name == "WEBFLEET Reset"
+            assert reset_row.manual_name is False
     finally:
         with Session(engine) as session:
             if vehicle_id is not None:

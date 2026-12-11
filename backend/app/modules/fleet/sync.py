@@ -147,6 +147,8 @@ def apply_records(session, source, masters, readings, now):
     if any(vehicle.active and uid not in masters for uid, vehicle in vehicles.items()):
         raise WebfleetError("INCOMPLETE_REPORT")
     sync_correlation_id = uuid4().hex
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        session.execute(text("SET LOCAL fleet_flow.card_ownership_managed = 'true'"))
     for uid, row in masters.items():
         vehicle = vehicles.get(uid)
         is_new = vehicle is None
