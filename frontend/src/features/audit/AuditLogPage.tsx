@@ -183,6 +183,7 @@ export function AuditLogPage() {
             <option value="user_account">Konto użytkownika</option>
             <option value="user_session">Sesja i uwierzytelnianie</option>
             <option value="deadline_case">Alert terminu (OC / badanie)</option>
+            <option value="maintenance_entry">Wpis serwisowy</option>
           </select>
         </label>
         <label>

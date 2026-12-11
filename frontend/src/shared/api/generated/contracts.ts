@@ -62,7 +62,7 @@ export type AnnotationDriver = { "id": string; "display_name": string; "historic
 export type AssignmentCompatibility = { "status": "compatible" | "incompatible" | "unverified"; "reason": string; "reasons": Array<string>; "required_category": string | null; "accepted_categories": Array<string>; "message": string; "historical_warning": string | null; };
 export type AuditActorList = { "items": Array<Author>; };
 export type AuditVehicleRef = { "id": string; "name": string; "license_plate": string | null; };
-export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type": "user" | "import" | "system"; "actor": Author | null; "entity_type": "vehicle" | "vehicle_odometer" | "vehicle_document" | "driver" | "driver_assignment" | "trip_annotation" | "user_account" | "user_session" | "deadline_case"; "entity_id": string; "vehicle_id": string | null; "vehicle": AuditVehicleRef | null; "operation": string; "outcome": "succeeded" | "denied" | "failed"; "correlation_id": string; "changes": {  }; };
+export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type": "user" | "import" | "system"; "actor": Author | null; "entity_type": "vehicle" | "vehicle_odometer" | "vehicle_document" | "driver" | "driver_assignment" | "trip_annotation" | "user_account" | "user_session" | "deadline_case" | "maintenance_entry"; "entity_id": string; "vehicle_id": string | null; "vehicle": AuditVehicleRef | null; "operation": string; "outcome": "succeeded" | "denied" | "failed"; "correlation_id": string; "changes": {  }; };
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
@@ -82,6 +82,9 @@ export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": numb
 export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
 export type DeadlineCase = { "id": string; "kind": "inspection" | "insurance"; "due_on": string; "current_due_on": string | null; "days_left": number; "urgency": "overdue" | "today" | "urgent" | "soon" | "later"; "severity": "urgent" | "warning"; "state": "open" | "todo" | "done" | "closed"; "reason": string | null; "resolution": "date_changed" | "handled" | null; "new_due_on": string | null; "updated_at": string; "updated_by": string | null; "version": number; "read_at": string | null; "vehicle": { "id": string; "name": string; "license_plate": string | null; "archived": boolean; "card_version": number; }; };
 export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; "page": number; "page_size": number; "today": string; "thresholds": { "inspection_urgent_days": number; "insurance_urgent_days": number; "soon_days": number; }; "summary": { "open": number; "todo": number; "overdue": number; "urgent": number; "by_kind": { "inspection": number; "insurance": number; }; "by_urgency": { "overdue": number; "today": number; "urgent": number; "soon": number; }; "most_urgent": DeadlineCase | null; }; "missing_dates": { "inspection": number; "insurance": number; }; };
+export type MaintenanceAttachment = { "id": string; "name": string; "mime_type": string; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "created_at": string | null; };
+export type MaintenanceEntry = { "id": string; "vehicle_id": string; "category": "repair" | "tyres" | "other" | "oil"; "performed_day": string; "odometer_km": number | null; "description": string; "workshop": string | null; "amount": string | null; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF" | null; "oil_change_id": string | null; "archived": { "at": string; "reason": string | null; "by": string | null; } | null; "attachments": Array<MaintenanceAttachment>; "version": number; "created_at": string | null; "created_by": string | null; "updated_at": string | null; "updated_by": string | null; };
+export type MaintenanceEntryList = { "items": Array<MaintenanceEntry>; "total": number; "page": number; "page_size": number; "totals": Array<{ "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; "entries": number; }>; "months": Array<{ "month": string; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; }>; "without_cost": number; "limits": { "max_file_bytes": number; "max_files_per_entry": number; }; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -138,6 +141,13 @@ export type Responses = {
   "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
   "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
   "GET /maintenance/oil/{vehicle_id}": OilService;
+  "GET /maintenance/entries": MaintenanceEntryList;
+  "POST /maintenance/entries": MaintenanceEntry;
+  "PATCH /maintenance/entries/{id}": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/archive": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/restore": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/attachments": MaintenanceAttachment;
+  "DELETE /maintenance/entries/{id}/attachments/{attachment_id}": OkResponse;
   "GET /fleet/vehicle-order": VehicleOrder;
   "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "GET /audit/actors": AuditActorList;

@@ -8,7 +8,7 @@ import anyio
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import func, select, text, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -1291,6 +1291,68 @@ def link_manual_vehicle_to_source(
             ).all():
                 orphan_photo_keys.append(extra_photo.storage_key)
                 session.delete(extra_photo)
+        # SCRUM-41/92: the oil history and the maintenance entries follow the vehicle.
+        # The oil change of both vehicles on the same day cannot be merged silently.
+        from app.modules.maintenance.models import (
+            MaintenanceEntry,
+            OilChange,
+            OilMutation,
+            OilPlan,
+        )
+
+        target_days = set(
+            session.scalars(
+                select(OilChange.performed_day).where(OilChange.vehicle_id == vehicle.id)
+            ).all()
+        )
+        source_days = set(
+            session.scalars(
+                select(OilChange.performed_day).where(OilChange.vehicle_id == source_vehicle.id)
+            ).all()
+        )
+        if target_days & source_days:
+            raise ApiError(
+                409,
+                "LINK_CONFLICT",
+                "Oba pojazdy mają potwierdzoną wymianę oleju tego samego dnia",
+            )
+        session.execute(
+            update(OilChange)
+            .where(OilChange.vehicle_id == source_vehicle.id)
+            .values(vehicle_id=vehicle.id)
+        )
+        session.execute(delete(OilMutation).where(OilMutation.vehicle_id == source_vehicle.id))
+        source_plan = session.get(OilPlan, source_vehicle.id)
+        target_plan = session.get(OilPlan, vehicle.id)
+        if source_plan is not None:
+            if target_plan is None:
+                session.add(
+                    OilPlan(
+                        vehicle_id=vehicle.id,
+                        interval_km=source_plan.interval_km,
+                        interval_days=source_plan.interval_days,
+                        version=source_plan.version + 1,
+                    )
+                )
+            session.delete(source_plan)
+            session.flush()
+        plan = session.get(OilPlan, vehicle.id)
+        if plan is not None:
+            # The basis is the latest real oil change of the merged history.
+            latest = session.execute(
+                select(OilChange.performed_day, OilChange.odometer_km)
+                .where(OilChange.vehicle_id == vehicle.id)
+                .order_by(OilChange.performed_day.desc())
+                .limit(1)
+            ).first()
+            plan.last_day, plan.last_odometer_km = latest if latest else (None, None)
+        # The composite FK of service documents (entry, vehicle) cascades the vehicle
+        # to their files when the entries move.
+        session.execute(
+            update(MaintenanceEntry)
+            .where(MaintenanceEntry.vehicle_id == source_vehicle.id)
+            .values(vehicle_id=vehicle.id)
+        )
         session.execute(
             update(VehicleAttachment)
             .where(VehicleAttachment.vehicle_id == source_vehicle.id)
