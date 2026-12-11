@@ -78,7 +78,7 @@ services:
       - ./clamd.conf:/etc/clamav/clamd.conf:ro
     # No published ports. Only containers on the deployment network can reach ClamD.
     healthcheck:
-      test: [CMD, clamdcheck.sh]
+      test: [CMD-SHELL, "printf 'PING\\n' | nc -w 5 127.0.0.1 3310 | grep -qx PONG"]
       interval: 30s
       timeout: 10s
       retries: 5

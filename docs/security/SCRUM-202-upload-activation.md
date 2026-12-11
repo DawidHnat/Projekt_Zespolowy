@@ -19,3 +19,11 @@ Po wdrożeniu sprawdzić health ClamAV, realny skan syntetycznego czystego pliku
 Rollback do poprzedniego wydania wyłącza nowe zapisy, ale nie usuwa wolumenów. Nie używać docker compose down -v. Nowy wolumen włączyć do istniejącego planu spójnych kopii bazy i plików SCRUM-84; uruchomienie ClamAV nie oznacza odbioru pełnego backupu off-site ani retencji.
 
 Źródła: [ClamD INSTREAM](https://docs.clamav.net/manual/Usage/ClamdProtocol.html), [oficjalny obraz i pamięć](https://docs.clamav.net/manual/Installing/Docker.html).
+
+## Wykonane sprawdzenia 11.12.2026
+
+- ruff check . i ruff format --check .: PASS. Lokalne pytest: PASS; testy wymagające TEST_DATABASE_URL pominięte. Osiem przypadków protokołu ClamD sprawdza poprawny wynik, wykrycie, ucięte/błędne odpowiedzi i timeout.
+- Na VPS uruchomiono wyłącznie usługę ClamAV oraz przygotowano pusty wolumen uploads (10001:10001, 0700). ClamAV ma status healthy. Kontrola PING używa IPv4, ponieważ localhost w tym obrazie wybierał IPv6, na którym daemon nie nasłuchuje.
+- Rzeczywisty klient INSTREAM uruchomiony w istniejącym kontenerze API: syntetyczny czysty plik → clean; standardowa sygnatura testowa EICAR → rejected. Pliki tymczasowe automatycznie usunięto; nie testowano danych klientów.
+- Pełny compose przeszedł docker compose config --quiet z konfiguracją VPS. Działające API nie zostało przełączone na kod gałęzi. Aktywacja zapisu i test w widoku Pojazdy oczekują na review, merge i wdrożenie tej zmiany oraz poprawki Safari PR #307.
+- Odbiornik /usr/local/sbin/fleet-flow-deploy jest instalowany osobno: po review należy zaktualizować go z zatwierdzonego commita według infra/deploy/README.md. Samo opublikowanie zmiany deploy.sh nie aktualizuje zainstalowanego odbiornika.
