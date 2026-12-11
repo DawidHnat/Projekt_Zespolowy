@@ -58,6 +58,33 @@ class VerifyImageArtifactTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 verify_artifact_dir(root, expected_sha="other-sha")
 
+    def test_invalid_image_digest_fails_even_with_matching_provenance(self) -> None:
+        for image_id in (
+            "sha256:" + "a" * 63,
+            "sha256:" + "a" * 65,
+            "sha256:" + "z" * 64,
+            "sha256:" + "A" * 64,
+        ):
+            with self.subTest(image_id=image_id), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._make_bundle(root)
+                (root / "backend-image-id").write_text(image_id + "\n", encoding="utf-8")
+                provenance_file = root / "backend-image.provenance.json"
+                provenance = json.loads(provenance_file.read_text(encoding="utf-8"))
+                provenance["image_id"] = image_id
+                provenance_file.write_text(json.dumps(provenance), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Invalid image digest"):
+                    verify_artifact_dir(root)
+
+    def test_non_object_metadata_fails(self) -> None:
+        for filename in ("backend-image.sbom.json", "backend-image.provenance.json"):
+            with self.subTest(filename=filename), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._make_bundle(root)
+                (root / filename).write_text("[]", encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    verify_artifact_dir(root)
+
     def test_invalid_sbom_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
