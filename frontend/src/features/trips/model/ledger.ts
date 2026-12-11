@@ -127,3 +127,34 @@ const messages: Record<string, string> = {
 export function ledgerErrorMessage(code: string | undefined, fallback: string): string {
   return (code && messages[code]) || fallback;
 }
+
+// SCRUM-72: shared order of one vehicle in one month.
+export type ReorderContext = { canEdit: boolean; vehicle: boolean; sort: LedgerSort; excludedView: boolean };
+
+/** Whether entries can be moved, and a short reason shown to editors when not. */
+export function reorderState(context: ReorderContext): { enabled: boolean; hint: string } {
+  if (!context.canEdit) return { enabled: false, hint: "" };
+  if (context.excludedView) return { enabled: false, hint: "Kolejność ustawiasz w widoku aktywnych wpisów." };
+  if (!context.vehicle) return { enabled: false, hint: "Wybierz pojazd, aby ustawić kolejność jego tras." };
+  if (context.sort !== "order") return { enabled: false, hint: "Zmiana kolejności działa w sortowaniu „Kolejność”." };
+  return {
+    enabled: true,
+    hint: "Przeciągnij wpis albo użyj przycisków Wyżej/Niżej. Kolejność nie zmienia godzin ani długości.",
+  };
+}
+
+/** Upper half of the target row drops before it, lower half after it. */
+export function dropPlace(pointerY: number, top: number, height: number): "before" | "after" {
+  return pointerY < top + height / 2 ? "before" : "after";
+}
+
+const orderMessages: Record<string, string> = {
+  VERSION_CONFLICT: "Kolejność zmienił w międzyczasie ktoś inny. Lista została odświeżona — przesuń wpis ponownie.",
+  STATE_UNCHANGED: "Wpis jest już na skraju listy.",
+  ENTRY_EXCLUDED: "Wyłączony wpis zachowuje swoje miejsce. Najpierw go przywróć.",
+  FORBIDDEN: "Nie masz uprawnień do zmiany kolejności.",
+};
+
+export function orderErrorMessage(code: string | undefined, fallback: string): string {
+  return (code && orderMessages[code]) || fallback;
+}

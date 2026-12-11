@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  directionsUrl, draftError, draftFromEntry, emptyDraft, ledgerErrorMessage, monthValue,
+  directionsUrl, dropPlace, orderErrorMessage, reorderState, draftError, draftFromEntry, emptyDraft, ledgerErrorMessage, monthValue,
   parseDistance, yearOptions,
 } from "../src/features/trips/model/ledger.ts";
 
@@ -60,4 +60,20 @@ test("a WEBFLEET draft edits only the corrections over the source", () => {
 test("known refusals have readable messages", () => {
   assert.match(ledgerErrorMessage("LICENSE_INCOMPATIBLE", "x"), /kategorii/);
   assert.equal(ledgerErrorMessage("OTHER", "fallback"), "fallback");
+});
+
+test("reordering needs an editor, one vehicle, the order sort and active entries", () => {
+  const base = { canEdit: true, vehicle: true, sort: "order", excludedView: false };
+  assert.equal(reorderState(base).enabled, true);
+  assert.deepEqual(reorderState({ ...base, canEdit: false }), { enabled: false, hint: "" });
+  assert.match(reorderState({ ...base, vehicle: false }).hint, /Wybierz pojazd/);
+  assert.match(reorderState({ ...base, sort: "newest" }).hint, /Kolejność/);
+  assert.match(reorderState({ ...base, excludedView: true }).hint, /aktywnych/);
+});
+
+test("a drop lands before or after the row and conflicts are explained", () => {
+  assert.equal(dropPlace(10, 0, 40), "before");
+  assert.equal(dropPlace(30, 0, 40), "after");
+  assert.match(orderErrorMessage("VERSION_CONFLICT", "x"), /ktoś inny/);
+  assert.equal(orderErrorMessage("OTHER", "fallback"), "fallback");
 });

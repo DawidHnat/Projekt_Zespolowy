@@ -14,7 +14,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
 from app.core.database import get_session
@@ -26,7 +26,16 @@ from app.modules.auth.service import aware, check_origin, current_user, editor, 
 from app.modules.drivers.compatibility import evaluate_driver_vehicle
 from app.modules.drivers.models import DriverCategory
 from app.modules.fleet.sync import account_key
-from app.modules.trips.models import Trip, TripAnnotation
+from app.modules.trips.models import Trip, TripAnnotation, TripLedgerOrder
+from app.modules.trips.order import (
+    apply_order,
+    continuity_map,
+    effective_columns,
+    last_active,
+    month_rows,
+    ordered_month,
+    stored_orders,
+)
 from app.modules.trips.service import WARSAW, calendar_window
 
 router = APIRouter(prefix="/api/v1/trips", tags=["trips"])
@@ -208,7 +217,9 @@ def _missing(effective: dict, purpose: str | None) -> list[str]:
     return missing
 
 
-def entry_payload(session, trip, annotation, vehicle, *, users=None, drivers=None) -> dict:
+def entry_payload(
+    session, trip, annotation, vehicle, *, users=None, drivers=None, continuity=None
+) -> dict:
     effective = _effective(trip, annotation)
     driver = None
     if effective["driver_id"]:
@@ -280,6 +291,8 @@ def entry_payload(session, trip, annotation, vehicle, *, users=None, drivers=Non
         "version": annotation.version if annotation else 1,
         "updated_at": aware(annotation.updated_at).isoformat() if annotation else None,
         "updated_by": user_name(annotation.updated_by) if annotation else None,
+        # SCRUM-72: only the monthly list computes neighbours; single-entry replies do not.
+        "continuity": continuity,
     }
 
 
@@ -299,27 +312,7 @@ def ledger(
     lower, upper = month_window(month)
     if vehicle_id:
         _vehicle(session, source, vehicle_id)
-    distance = case(
-        (
-            and_(Trip.origin == "webfleet", TripAnnotation.distance_km.is_not(None)),
-            TripAnnotation.distance_km,
-        ),
-        else_=Trip.distance_km,
-    )
-    start_label = case(
-        (
-            and_(Trip.origin == "webfleet", TripAnnotation.start_label.is_not(None)),
-            TripAnnotation.start_label,
-        ),
-        else_=Trip.start_address,
-    )
-    end_label = case(
-        (
-            and_(Trip.origin == "webfleet", TripAnnotation.end_label.is_not(None)),
-            TripAnnotation.end_label,
-        ),
-        else_=Trip.end_address,
-    )
+    distance, start_label, end_label = effective_columns()
     driver_id = func.coalesce(TripAnnotation.driver_id, Trip.driver_id)
     driver = aliased(Driver)
     has_purpose = func.length(func.trim(func.coalesce(TripAnnotation.purpose, ""))) > 0
@@ -367,9 +360,40 @@ def ledger(
         "longest": (distance.is_(None), distance.desc(), Trip.start_at.asc(), Trip.id),
         "shortest": (distance.is_(None), distance.asc(), Trip.start_at.asc(), Trip.id),
     }[sort]
-    rows = session.execute(listed.order_by(*order).offset((page - 1) * page_size).limit(page_size))
+    full_order = None
+    if sort == "order":
+        # SCRUM-72: the shared order of each vehicle-month, hidden and paged entries included;
+        # vehicles follow each other by name, entries by their saved position.
+        keys = session.execute(
+            listed.with_only_columns(Trip.id, Trip.vehicle_id, Vehicle.name, Vehicle.license_plate)
+        ).all()
+        full_order = ordered_month(session, source, month, lower, upper, {key[1] for key in keys})
+        rank = {row.id: index for rows in full_order.values() for index, row in enumerate(rows)}
+        keys.sort(
+            key=lambda key: (
+                (key[2] or "").casefold(),
+                key[3] or "",
+                str(key[1]),
+                rank.get(key[0], 0),
+            )
+        )
+        page_ids = [key[0] for key in keys[(page - 1) * page_size : page * page_size]]
+        fetched = (
+            {row[0].id: row for row in session.execute(listed.where(Trip.id.in_(page_ids)))}
+            if page_ids
+            else {}
+        )
+        rows = [fetched[ident] for ident in page_ids if ident in fetched]
+    else:
+        rows = list(
+            session.execute(listed.order_by(*order).offset((page - 1) * page_size).limit(page_size))
+        )
+    continuity = _page_continuity(
+        session, source, month, lower, upper, {row[2].id for row in rows}, full_order
+    )
     items = [
-        entry_payload(session, trip, annotation, vehicle) for trip, annotation, vehicle in rows
+        entry_payload(session, trip, annotation, vehicle, continuity=continuity.get(trip.id))
+        for trip, annotation, vehicle in rows
     ]
     # Month tiles cover every active entry of the filters, not only this page.
     complete = and_(driver_id.is_not(None), has_purpose, distance.is_not(None), distance > 0)
@@ -401,6 +425,16 @@ def ledger(
         "page": page,
         "page_size": page_size,
         "month": month,
+        "order": (
+            {
+                "vehicle_id": str(vehicle_id),
+                "version": getattr(
+                    stored_orders(session, month, [vehicle_id]).get(vehicle_id), "version", 0
+                ),
+            }
+            if vehicle_id
+            else None
+        ),
         "summary": {
             "trips": summary[0],
             "complete_km": float(summary[1]),
@@ -410,6 +444,127 @@ def ledger(
             "excluded": summary[5],
         },
     }
+
+
+def previous_month(month: str) -> str:
+    year, number = int(month[:4]), int(month[5:7])
+    return f"{year - 1}-12" if number == 1 else f"{year}-{number - 1:02d}"
+
+
+def _page_continuity(session, source, month, lower, upper, vehicle_ids, full_order=None):
+    """Neighbours of the listed entries in the whole month and the end of the previous one."""
+    if not vehicle_ids:
+        return {}
+    ordered = (
+        {vehicle: full_order[vehicle] for vehicle in vehicle_ids if vehicle in full_order}
+        if full_order is not None
+        else ordered_month(session, source, month, lower, upper, vehicle_ids)
+    )
+    try:
+        prior_month = previous_month(month)
+        prior_lower, prior_upper = month_window(prior_month)
+        prior = ordered_month(session, source, prior_month, prior_lower, prior_upper, vehicle_ids)
+    except ApiError:
+        prior = {}
+    result: dict = {}
+    for vehicle, rows in ordered.items():
+        result.update(continuity_map(rows, last_active(prior.get(vehicle, []))))
+    return result
+
+
+class OrderMove(BaseModel):
+    """Move one entry before/after another (drag) or one active step up/down (keyboard)."""
+
+    model_config = ConfigDict(extra="forbid")
+    vehicle_id: UUID
+    month: str
+    version: int = Field(ge=0)
+    trip_id: UUID
+    target_id: UUID | None = None
+    place: Literal["before", "after"] = "before"
+    step: Literal[-1, 1] | None = None
+
+    @model_validator(mode="after")
+    def one_move(self):
+        if (self.target_id is None) == (self.step is None):
+            raise ValueError("Podaj wpis docelowy albo krok przesunięcia")
+        if self.target_id == self.trip_id:
+            raise ValueError("Wpis nie może być swoim celem")
+        return self
+
+
+@router.post("/ledger/order", dependencies=[Depends(check_origin)])
+def move_entry(body: OrderMove, request: Request, session: SessionDep, user: EditorDep):
+    source = _source(request)
+    lower, upper = month_window(body.month)
+    # Canonical lock order: Vehicle -> TripLedgerOrder; the vehicle lock also serialises
+    # the first save of a month that has no order row yet.
+    vehicle = _vehicle(session, source, body.vehicle_id, lock=True)
+    order = stored_orders(session, body.month, [vehicle.id], lock=True).get(vehicle.id)
+    if body.version != (order.version if order else 0):
+        raise ApiError(
+            409, "VERSION_CONFLICT", "Kolejność tras zmieniła się w międzyczasie. Odśwież listę."
+        )
+    items = apply_order(
+        month_rows(session, source, lower, upper, [vehicle.id]).get(vehicle.id, []),
+        order.trip_ids if order else None,
+    )
+    ids = [row.id for row in items]
+    if body.trip_id not in ids or (body.target_id is not None and body.target_id not in ids):
+        raise ApiError(
+            409,
+            "VERSION_CONFLICT",
+            "Wpis nie należy już do tego pojazdu i miesiąca. Odśwież listę.",
+        )
+    old_index = ids.index(body.trip_id)
+    moving = items[old_index]
+    if moving.excluded:
+        raise ApiError(409, "ENTRY_EXCLUDED", "Wyłączony wpis zachowuje swoje miejsce")
+    if body.step is not None:
+        active = [index for index, row in enumerate(items) if not row.excluded]
+        position = active.index(old_index) + body.step
+        if not 0 <= position < len(active):
+            raise ApiError(409, "STATE_UNCHANGED", "Wpis jest już na skraju listy")
+        target, place = items[active[position]].id, "before" if body.step < 0 else "after"
+    else:
+        target, place = body.target_id, body.place
+    remaining = [row for row in items if row.id != body.trip_id]
+    index = [row.id for row in remaining].index(target)
+    remaining.insert(index if place == "before" else index + 1, moving)
+    new_ids = [row.id for row in remaining]
+    if new_ids == ids:
+        raise ApiError(409, "STATE_UNCHANGED", "Kolejność się nie zmieniła")
+    now = now_utc()
+    stored = [str(ident) for ident in new_ids]
+    if order is None:
+        order = TripLedgerOrder(
+            vehicle_id=vehicle.id,
+            month=body.month,
+            trip_ids=stored,
+            version=1,
+            updated_by=user.id,
+            updated_at=now,
+        )
+        session.add(order)
+    else:
+        order.trip_ids = stored
+        order.version += 1
+        order.updated_by = user.id
+        order.updated_at = now
+    record_audit_event(
+        session,
+        entity_type="trip_annotation",
+        entity_id=body.trip_id,
+        vehicle_id=vehicle.id,
+        operation="trip.entry_reordered",
+        actor_id=user.id,
+        source_account=source,
+        changes={"position": {"before": old_index + 1, "after": new_ids.index(body.trip_id) + 1}},
+        request=request,
+        occurred_at=now,
+    )
+    session.commit()
+    return {"vehicle_id": str(vehicle.id), "month": body.month, "version": order.version}
 
 
 def _probe_entry(session, source, trip_id) -> Trip:
