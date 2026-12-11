@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import hashlib
 import html
-from datetime import datetime, timedelta
+import logging
+from datetime import UTC, datetime, time, timedelta
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
+from zoneinfo import ZoneInfo
 
 from email_validator import EmailNotValidError, validate_email
 from fastapi import APIRouter, Depends, Request
@@ -23,7 +26,7 @@ from sqlalchemy import (
     UniqueConstraint,
     select,
 )
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from app.core.config import SmtpSettings
@@ -175,6 +178,42 @@ def render_alert_email(
     return subject, text_body, html_body
 
 
+DEFAULT_DIGEST_HOUR_WARSAW = 7
+WARSAW_TZ = ZoneInfo("Europe/Warsaw")
+logger = logging.getLogger("fleet_flow.analytics.email_alerts")
+
+
+def resolve_alerts_url(
+    public_app_url: str | None = None,
+    origins: tuple[str, ...] = (),
+) -> str:
+    """Return an absolute HTTPS alerts link when configured, else relative fallback."""
+    candidate = (public_app_url or "").strip().rstrip("/")
+    if candidate:
+        parsed = urlsplit(candidate)
+        if parsed.scheme == "https" and parsed.hostname:
+            return f"{candidate}/#alerts"
+    for origin in origins:
+        cleaned = origin.strip().rstrip("/")
+        parsed = urlsplit(cleaned)
+        if parsed.scheme == "https" and parsed.hostname:
+            return f"{cleaned}/#alerts"
+    return "/#alerts"
+
+
+def next_daily_digest_at(
+    now: datetime, *, hour_warsaw: int = DEFAULT_DIGEST_HOUR_WARSAW
+) -> datetime:
+    """Compute the next scheduled Europe/Warsaw daily digest timestamp in UTC."""
+    local_now = now.astimezone(WARSAW_TZ)
+    target_local = datetime.combine(local_now.date(), time(hour_warsaw, 0), tzinfo=WARSAW_TZ)
+    if local_now >= target_local:
+        target_local = datetime.combine(
+            local_now.date() + timedelta(days=1), time(hour_warsaw, 0), tzinfo=WARSAW_TZ
+        )
+    return target_local.astimezone(UTC)
+
+
 def enqueue_for_active_subscriptions(
     session: Session,
     *,
@@ -205,6 +244,29 @@ def enqueue_for_active_subscriptions(
             continue
         if sub.frequency == "immediate_urgent" and severity != "urgent":
             continue
+        if sub.frequency == "daily_digest":
+            scheduled_at = next_daily_digest_at(current)
+            digest_day = scheduled_at.astimezone(WARSAW_TZ).date().isoformat()
+            effective_period = f"digest:{digest_day}"
+            _, inserted = enqueue_daily_digest_item(
+                session,
+                source_account=source_account,
+                recipient_email=sub.recipient_email,
+                alert_type=alert_type,
+                severity=severity,
+                period_key=effective_period,
+                title=title,
+                summary=summary,
+                vehicle_label=vehicle_label,
+                app_url=app_url,
+                subscription_id=sub.id,
+                due_label=due_label,
+                now=current,
+                next_attempt_at=scheduled_at,
+            )
+            if inserted:
+                inserted_count += 1
+            continue
         _, inserted = enqueue_alert_email(
             session,
             source_account=source_account,
@@ -220,10 +282,85 @@ def enqueue_for_active_subscriptions(
             subscription_id=sub.id,
             due_label=due_label,
             now=current,
+            next_attempt_at=current,
         )
         if inserted:
             inserted_count += 1
     return inserted_count
+
+
+def enqueue_daily_digest_item(
+    session: Session,
+    *,
+    source_account: str,
+    recipient_email: str,
+    alert_type: str,
+    severity: str,
+    period_key: str,
+    title: str,
+    summary: str,
+    vehicle_label: str,
+    app_url: str,
+    subscription_id: UUID | None = None,
+    due_label: str | None = None,
+    now: datetime | None = None,
+    next_attempt_at: datetime | None = None,
+) -> tuple[AlertEmailOutbox, bool]:
+    """Aggregate alerts for a daily_digest recipient/day into one pending outbox email."""
+    current = now or now_utc()
+    dedup = make_dedup_key(source_account, None, recipient_email, alert_type, period_key)
+    existing = session.scalar(select(AlertEmailOutbox).where(AlertEmailOutbox.dedup_key == dedup))
+    bullet_text = f"- {vehicle_label}: {summary}"
+    bullet_html = f"<li><strong>{html.escape(vehicle_label)}:</strong> {html.escape(summary)}</li>"
+    if existing is not None:
+        if existing.status == "pending" and bullet_text not in existing.body_text:
+            existing.body_text = f"{existing.body_text}\n{bullet_text}"
+            if "</ul>" in existing.body_html:
+                existing.body_html = existing.body_html.replace("</ul>", f"{bullet_html}</ul>", 1)
+            else:
+                existing.body_html = f"{existing.body_html}<ul>{bullet_html}</ul>"
+            existing.updated_at = current
+            session.flush()
+        return existing, False
+    digest_title = f"Podsumowanie dzienne alertów ({period_key.removeprefix('digest:')})"
+    subject, text_body, html_body = render_alert_email(
+        title=digest_title,
+        summary=bullet_text,
+        severity=severity,
+        vehicle_label=vehicle_label,
+        app_url=app_url,
+        due_label=due_label,
+        generated_at=current,
+    )
+    html_body = html_body.replace(
+        f"<p style='margin:0 0 16px;'>{html.escape(bullet_text)}</p>",
+        f"<ul style='margin:0 0 16px;padding-left:20px;'>{bullet_html}</ul>",
+        1,
+    )
+    item = AlertEmailOutbox(
+        source_account=source_account,
+        subscription_id=subscription_id,
+        alert_id=None,
+        recipient_email=recipient_email,
+        alert_type=alert_type,
+        severity=severity,
+        period_key=period_key,
+        dedup_key=dedup,
+        subject=subject,
+        body_text=text_body,
+        body_html=html_body,
+        status="pending",
+        attempts=0,
+        max_attempts=3,
+        next_attempt_at=next_attempt_at or current,
+        sent_at=None,
+        diagnostic_code=None,
+        created_at=current,
+        updated_at=current,
+    )
+    session.add(item)
+    session.flush()
+    return item, True
 
 
 def enqueue_alert_email(
@@ -242,6 +379,7 @@ def enqueue_alert_email(
     subscription_id: UUID | None = None,
     due_label: str | None = None,
     now: datetime | None = None,
+    next_attempt_at: datetime | None = None,
 ) -> tuple[AlertEmailOutbox, bool]:
     current = now or now_utc()
     dedup = make_dedup_key(source_account, alert_id, recipient_email, alert_type, period_key)
@@ -272,7 +410,7 @@ def enqueue_alert_email(
         status="pending",
         attempts=0,
         max_attempts=3,
-        next_attempt_at=current,
+        next_attempt_at=next_attempt_at or current,
         sent_at=None,
         diagnostic_code=None,
         created_at=current,
@@ -333,8 +471,14 @@ def dispatch_pending_emails(
         )
         if item is None:
             break
+        # Persist durable in-flight claim BEFORE calling SMTP so a crash between
+        # SMTP delivery and final commit never causes a silent duplicate send.
         item.attempts += 1
+        item.status = "uncertain"
+        item.diagnostic_code = "SMTP_DISPATCH_IN_PROGRESS"
         item.updated_at = current
+        session.commit()
+        outcome_key = "uncertain"
         try:
             sender_fn(
                 smtp_settings,
@@ -346,23 +490,54 @@ def dispatch_pending_emails(
             item.status = "sent"
             item.sent_at = current
             item.diagnostic_code = None
+            outcome_key = "sent"
             counts["sent"] += 1
         except (TimeoutError, SmtpAmbiguousError):
             # Ambiguous SMTP outcome: record diagnostic code rather than retrying blindly.
             item.status = "uncertain"
             item.diagnostic_code = "SMTP_AMBIGUOUS_TIMEOUT"
+            outcome_key = "uncertain"
             counts["uncertain"] += 1
         except SmtpError:
             if item.attempts >= item.max_attempts:
                 item.status = "failed"
                 item.diagnostic_code = "SMTP_MAX_ATTEMPTS"
+                outcome_key = "failed"
                 counts["failed"] += 1
             else:
+                item.status = "pending"
                 item.next_attempt_at = current + timedelta(minutes=5 * item.attempts)
                 item.diagnostic_code = "SMTP_RETRY_SCHEDULED"
+                outcome_key = "retried"
                 counts["retried"] += 1
-        session.commit()
+        try:
+            session.commit()
+        except SQLAlchemyError:
+            session.rollback()
+            logger.warning("alert_email_post_send_commit_failed outbox_id=%s", item.id)
+            if outcome_key != "uncertain":
+                counts[outcome_key] = max(0, counts[outcome_key] - 1)
+                counts["uncertain"] += 1
     return counts
+
+
+def dispatch_once_for_worker(
+    engine,
+    smtp_settings: SmtpSettings,
+    *,
+    limit: int = 20,
+    now: datetime | None = None,
+    sender_fn=send_alert_email,
+) -> dict[str, int]:
+    """Run one bounded outbox dispatch pass using a dedicated worker DB session."""
+    with Session(engine) as session:
+        return dispatch_pending_emails(
+            session,
+            smtp_settings,
+            limit=limit,
+            now=now,
+            sender_fn=sender_fn,
+        )
 
 
 router = APIRouter(prefix="/api/v1/analytics/email-alerts", tags=["analytics"])
