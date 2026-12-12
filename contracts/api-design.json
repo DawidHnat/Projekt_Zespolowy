@@ -2589,7 +2589,7 @@
           }
         }
       },
-      "implementation_note": "SCRUM-212: current-source import receipts and available XLSX history, without raw report cells. Writes use the private admin operator command.",
+      "implementation_note": "SCRUM-212/216: current-source import receipts and available XLSX history. Browser writes use preview and commit endpoints; the private operator command remains available.",
       "implementation_status": "implemented",
       "response_schema": {
         "$ref": "#/$defs/TripFileHistory"
@@ -2794,6 +2794,182 @@
       "response_schema": {
         "$ref": "#/$defs/FuelPinReveal"
       }
+    },
+    {
+      "method": "POST",
+      "path": "/trips/file-imports/preview",
+      "delivery": "first",
+      "request_example": {
+        "files": [
+          "U3ludGhldGljIGV4YW1wbGU="
+        ],
+        "mapping": {},
+        "omitted": []
+      },
+      "request_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxProperties": 1000
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TripFileOmittedRow"
+            },
+            "maxItems": 50000
+          },
+          "expected_plan": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "response_example": {
+        "plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "summary": {
+          "year": 2026,
+          "files": 0,
+          "input_rows": 0,
+          "outside_year": 0,
+          "parsed_rows": 0,
+          "invalid_rows": 0,
+          "unmatched_labels": 0,
+          "conflicts": 0,
+          "new_trips": 0,
+          "existing_trips": 0,
+          "kept_existing": 0,
+          "duplicate_rows": 0,
+          "vehicles": 0,
+          "new_historical_vehicles": 0,
+          "issues": {}
+        },
+        "vehicles": [],
+        "errors": [],
+        "unmatched": [],
+        "omitted_rows": 0,
+        "can_commit": false
+      },
+      "response_schema": {
+        "$ref": "#/$defs/TripFileUploadPlan"
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-216: editor and Origin required; bounded JSON/base64 XLSX upload, preview fingerprint and atomic idempotent commit."
+    },
+    {
+      "method": "POST",
+      "path": "/trips/file-imports/commit",
+      "delivery": "first",
+      "request_example": {
+        "files": [
+          "U3ludGhldGljIGV4YW1wbGU="
+        ],
+        "mapping": {},
+        "omitted": [],
+        "expected_plan": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "request_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxProperties": 1000
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TripFileOmittedRow"
+            },
+            "maxItems": 50000
+          },
+          "expected_plan": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "response_example": {
+        "year": 2026,
+        "files": 0,
+        "input_rows": 0,
+        "outside_year": 0,
+        "parsed_rows": 0,
+        "invalid_rows": 0,
+        "unmatched_labels": 0,
+        "conflicts": 0,
+        "new_trips": 0,
+        "existing_trips": 0,
+        "kept_existing": 0,
+        "duplicate_rows": 0,
+        "vehicles": 0,
+        "new_historical_vehicles": 0,
+        "issues": {},
+        "import_id": "00000000-0000-4000-8000-000000000001",
+        "already_imported": false,
+        "omitted_rows": 0
+      },
+      "response_schema": {
+        "$ref": "#/$defs/TripFileUploadResult"
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-216: editor and Origin required; bounded JSON/base64 XLSX upload, preview fingerprint and atomic idempotent commit."
     }
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7873,6 +8049,258 @@
         "thresholds",
         "summary",
         "missing_dates"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileOmittedRow": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "file",
+        "row"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadCandidate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadVehicle": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "vehicle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileUploadCandidate"
+          }
+        },
+        "create_historical": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label",
+        "vehicle_id",
+        "candidates",
+        "create_historical"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadIssue": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "row",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadPlan": {
+      "type": "object",
+      "properties": {
+        "plan_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "summary": {
+          "$ref": "#/$defs/TripFileImportSummary"
+        },
+        "vehicles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileUploadVehicle"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileUploadIssue"
+          }
+        },
+        "unmatched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omitted_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "can_commit": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "plan_sha256",
+        "summary",
+        "vehicles",
+        "errors",
+        "unmatched",
+        "omitted_rows",
+        "can_commit"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadResult": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outside_year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parsed_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmatched_labels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "existing_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kept_existing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_historical_vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "object",
+          "properties": {
+            "MISSING_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NEGATIVE_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "DISTANCE_REQUIRES_REVIEW": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": []
+        },
+        "import_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "already_imported": {
+          "type": "boolean"
+        },
+        "omitted_rows": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "year",
+        "files",
+        "input_rows",
+        "outside_year",
+        "parsed_rows",
+        "invalid_rows",
+        "unmatched_labels",
+        "conflicts",
+        "new_trips",
+        "existing_trips",
+        "kept_existing",
+        "duplicate_rows",
+        "vehicles",
+        "new_historical_vehicles",
+        "issues",
+        "import_id",
+        "already_imported",
+        "omitted_rows"
       ],
       "additionalProperties": false
     }

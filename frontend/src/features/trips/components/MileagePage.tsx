@@ -14,6 +14,7 @@ import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
 import { TripFileHistory } from "./TripFileHistory";
+import { TripFileImport } from "./TripFileImport";
 import { TripDictionaryPanel } from "./TripDictionaryPanel";
 import type { TripDictionaryEntry } from "../model/dictionary";
 import { ErrorText } from "../../../shared/components/ErrorText";
@@ -42,6 +43,7 @@ function TripRowGaps({ purpose, driver }: { purpose: string | null; driver: stri
 
 export function MileagePage() {
   const [initial] = useState(() => initialPeriod());
+  const [fileRevision, setFileRevision] = useState(0);
   // Recomputed on render: the page may stay open past Warsaw midnight.
   const today = warsawDay();
   const { user } = useAuth();
@@ -104,7 +106,8 @@ export function MileagePage() {
   ] : [];
 
   return <div className="mileage-page">
-    <TripFileHistory disabled={dirty} onSelect={value => {
+    {canEdit && <TripFileImport key={user?.id} disabled={dirty} onImported={() => { setFileRevision(value => value + 1); setRecheck(value => value + 1); }} />}
+    <TripFileHistory key={fileRevision} disabled={dirty} onSelect={value => {
       resetView(); setVehicle({ id: value.id, name: value.name });
       setFrom(value.from); setThrough(value.through);
     }} />

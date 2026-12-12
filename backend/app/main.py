@@ -45,7 +45,7 @@ from app.modules.privacy.erasure import router as privacy_erasure_router
 from app.modules.privacy.export import router as privacy_export_router
 from app.modules.privacy.retention import router as privacy_retention_router
 from app.modules.trips.dictionary import router as trip_dictionary_router
-from app.modules.trips.file_routes import router as trip_file_router
+from app.modules.trips.file_upload import router as trip_file_router
 from app.modules.trips.router import router as trips_router
 
 

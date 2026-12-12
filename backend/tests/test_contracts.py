@@ -1,5 +1,6 @@
 """SCRUM-108: validate real synthetic API responses against the one SCRUM-36 source."""
 
+import base64
 import copy
 import json
 import struct
@@ -521,6 +522,16 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         json={"version": 3, "request_id": str(uuid4())},
     )
     check("GET", "/fuel-cards/{card_id}/access-log", f"/fuel-cards/{identity}/access-log")
+    from test_trip_file_import import row, workbook
+
+    upload = {
+        "files": [base64.b64encode(workbook([row()])).decode()],
+        "mapping": {"P01 - SYN 12345": vehicle},
+    }
+    plan = check("POST", "/trips/file-imports/preview", json=upload)
+    check(
+        "POST", "/trips/file-imports/commit", json={**upload, "expected_plan": plan["plan_sha256"]}
+    )
     check("POST", "/auth/logout")
     check(
         "POST", "/auth/password/request", json={"username": "nonexistent-synthetic-contract-user"}

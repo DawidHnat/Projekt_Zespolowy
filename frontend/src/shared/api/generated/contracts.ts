@@ -82,6 +82,12 @@ export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": numb
 export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
 export type DeadlineCase = { "id": string; "kind": "inspection" | "insurance"; "due_on": string; "current_due_on": string | null; "days_left": number; "urgency": "overdue" | "today" | "urgent" | "soon" | "later"; "severity": "urgent" | "warning"; "state": "open" | "todo" | "done" | "closed"; "reason": string | null; "resolution": "date_changed" | "handled" | null; "new_due_on": string | null; "updated_at": string; "updated_by": string | null; "version": number; "read_at": string | null; "vehicle": { "id": string; "name": string; "license_plate": string | null; "archived": boolean; "card_version": number; }; };
 export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; "page": number; "page_size": number; "today": string; "thresholds": { "inspection_urgent_days": number; "insurance_urgent_days": number; "soon_days": number; }; "summary": { "open": number; "todo": number; "overdue": number; "urgent": number; "by_kind": { "inspection": number; "insurance": number; }; "by_urgency": { "overdue": number; "today": number; "urgent": number; "soon": number; }; "most_urgent": DeadlineCase | null; }; "missing_dates": { "inspection": number; "insurance": number; }; };
+export type TripFileOmittedRow = { "file": number; "row": number; };
+export type TripFileUploadCandidate = { "id": string; "name": string; };
+export type TripFileUploadVehicle = { "label": string; "vehicle_id": string | null; "candidates": Array<TripFileUploadCandidate>; "create_historical": boolean; };
+export type TripFileUploadIssue = { "file": number; "row": number; "code": string; };
+export type TripFileUploadPlan = { "plan_sha256": string; "summary": TripFileImportSummary; "vehicles": Array<TripFileUploadVehicle>; "errors": Array<TripFileUploadIssue>; "unmatched": Array<string>; "omitted_rows": number; "can_commit": boolean; };
+export type TripFileUploadResult = { "year": number; "files": number; "input_rows": number; "outside_year": number; "parsed_rows": number; "invalid_rows": number; "unmatched_labels": number; "conflicts": number; "new_trips": number; "existing_trips": number; "kept_existing": number; "duplicate_rows": number; "vehicles": number; "new_historical_vehicles": number; "issues": { "MISSING_DISTANCE"?: number; "NEGATIVE_DISTANCE"?: number; "DISTANCE_REQUIRES_REVIEW"?: number; }; "import_id": string; "already_imported": boolean; "omitted_rows": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -155,4 +161,6 @@ export type Responses = {
   "PUT /fuel-cards/{card_id}/pin": FuelCardMutation;
   "DELETE /fuel-cards/{card_id}/pin": FuelCardMutation;
   "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
+  "POST /trips/file-imports/preview": TripFileUploadPlan;
+  "POST /trips/file-imports/commit": TripFileUploadResult;
 };
