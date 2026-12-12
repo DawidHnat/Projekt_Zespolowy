@@ -82,6 +82,9 @@ export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": numb
 export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
 export type DeadlineCase = { "id": string; "kind": "inspection" | "insurance"; "due_on": string; "current_due_on": string | null; "days_left": number; "urgency": "overdue" | "today" | "urgent" | "soon" | "later"; "severity": "urgent" | "warning"; "state": "open" | "todo" | "done" | "closed"; "reason": string | null; "resolution": "date_changed" | "handled" | null; "new_due_on": string | null; "updated_at": string; "updated_by": string | null; "version": number; "read_at": string | null; "vehicle": { "id": string; "name": string; "license_plate": string | null; "archived": boolean; "card_version": number; }; };
 export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; "page": number; "page_size": number; "today": string; "thresholds": { "inspection_urgent_days": number; "insurance_urgent_days": number; "soon_days": number; }; "summary": { "open": number; "todo": number; "overdue": number; "urgent": number; "by_kind": { "inspection": number; "insurance": number; }; "by_urgency": { "overdue": number; "today": number; "urgent": number; "soon": number; }; "most_urgent": DeadlineCase | null; }; "missing_dates": { "inspection": number; "insurance": number; }; };
+export type LedgerEntry = { "id": string; "origin": "webfleet" | "manual"; "day": string; "start_at": string; "end_at": string | null; "start_label": string | null; "end_label": string | null; "distance_km": number | null; "source": { "start_address": string | null; "end_address": string | null; "distance_km": number | null; } | null; "corrected": boolean; "driver": { "id": string; "display_name": string; "active": boolean; } | null; "purpose": string | null; "description": string | null; "excluded": { "at": string; "reason": string | null; "by": string | null; } | null; "missing": Array<"driver" | "purpose" | "distance">; "complete": boolean; "vehicle": { "id": string; "name": string; "license_plate": string | null; "photo_version": number; "archived": boolean; }; "version": number; "updated_at": string | null; "updated_by": string | null; "continuity": { "state": "first" | "ok" | "warning" | "unknown"; "previous_id": string | null; "warnings": Array<string>; "unknown": Array<string>; } | null; "start_time_known": boolean; "movable": { "up": boolean; "down": boolean; } | null; };
+export type Ledger = { "items": Array<LedgerEntry>; "total": number; "page": number; "page_size": number; "month": string; "summary": { "trips": number; "complete_km": number; "missing_driver": number; "missing_purpose": number; "missing_distance": number; "excluded": number; }; "order": LedgerOrder | null; };
+export type LedgerOrder = { "vehicle_id": string; "month"?: string; "version": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -103,6 +106,13 @@ export type Responses = {
   "POST /drivers": DriverProfile;
   "GET /trips": TripList;
   "GET /trips/mileage": MileagePeriod;
+  "GET /trips/ledger": Ledger;
+  "POST /trips/ledger/order": LedgerOrder;
+  "POST /trips/manual": LedgerEntry;
+  "PATCH /trips/{id}/entry": LedgerEntry;
+  "POST /trips/{id}/exclude": LedgerEntry;
+  "POST /trips/{id}/restore": LedgerEntry;
+  "GET /trips/{id}/entry": LedgerEntry;
   "GET /trips/stops": TripStopList;
   "GET /trips/{id}": Trip;
   "PATCH /trips/{id}/annotation": Annotation;

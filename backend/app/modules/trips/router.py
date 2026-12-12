@@ -169,13 +169,17 @@ def mileage(
         Trip.start_at >= lower,
         Trip.start_at < upper,
         Trip.withdrawn_at.is_(None),
+        # Entries excluded from the mileage log (SCRUM-71) are kept but not counted.
+        TripAnnotation.excluded_at.is_(None),
     )
     missing_purpose = or_(TripAnnotation.purpose.is_(None), func.trim(TripAnnotation.purpose) == "")
-    known_distance = and_(Trip.distance_km.is_not(None), Trip.distance_km >= 0)
+    # The same effective distance as the monthly log: a local correction wins.
+    distance = func.coalesce(TripAnnotation.distance_km, Trip.distance_km)
+    known_distance = and_(distance.is_not(None), distance >= 0)
     result = session.execute(
         select(
             func.count(Trip.id).label("total"),
-            func.sum(Trip.distance_km).filter(known_distance).label("known"),
+            func.sum(distance).filter(known_distance).label("known"),
             func.count(Trip.id).filter(missing_purpose).label("missing_purpose"),
             func.count(Trip.id).filter(~known_distance).label("missing_distance"),
         )

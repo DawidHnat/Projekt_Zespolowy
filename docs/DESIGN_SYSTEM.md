@@ -663,6 +663,33 @@ wyłącznie przy zapisanych przejazdach plikowych. Korzysta z powierzchni
 miesiąc danych. Niezapisany szkic blokuje oba wybory. Pokrycie XLSX jest
 opisane osobno jako częściowe, bez sugerowania dostępności GPS lub postojów.
 
+### Ewidencja miesiąca — SCRUM-71
+
+Ekran Ewidencji ma przełącznik `role="tablist"`: „Okres pojazdu” (domyślny,
+SCRUM-62/186 bez zmian) i „Miesiąc (wszystkie pojazdy)”. Widok miesiąca używa tych
+samych powierzchni `.mileage-*`: filtrów (miesiąc, rok, wyszukiwanie, sortowanie,
+opcjonalny VehiclePicker, „Pokaż tylko wyłączone”), czterech kafelków (Trasy, Suma
+kompletnych km, Brak kierowcy, Brak celu) i listy `.ledger-row` z helperami
+SCRUM-81. Odznaki `.ledger-badge` mówią tekstem: Ręczny, Skorygowany, Wyłączony
+z powodem i nazwane braki w tonie `--warning`. Suma obejmuje tylko kompletne wpisy;
+braków nie zastępujemy zerami. Link „Wskazówki” prowadzi do Google Maps między
+zapisanymi miejscami i ma opis, że nie jest rzeczywistym śladem; bez obu miejsc
+linku nie ma. Edytor wpisu stoi obok listy (pod nią na telefonie); dla WEBFLEET
+data, godziny i pojazd są tylko do odczytu, a pod polami widać wartości źródła.
+Wyłączenie wymaga powodu i jest odwracalne. To widok strony, bez nowych widgetów.
+
+### Kolejność tras i ciągłość — SCRUM-72
+
+Kolejność jest wspólna dla pojazdu i miesiąca, zapisana po trwałych ID; na start
+chronologiczna. Przesuwanie działa tylko dla edytora, przy wybranym pojeździe,
+sortowaniu „Kolejność” i widoku aktywnych wpisów; w innych przypadkach nagłówek
+listy mówi dlaczego. Przeciąganie ma zawsze alternatywę klawiaturową: przyciski
+„Wyżej”/„Niżej” z pełną nazwą wpisu w `aria-label`. Miejsce upuszczenia pokazuje
+linia w kolorze `--accent`. Niespójność z poprzednią trasą (czas lub miejsce) to
+odznaka i opis w tonie `--danger`; brak danych do porównania to neutralne
+„Ciągłość do sprawdzenia”, nigdy fałszywe „OK”. Reguła miejsc (wielkość liter,
+akcenty spacji, interpunkcja) jest tymczasowa do decyzji PO.
+
 ### Czytelne przestrzenie i kolejność floty — SCRUM-188
 
 Komunikaty poza widgetami korzystają z `workspace-message` i pełnej powierzchni

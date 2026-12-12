@@ -348,6 +348,49 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
     )
     detail = check("GET", "/trips/{id}", f"/trips/{trip}")
     assert detail["duration_seconds"] == 600 and detail["distance_km"] == 12.5
+    # SCRUM-71: the monthly mileage log, a manual entry, its edit and exclusion.
+    ledger = check("GET", "/trips/ledger", params={"month": day[:7]})
+    assert ledger["total"] >= 1
+    manual = check(
+        "POST",
+        "/trips/manual",
+        expected=201,
+        json={"vehicle_id": vehicle, "day": day, "start_label": "Biuro", "distance_km": "5"},
+    )
+    edited = check(
+        "PATCH",
+        "/trips/{id}/entry",
+        f"/trips/{manual['id']}/entry",
+        json={"version": manual["version"], "purpose": "Spotkanie"},
+    )
+    excluded = check(
+        "POST",
+        "/trips/{id}/exclude",
+        f"/trips/{manual['id']}/exclude",
+        json={"version": edited["version"], "reason": "Duplikat"},
+    )
+    check(
+        "POST",
+        "/trips/{id}/restore",
+        f"/trips/{manual['id']}/restore",
+        json={"version": excluded["version"]},
+    )
+    check("GET", "/trips/{id}/entry", f"/trips/{manual['id']}/entry")
+    # SCRUM-72: one vehicle-month with an order version, then one keyboard step.
+    vehicle_ledger = check("GET", "/trips/ledger", params={"month": day[:7], "vehicle_id": vehicle})
+    listed = [item["id"] for item in vehicle_ledger["items"]]
+    assert manual["id"] in listed and len(listed) >= 2
+    check(
+        "POST",
+        "/trips/ledger/order",
+        json={
+            "vehicle_id": vehicle,
+            "month": day[:7],
+            "version": vehicle_ledger["order"]["version"],
+            "trip_id": listed[-1],
+            "step": -1,
+        },
+    )
     assert detail["annotation"]["updated_at"] is None and detail["geometry"] is None
     check(
         "PATCH",
