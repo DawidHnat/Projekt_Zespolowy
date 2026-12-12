@@ -506,6 +506,7 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         },
     )
     check("GET", "/fuel-cards/{card_id}/assignments", f"/fuel-cards/{identity}/assignments")
+    check("GET", "/fuel-cards/{card_id}/purchases", f"/fuel-cards/{identity}/purchases")
     pin_value = "".join(str(secrets.randbelow(10)) for _ in range(4))
     check(
         "PUT",

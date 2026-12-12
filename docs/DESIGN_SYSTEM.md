@@ -1,5 +1,14 @@
 # Wygląd i moduły Fleet-Flow
 
+## Zakupy na karcie paliwowej — SCRUM-217
+
+Szczegóły karty pokazują stronicowaną historię zakupów obok historii przypisań.
+Paliwo, AdBlue i pozostałe produkty mają etykiety, ilość i jednostkę.
+Kwota źródłowa i zafakturowana są oddzielne; nieznana podstawa kwoty jest
+opisana tekstem. Pusta lista oznacza brak zaimportowanych zakupów, a nie
+zerowe spalanie. Błąd kolejnej strony usuwa wcześniejsze wiersze i pozwala
+ponowić odczyt. Widok korzysta z powierzchni i tokenów rejestru kart.
+
 Pierwsza implementacja (SCRUM-38) ustala wygląd dashboardu inspirowany
 referencją zespołu. Przyjęto Inter, jasne tło, niebieski akcent i turkusowy
 kolor statusu sukcesu. Motyw i akcent są niezależne od zawartości kafelków.

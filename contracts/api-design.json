@@ -2794,6 +2794,35 @@
       "response_schema": {
         "$ref": "#/$defs/FuelPinReveal"
       }
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}/purchases",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelPurchaseList"
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-217: scoped paginated card purchases, distinct quantities/units and source/billed amounts. No historical vehicle assignment is inferred."
     }
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -7873,6 +7902,102 @@
         "thresholds",
         "summary",
         "missing_dates"
+      ],
+      "additionalProperties": false
+    },
+    "FuelPurchaseItem": {
+      "type": "object",
+      "properties": {
+        "operator": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "amount_basis": {
+          "type": "string"
+        },
+        "station": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "billed_amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "operator",
+        "product",
+        "category",
+        "unit",
+        "quantity",
+        "amount",
+        "currency",
+        "amount_basis",
+        "station",
+        "id",
+        "occurred_at",
+        "billed_amount"
+      ],
+      "additionalProperties": false
+    },
+    "FuelPurchaseList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelPurchaseItem"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
       ],
       "additionalProperties": false
     }
