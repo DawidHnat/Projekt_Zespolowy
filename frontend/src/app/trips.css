@@ -281,3 +281,12 @@
   .vehicle-picker-options { width: min(440px, calc(100vw - 84px)); }
 }
 .vehicle-picker-options li input[type="radio"] { inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.trip-dictionary { padding: 20px; height: auto; }
+.trip-dictionary .mileage-section-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.trip-dictionary .mileage-section-heading h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 16px; }
+.trip-dictionary .mileage-section-heading p { max-width: 75ch; color: var(--muted); line-height: 1.6; }
+.trip-dictionary-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
+.trip-dictionary-field { display: grid; flex: 1 1 240px; min-width: 0; gap: 6px; }
+.trip-dictionary :is(input:not([type="checkbox"]), select) { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; font: inherit; }
+.trip-dictionary .empty-state { min-height: 0; height: auto; padding: 24px 12px; }
+@media (max-width: 600px) { .trip-dictionary { padding: 14px; } .trip-dictionary-form > .button { width: 100%; } }

@@ -138,6 +138,8 @@ export function formatAuditTimestamp(value: string): string {
 }
 
 const VALUE_LABELS: Record<string, string> = {
+  login_succeeded: "zalogowano",
+  logout: "wylogowano",
   clean: "sprawdzony",
   open: "aktywny",
   todo: "do zrobienia",
@@ -157,7 +159,13 @@ export function formatAuditValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "brak";
   if (typeof value === "boolean") return value ? "tak" : "nie";
   if (Array.isArray(value)) return value.length ? value.map(formatAuditValue).join(", ") : "brak";
-  if (typeof value === "string") return VALUE_LABELS[value] ?? value;
+  if (typeof value === "string") {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const [year, month, day] = value.split("-");
+      return `${day}.${month}.${year}`;
+    }
+    return VALUE_LABELS[value] ?? value;
+  }
   return String(value);
 }
 

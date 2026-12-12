@@ -4,11 +4,19 @@
 .service-controls label, .service-form label { display: grid; gap: 6px; }
 .service-controls input, .service-controls select, .service-form input { min-width: 0; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--text); font: inherit; }
 .service-list { list-style: none; padding: 0; display: grid; gap: 16px; }
-.service-list > li { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); overflow-wrap: anywhere; }
+.service-list > li { padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); overflow-wrap: anywhere; display: grid; gap: 14px; }
 .service-heading h3 { margin: 0; flex: 1; min-width: 140px; }
-.service-status { border: 1px solid currentColor; border-radius: var(--radius-card); padding: 4px 10px; }
-.service-status[data-status="overdue"], .service-warning { color: var(--danger); }
-.service-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+.service-status { border: 1px solid var(--border); background: var(--surface-muted); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; }
+.service-status[data-status="overdue"] { color: var(--danger); }
+.service-warning { color: var(--text); background: var(--surface-muted); padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.6; }
+.service-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap: 16px; margin: 0; padding-block: 4px; }
+.service-metrics > div { min-width: 0; }
+.service-metrics dt { font-size: 12px; margin-bottom: 6px; }
+.service-metrics dd { font-size: 14px; line-height: 1.6; }
+.service-reading { color: var(--muted); font-size: 13px; }
+.service-reading strong { color: var(--text); }
+.service-actions { border-top: 1px solid var(--border); padding-top: 14px; }
+.service-controls > label { flex: 1 1 200px; max-width: 400px; }
 .service-metrics dt { color: var(--muted); }
 .service-metrics dd { margin: 2px 0 0; font-weight: 600; }
 .service-dialog { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 24px; overflow: auto; overscroll-behavior: contain; }

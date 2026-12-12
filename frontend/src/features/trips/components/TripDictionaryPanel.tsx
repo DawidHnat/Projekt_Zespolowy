@@ -167,7 +167,7 @@ export function TripDictionaryPanel({
   };
 
   return (
-    <section className="widget" aria-label="Słownik miejsc i celów przejazdu" aria-busy={loading || busy}>
+    <section className="widget trip-dictionary" aria-label="Słownik miejsc i celów przejazdu" aria-busy={loading || busy}>
       <header className="mileage-section-heading">
         <div>
           <h3>
@@ -226,9 +226,9 @@ export function TripDictionaryPanel({
         <form
           onSubmit={handleCreate}
           aria-label={kind === "purpose" ? "Dodaj cel przejazdu" : "Dodaj miejsce"}
-          style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "flex-end", marginBottom: 12 }}
+          className="trip-dictionary-form"
         >
-          <div style={{ flex: "1 1 220px" }}>
+          <div className="trip-dictionary-field">
             <label htmlFor={`${id}-name`}>
               {kind === "purpose" ? "Nazwa celu" : "Nazwa miejsca"}
             </label>
@@ -244,7 +244,7 @@ export function TripDictionaryPanel({
             />
           </div>
           {kind === "place" && (
-            <div style={{ flex: "1 1 240px" }}>
+            <div className="trip-dictionary-field">
               <label htmlFor={`${id}-address`}>Adres (opcjonalnie)</label>
               <input
                 id={`${id}-address`}

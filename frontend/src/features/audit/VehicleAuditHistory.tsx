@@ -4,17 +4,8 @@ import { api } from "../../shared/api/client";
 import type { AuditEventList } from "../../shared/api/generated/contracts";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ListPagination } from "../../shared/components/ListPagination";
-import {
-  ENTITY_LABELS,
-  FIELD_LABELS,
-  OPERATION_LABELS,
-  formatActorLabel,
-  formatAuditTimestamp,
-  auditReadError,
-  formatAuditValue,
-} from "./audit-labels";
-
-type ChangeEntry = { before?: unknown; after?: unknown };
+import { auditReadError } from "./audit-labels";
+import { AuditEventCard } from "./AuditEventCard";
 
 export function VehicleAuditHistory({ vehicleId }: { vehicleId: string }) {
   // The result remembers its query, so a previous vehicle or page never shows as the current one.
@@ -94,33 +85,8 @@ export function VehicleAuditHistory({ vehicleId }: { vehicleId: string }) {
               description="Zmiany kartoteki, przebiegu, przypisań oraz ewidencji pojawią się tutaj automatycznie."
             />
           ) : (
-            <ul className="driver-assignment-list" aria-label="Zdarzenia pojazdu">
-              {data.items.map((item) => {
-                const entries = Object.entries(
-                  (item.changes ?? {}) as unknown as Record<string, ChangeEntry>,
-                );
-                return (
-                  <li key={item.id}>
-                    <strong>{OPERATION_LABELS[item.operation] || item.operation}</strong>
-                    <span>
-                      {formatAuditTimestamp(item.occurred_at)} · Autor:{" "}
-                      {formatActorLabel(item.actor_type, item.actor)} ·{" "}
-                      {ENTITY_LABELS[item.entity_type] || item.entity_type}
-                    </span>
-                    {entries.length > 0 && (
-                      <span>
-                        {entries
-                          .map(
-                            ([field, delta]) =>
-                              `${FIELD_LABELS[field] || field}: ${formatAuditValue(delta?.before)} → ${formatAuditValue(delta?.after)}`,
-                          )
-                          .join(" · ")}
-                      </span>
-                    )}
-                    <small>Korelacja: {item.correlation_id}</small>
-                  </li>
-                );
-              })}
+            <ul className="audit-events" aria-label="Zdarzenia pojazdu">
+              {data.items.map(item => <AuditEventCard key={item.id} item={item} />)}
             </ul>
           )}
           <ListPagination
