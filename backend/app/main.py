@@ -30,6 +30,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.drivers.access_logs import protect_driver_access_logs
 from app.modules.drivers.photos import router as driver_photos_router
 from app.modules.drivers.router import router as drivers_router
+from app.modules.fleet.clamav import ClamAVScanner
 from app.modules.fleet.documents import (
     PrivateAttachmentStore,
     UnconfiguredAttachmentStore,
@@ -84,7 +85,11 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
         if settings.upload_storage_configured and settings.upload_storage_dir
         else UnconfiguredAttachmentStore()
     )
-    app.state.malware_scanner = UnconfiguredMalwareScanner()
+    app.state.malware_scanner = (
+        ClamAVScanner(settings.clamav_host, settings.clamav_port, settings.clamav_timeout_seconds)
+        if settings.clamav_host
+        else UnconfiguredMalwareScanner()
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.origins),

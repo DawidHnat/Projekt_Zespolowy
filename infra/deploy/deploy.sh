@@ -142,6 +142,9 @@ else
 fi
 
 dc run --rm --no-deps api python -m alembic upgrade head
+# Scanner startup/reloads may take minutes; API remains available and uploads fail
+# closed until ClamD answers clean. No scanner port is published on the host.
+dc up -d --no-build clamav
 dc up -d --wait --no-build api worker web
 api_container=$(dc ps -q api)
 worker_container=$(dc ps -q worker)
