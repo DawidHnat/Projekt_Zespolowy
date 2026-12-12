@@ -1,5 +1,16 @@
 # Wygląd i moduły Fleet-Flow
 
+## Import tras z plików — SCRUM-216
+
+Ewidencja udostępnia edytorom zwijany panel importu XLSX. Pliki i podgląd są
+wyłącznie w pamięci otwartego widoku. Wybór plików nie zapisuje przejazdów;
+zapis wymaga podglądu bieżących dopasowań i jawnego zatwierdzenia. Zmiana
+dopasowania lub pominięć unieważnia możliwość zapisu do nowego podglądu.
+Poprawne dopasowania są zwinięte; nierozstrzygnięte rozwinięte. Panel korzysta
+ze wspólnego VehiclePicker, komunikatów i tokenów. Błąd zachowuje wybrane
+pliki, a ponowienie zapisu nie tworzy duplikatów. Niezapisana edycja ewidencji
+blokuje import. Viewer korzysta z historii bez akcji zapisu.
+
 Pierwsza implementacja (SCRUM-38) ustala wygląd dashboardu inspirowany
 referencją zespołu. Przyjęto Inter, jasne tło, niebieski akcent i turkusowy
 kolor statusu sukcesu. Motyw i akcent są niezależne od zawartości kafelków.
