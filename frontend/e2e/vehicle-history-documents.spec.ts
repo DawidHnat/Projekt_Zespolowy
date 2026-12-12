@@ -106,7 +106,9 @@ test("etap07: the archived card shows its scan, ended assignment and audit trail
   await expect(events).toContainText("Zarchiwizowano pojazd");
   await expect(events).toContainText("Dodano skan dokumentu pojazdu");
   await expect(events).toContainText("Zmieniono terminy badań / OC");
-  await expect(events).toContainText("Badanie techniczne: brak → 2027-03-31");
+  const inspectionChange = events.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Badanie techniczne", exact: true }) });
+  await expect(inspectionChange.getByRole("cell").first()).toContainText("brak");
+  await expect(inspectionChange.getByRole("cell").last()).toContainText("31.03.2027");
   await expect(events).toContainText("Test editor");
   await dialog.getByRole("button", { name: "Zamknij szczegóły pojazdu", exact: true }).click();
 
