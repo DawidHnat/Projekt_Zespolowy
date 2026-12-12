@@ -175,6 +175,7 @@ export function FuelCardDialog({
                 jawną prośbę.
               </p>
             )}
+            <FuelPurchases key={item.id} cardId={item.id} />
             <section aria-label="Historia przypisań">
               <h3>Historia przypisań</h3>
               {history ? (
@@ -230,6 +231,7 @@ export function FuelCardDialog({
                           updated: "Zmieniono kartę",
                           archived: "Zarchiwizowano kartę",
                           restored: "Przywrócono kartę",
+                          purchases_imported: "Zaimportowano zakupy karty",
                           pin_set: "Zapisano PIN",
                           pin_cleared: "Usunięto PIN",
                           pin_denied: "Odmówiono dostępu do PIN-u",
@@ -257,3 +259,4 @@ export function FuelCardDialog({
     </dialog>
   );
 }
+import { FuelPurchases } from "./FuelPurchases";

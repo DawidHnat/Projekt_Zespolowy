@@ -82,6 +82,8 @@ export type FuelAssignmentList = { "items": Array<FuelAssignment>; "total": numb
 export type FuelAuditList = { "items": Array<FuelAudit>; "total": number; "page": number; "page_size": number; };
 export type DeadlineCase = { "id": string; "kind": "inspection" | "insurance"; "due_on": string; "current_due_on": string | null; "days_left": number; "urgency": "overdue" | "today" | "urgent" | "soon" | "later"; "severity": "urgent" | "warning"; "state": "open" | "todo" | "done" | "closed"; "reason": string | null; "resolution": "date_changed" | "handled" | null; "new_due_on": string | null; "updated_at": string; "updated_by": string | null; "version": number; "read_at": string | null; "vehicle": { "id": string; "name": string; "license_plate": string | null; "archived": boolean; "card_version": number; }; };
 export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; "page": number; "page_size": number; "today": string; "thresholds": { "inspection_urgent_days": number; "insurance_urgent_days": number; "soon_days": number; }; "summary": { "open": number; "todo": number; "overdue": number; "urgent": number; "by_kind": { "inspection": number; "insurance": number; }; "by_urgency": { "overdue": number; "today": number; "urgent": number; "soon": number; }; "most_urgent": DeadlineCase | null; }; "missing_dates": { "inspection": number; "insurance": number; }; };
+export type FuelPurchaseItem = { "operator": string; "product": string; "category": string; "unit": string; "quantity": string; "amount": string; "currency": string; "amount_basis": string; "station": string; "id": string; "occurred_at": string; "billed_amount": string | null; };
+export type FuelPurchaseList = { "items": Array<FuelPurchaseItem>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -155,4 +157,5 @@ export type Responses = {
   "PUT /fuel-cards/{card_id}/pin": FuelCardMutation;
   "DELETE /fuel-cards/{card_id}/pin": FuelCardMutation;
   "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
+  "GET /fuel-cards/{card_id}/purchases": FuelPurchaseList;
 };
