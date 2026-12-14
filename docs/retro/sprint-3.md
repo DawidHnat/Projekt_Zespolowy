@@ -1,137 +1,128 @@
 # Retrospektywa Sprintu 3
 
-Aktualizacja 30.11: [pakiet domknięcia pięciu kart Jakuba i prompty
-zespołu](../evidence/SCRUM-S3-closeout-2026-11-30.md). Wymóg osobnego
-ręcznego QA każdej implementacji zastępuje jedno zbiorcze QA sprintu
-w SCRUM-152. Rozliczenie pełnego zakresu Story i rzeczywiste omówienie
-wyników przez zespół nadal pozostają odrębnymi wynikami; nie wpisano spotkania.
+**12 grudnia 2026** · Jakub Czaja, Dawid Hnat, Jakub Nazarewicz i Marcel Głowacki
 
-**Stan przygotowania 29.11.2026.** PO potwierdził 28.11 w czacie, że Review i retro
-jeszcze się nie odbyły. Nie ma podpisanego protokołu, uczestników, wniosków
-ani wyników ankiety. Uzupełniamy je dopiero po rzeczywistym spotkaniu.
-[SCRUM-175](https://fleet-flow.atlassian.net/browse/SCRUM-175) pozostaje Gotowe
-jako dostarczony pakiet przygotowawczy; nie potwierdza to wykonania spotkania.
+W Sprincie 3 ukończyliśmy 11 historyjek za **68 SP**. Na przeglądzie 12 grudnia
+PO przyjął działanie karty kierowcy i wylogowania drugiej sesji z profilu.
+Poprawę wyglądu wydzieliliśmy do osobnej pracy.
+[Demonstracja SCRUM-42 i SCRUM-49](https://fleet-flow.atlassian.net/browse/SCRUM-178).
 
-Odczyt Codex na polecenie Jakuba Czai z 28.11: main i publiczny SHA `13a40c3`,
-readiness HTTP 200. [CI/deploy/smoke](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/46165078644)
-PASS; niezależny ręczny SCRUM-152 nadal BLOCKED. [Bieżące dowody i otwarty zakres](../SPRINT_3_REVIEW.md).
+PO potwierdził datę i pełny skład retrospektywy. Poniższe wnioski odtworzono
+po spotkaniu z pomiarów, wyników odbioru i decyzji zapisanych w Jirze.
 
-## Działania z retrospektywy Sprintu 2
+## Jak zakończyły się działania ze Sprintu 2
 
-| Działanie | Stan odczytany 27.11.2026 |
-| --- | --- |
-| Jakub Czaja codziennie sprawdza kolejkę PR-ów i przypomina reviewerom | W toku. SCRUM-128 zawiera pierwszą migawkę z 21.11. Próbny odczyt 27.11 o 16:48:27 dał 39 otwartych, 29 gotowych do review, 0 bez odpowiedzi i 0 ponad 24 h. Start 21.11 dał odpowiednio 25, 13, 3 i 0. Odczyt po siedmiu dniach przypada 28.11, po 22:50:22 CET. [SCRUM-128](https://fleet-flow.atlassian.net/browse/SCRUM-128) |
-| Dokończyć pakiet S2 i uruchomić istniejący Sprint 3 | Działanie zakończone. Jira wskazuje zamknięcie S2 i start S3 20.11.2026. [SCRUM-142](https://fleet-flow.atlassian.net/browse/SCRUM-142) · [SCRUM-143](https://fleet-flow.atlassian.net/browse/SCRUM-143) |
-| Doprowadzić jedną Story S3 do pełnego DoD i powtórzyć pomiar kolejki | W toku. Na dzień odczytu żadna Story S3 nie jest w kategorii Gotowe. [SCRUM-128](https://fleet-flow.atlassian.net/browse/SCRUM-128) |
-| Poprawić rozmiar bundla mapy i zmierzyć efekt | Cel ustalono na odroczone ładowanie i mniejszy transfer. Odbiór pomiaru i niezależne review końcowej wersji pozostają otwarte. [SCRUM-129](https://fleet-flow.atlassian.net/browse/SCRUM-129) · [PR #159](https://github.com/DawidHnat/Projekt_Zespolowy/pull/159) |
+| Działanie z [retro S2](sprint-2.md) | Właściciel | Wynik |
+| --- | --- | --- |
+| Codziennie sprawdzać kolejkę PR-ów i przypominać recenzentom | Jakub Czaja | W obu pomiarach żaden PR nie czekał na pierwszą odpowiedź dłużej niż 24 h w dniach dostępności. Pomiary pokazują stan kolejki w dwóch terminach. Nie potwierdzają regularności codziennych przypomnień. |
+| Dokończyć pakiet S2 i rozpocząć S3 | Jakub Czaja | **Zakończone.** 20.11 zespół przygotował [materiały 3.2 i 4.2](https://fleet-flow.atlassian.net/browse/SCRUM-143?focusedCommentId=10400), [zamknął S2 i uruchomił S3](https://fleet-flow.atlassian.net/browse/SCRUM-142?focusedCommentId=10399). |
+| Doprowadzić jedną historyjkę do pełnego odbioru i powtórzyć pomiar kolejki | Jakub Czaja | **[SCRUM-128](https://fleet-flow.atlassian.net/browse/SCRUM-128) ukończone.** 08.12 zespół [rozliczył sześć kryteriów SCRUM-48](https://fleet-flow.atlassian.net/browse/SCRUM-48?focusedCommentId=10827). 09.12 PO [przyjął zbiorczy raport QA](https://fleet-flow.atlassian.net/browse/SCRUM-152?focusedCommentId=10851) z odnotowanymi brakami w protokole. |
+| Ograniczyć rozmiar kodu pobieranego przy otwarciu mapy | Jakub Nazarewicz | **[SCRUM-129](https://fleet-flow.atlassian.net/browse/SCRUM-129?focusedCommentId=10540) ukończone.** W [PR #159](https://github.com/DawidHnat/Projekt_Zespolowy/pull/159) transfer JS spadł z 536 319 do 374 929 B (o 30,1%). Mediana czasu do wyświetlenia obszaru mapy spadła o 29,6% na komputerze i 26,5% na telefonie. Pomiar obejmował po pięć prób bez pobierania kafli Mapbox. |
 
-Aktualizacja 28.11: SCRUM-129 jest **Gotowe** od 27.11 o 21:32:11 CET;
-powyższy wiersz opisuje wcześniejszy stan. SCRUM-128 nadal wymaga pełnego DoD
-wybranej SCRUM-48 i omówienia wyników przez zespół. [Pełna tabela DoD i pomiar](../evidence/SCRUM-128-2026-11-28.md).
+### Co pokazały pomiary kolejki
 
-| Odczyt (CET) | Otwarte | Gotowe do review | Bez pierwszej odpowiedzi | Ponad 24 h w dniach dostępności |
+| Pomiar (CET) | Otwarte PR-y | Gotowe do review | Bez pierwszej odpowiedzi | Powyżej 24 h |
 | --- | ---: | ---: | ---: | ---: |
-| 21.11, 22:50:22 — pierwszy | 25 | 13 | 3 | 0 |
-| 28.11, 18:45:22 — faktyczny wcześniejszy odczyt | 15 | 11 | 2 (#205, #208) | 0 |
-| 29.11, 08:03:03 — rzeczywisty pomiar po siedmiu dniach | 16 | 11 | 2 (#205, #208) | 0 |
+| [21.11, 22:50](../evidence/SCRUM-128-2026-11-28.md) | 25 | 13 | 3 | 0 |
+| [29.11, 08:03](../evidence/SCRUM-128-2026-11-29.json) | 16 | 11 | 2 | 0 |
 
-Drugi wiersz wykonano po 163,9169 h; nie przypisujemy mu planowanej godziny
-22:50 ani pełnych 168 h. Wyłączenia i definicja odpowiedzi pozostają zgodne
-z pierwszym pomiarem. [Migawka z SHA i linkami odpowiedzi](../evidence/SCRUM-128-2026-11-28.json).
-Różnica wcześniejszych odczytów: −10 otwartych, −2 gotowe, −1 bez odpowiedzi,
-bez zmiany liczby ponad 24 h. Nie zastępuje to dyskusji zespołu ani review
-aktualnych rewizji. Pomiar po siedmiu dniach wykonano **29.11 o 08:03:03 CET**,
-po 177,2115 h, czyli później niż planowane 28.11, 22:50:22. [Druga migawka](../evidence/SCRUM-128-2026-11-29.json).
-Nie dopisujemy wyniku pod planowaną godziną. Wynik względem pierwszego odczytu:
-−9 otwartych, −2 gotowe, −1 bez odpowiedzi, 0 zmiany ponad 24 h.
-Czaja zapisuje omówienie zespołu; pełny DoD Story nadal pozostaje otwarty.
+Kolejka zmalała o dziewięć PR-ów. Wśród PR-ów gotowych do review odsetek bez
+odpowiedzi spadł z 3/13 (23%) do 2/11 (18%). Oba pozostałe PR-y mieściły się
+w limicie. W S4 warto nadal sprawdzać najpierw PR-y bez odpowiedzi
+i przypominać przypisanym recenzentom, zanim miną 24 godziny.
 
-[Zapis ustaleń retrospektywy S2](sprint-2.md).
+**Odbiór całej historyjki.** Na przykładzie SCRUM-48 widać, dlaczego warto
+śledzić jedną funkcję aż do odbioru. Po scaleniu panelu kont pozostały
+problemy z komunikatami błędów. Usunął je [PR #224](https://github.com/DawidHnat/Projekt_Zespolowy/pull/224).
+Przy kolejnej demonstracji warto od początku ustalić, co użytkownik ma móc
+zrobić i po czym zespół pozna, że powiązane funkcje działają razem.
 
-## Proponowane nowe działanie
+## Nowe działanie na Sprint 4
 
-Na Planningu Sprintu 4 wybrać dwie powiązane Story do demonstracji.
-Najpóźniej po pierwszym dniu sprintu w Jirze zapisać dwóch rzeczywistych
-autorów, drogę review, wspólny scenariusz CI i warunki sprawdzenia na serwerze.
-Właścicielem propozycji jest **Jakub Czaja**. Zespół rozstrzyga na retrospektywie,
-czy przyjmuje to działanie. [SCRUM-176](https://fleet-flow.atlassian.net/browse/SCRUM-176).
+**Jakub Czaja** odpowiada za wybór dwóch powiązanych historyjek, autorów,
+recenzentów oraz wspólnego scenariusza testu i demonstracji.
+[SCRUM-176](https://fleet-flow.atlassian.net/browse/SCRUM-176?focusedCommentId=10878)
+ma status **Gotowe**. PO zatwierdził ustalenia 11.12, po terminie
+wyznaczonym na pierwszy dzień S4.
+
+| Historia | Autor | Recenzent |
+| --- | --- | --- |
+| [SCRUM-69 · terminy OC i badań](https://github.com/DawidHnat/Projekt_Zespolowy/pull/290) | Jakub Nazarewicz | Dawid Hnat |
+| [SCRUM-73 · odbiorcy i kolejka e-mail](https://github.com/DawidHnat/Projekt_Zespolowy/pull/239) | Dawid Hnat | Jakub Czaja |
+
+Scenariusz do sprawdzenia w S4 obejmuje trzy kroki.
+
+1. Zbliżający się termin OC lub badania tworzy jeden alert i jedną wiadomość w kolejce dla odbiorcy.
+2. Ponowne przeliczenie terminu nie tworzy duplikatów. Przesunięcie terminu poza okno alertu anuluje oczekującą wiadomość.
+3. W osobnej próbie aktywny alert powoduje dokładnie jedno doręczenie przez atrapę poczty. Po wdrożeniu zespół zapisuje wersję, środowisko, datę, wykonawcę i wynik próby na serwerze.
+
+SCRUM-176 rozlicza przygotowanie scenariusza. Wynik demonstracji S4 wymaga osobnego zapisu.
 
 ## Ankieta bezpieczeństwa psychologicznego
 
-Każdy członek zespołu wypełnia ankietę bez nazwiska w skali od 1 do 7.
-Ocena 1 oznacza, że stwierdzenie zupełnie nie opisuje zespołu, a 7, że
-opisuje go bardzo trafnie. W tabeli są skrócone etykiety siedmiu pozycji Amy
-Edmondson. [Źródło skali i pełne sformułowania](https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Performance/Edmondson%20Psychological%20safety.pdf).
+Zebraliśmy cztery anonimowe odpowiedzi bez nazwisk i adresów e-mail.
+W formularzu użyliśmy polskich sformułowań [siedmiu pozycji skali Amy Edmondson](https://web.mit.edu/curhan/www/docs/Articles/15341_Readings/Group_Performance/Edmondson%20Psychological%20safety.pdf)
+omawianej w *The Fearless Organization*. Ocena 1 oznaczała „zdecydowanie
+się nie zgadzam”, a 7 „zdecydowanie się zgadzam”.
 
-| Pozycja | Skrócona etykieta | Średnia po przeliczeniu |
+| Pozycja | Skrót stwierdzenia | Średnia po przeliczeniu |
 | --- | --- | ---: |
-| 1 (R) | Wypominanie błędów | — |
-| 2 | Poruszanie problemów i trudnych tematów | — |
-| 3 (R) | Odrzucanie osób z powodu odmienności | — |
-| 4 | Swoboda podejmowania ryzyka | — |
-| 5 (R) | Trudność proszenia o pomoc | — |
-| 6 | Brak celowego utrudniania pracy innym | — |
-| 7 | Docenianie i wykorzystywanie indywidualnych umiejętności | — |
-| | **Średnia całości** | **—** |
+| 1 (R) | Obwinianie za pomyłki | 6,75 |
+| 2 | Otwarte poruszanie trudnych tematów | 6,50 |
+| 3 (R) | Wykluczanie z powodu odmienności | 7,00 |
+| 4 | Poczucie bezpieczeństwa przy podejmowaniu ryzyka | 5,00 |
+| 5 (R) | Trudność proszenia o pomoc | 6,75 |
+| 6 | Zaufanie, że inni nie będą celowo utrudniać pracy | 6,75 |
+| 7 | Docenianie i wykorzystywanie indywidualnych umiejętności | 6,25 |
+| | **Średnia całości** | **6,43** |
 
-Dla każdej odpowiedzi z pozycji 1, 3 i 5 liczymy `8 − ocena`. Następnie
-liczymy średnią dla każdej pozycji i średnią z siedmiu średnich przed
-zaokrągleniem. Do repozytorium wpisujemy wyłącznie osiem zagregowanych liczb.
+W pozycjach 1, 3 i 5 odwróciliśmy oceny według wzoru `8 − ocena`.
+Wyższa wartość w każdym wierszu oznacza większe poczucie bezpieczeństwa.
+Średnią ogólną policzyliśmy z siedmiu niezaokrąglonych średnich.
+Wyniki zaokrągliliśmy do dwóch miejsc dopiero przy zapisie.
 
-## Prędkość i Sprint 4
+Najniższą średnią uzyskało poczucie bezpieczeństwa przy podejmowaniu ryzyka
+(5,00). Na kolejnej retrospektywie warto zapytać, co ułatwiłoby zgłaszanie
+niepewności i proponowanie nowych rozwiązań.
 
-Prędkość to suma istniejących estymat Story ukończonych w sprincie.
-Dla zamkniętych sprintów granicą jest faktyczny czas zamknięcia Jira.
-Dla aktywnego Sprintu 3 wynik jest odczytem wstępnym.
+## Prędkość Sprintów 1–3
 
-| Sprint | Ukończone Story | Prędkość |
+Liczymy punkty historyjek przypisanych w Jirze do danego sprintu, które
+osiągnęły status Gotowe między jego startem a faktycznym zamknięciem.
+Pominięto zadania i podzadania. Liczby w nawiasach oznaczają SP.
+
+| Sprint | Ukończone historyjki | Prędkość |
 | --- | --- | ---: |
-| 1 | SCRUM-5 (8), SCRUM-15 (8), SCRUM-16 (5), SCRUM-83 (3) | 24 SP |
-| 2 | SCRUM-91 (5) | 5 SP |
-| 3 | Odczyt z 29.11.2026 · 27 zgłoszeń: 8 Gotowe, 10 W toku, 9 W trakcie weryfikacji. 11 Story o łącznej estymacie 68 SP, żadna Story w kategorii Gotowe | 0 SP wstępnie |
+| S1 | SCRUM-5 (8), SCRUM-15 (8), SCRUM-16 (5), SCRUM-83 (3) | **24 SP** |
+| S2 | SCRUM-91 (5) | **5 SP** |
+| S3 | SCRUM-6 (8), SCRUM-42 (8), SCRUM-48 (8), SCRUM-49 (5), SCRUM-57 (8), SCRUM-62 (5), SCRUM-68 (8), SCRUM-70 (5), SCRUM-85 (5), SCRUM-87 (5), SCRUM-88 (3) | **68 SP** |
 
-Odczyt można powtórzyć w Jira dla `project = SCRUM AND issuetype = Story`
-z warunkiem `sprint = 1`, `sprint = 3` i `sprint = 4`. Daty statusu Gotowe
-należy porównać z datą zamknięcia odpowiedniego sprintu.
+[Jira](https://fleet-flow.atlassian.net/jira/software/projects/SCRUM/boards/1)
+wskazuje zamknięcie S3 09.12.2026 o 09:09 CET. Wszystkie 11 historyjek ukończono
+po planowanym końcu 27.11. Dłuższy czas trwania S3 trzeba uwzględnić przy
+porównywaniu prędkości. W JQL można użyć `project = SCRUM AND issuetype = Story`
+i kolejno `AND sprint = 1`, `AND sprint = 3` oraz `AND sprint = 4`.
 
-Odczyt 28.11 potwierdza 24 SP Story S1 zamkniętych przed 09.11, 16:10:44 CET
-oraz 5 SP SCRUM-91 zamkniętej 19.11, 07:36:27 CET, przed faktycznym zamknięciem
-S2 20.11, 07:15:25 CET. Planowany koniec sprintu nie jest datą jego zamknięcia.
-S3 pozostaje aktywny, więc końcowe SP są BLOCKED do rzeczywistego zamknięcia.
-Nie sumujemy SP zadań pomocniczych i Story ani punktów rodzica i dzieci.
+## Sprint 4 i uzasadnienie zakresu
 
-Jira pokazuje **FF Sprint 4 - moduły i alerty** (ID 36) jako przyszły sprint.
-Obecny cel obejmuje analitykę i alerty, serwis i koszty, ewidencję, karty
-paliwowe, wyszukiwanie oraz usprawnienia CD i prywatności. Razem w
-sprincie jest **74 SP**, w tym 71 SP Story oraz 3 SP zadania SCRUM-74.
-[Tablica Jira](https://fleet-flow.atlassian.net/jira/software/projects/SCRUM/boards/1).
+**FF Sprint 4 - moduły i alerty** (ID 36) jest aktywny od 09.12.2026,
+09:09 CET. Poniżej cel z Jiry.
 
-Przy dotychczasowej najwyższej prędkości 24 SP robocza propozycja dla
-Planningu to **21 SP**: SCRUM-7 (8), SCRUM-61 (5) i SCRUM-69 (8).
-Proponowany cel to przejście od porównania wykorzystania pojazdu do odczytu
-i obsługi jego alertu. Ostateczny zakres, cel, start i ewentualne uzasadnienie
-przekroczenia wynikają z decyzji zespołu 28.11.
+> Dostarczyć analitykę i alerty, serwis/koszty, centrum terminów/e-mail, ręczną ewidencję i kolejność tras, słowniki, rejestr kart/wzory importu oraz wyszukiwanie. Równolegle usprawnienia CD/workera i zatwierdzone procedury prywatności. Rejestr kart i wzory muszą poprzedzić import, rozbudowa ewidencji zamknięcie miesiąca. Retencja/eksport/usuwanie wymagają zatwierdzeń z SCRUM-94, bez zgadywania polityki ani aktywacji operacji bez odbioru. Założenie PO: 10–15 h/osobę/tydzień, z review i QA; dostępność i pozostały wysiłek potwierdzają wykonawcy. SP są istniejącą wyceną pełnego zakresu, nie pozostałymi godzinami. Nie sumować punktów rodzica i podzadań.
 
-To wcześniejsza propozycja do rozmowy, nie uzgodnione zobowiązanie.
-Na 28.11 Sprint 4 (ID 36) pozostaje przyszły; nie zmieniono jego celu, zakresu,
-dat ani przypisań. PO i zespół po spotkaniach potwierdzają rzeczywistą
-dostępność, pojemność, cel i decyzje o otwartych pozycjach S3.
+**Dlaczego zostawiliśmy 74 SP przy najwyższej prędkości 68 SP?**
+W zakresie S4 na 14.12 znajduje się 11 historyjek za 71 SP oraz zadanie
+[SCRUM-74](https://fleet-flow.atlassian.net/browse/SCRUM-74) za 3 SP.
+To o 6 SP więcej od najwyższej prędkości. Dwie z tych historyjek miały już
+status Gotowe przed startem S4.
 
-### Ustalenia do zapisania po spotkaniu
+| Historia przypisana do S4 | Data ukończenia | SP |
+| --- | --- | ---: |
+| [SCRUM-7 · reguła dziennego dystansu i lista alertów](https://fleet-flow.atlassian.net/browse/SCRUM-7) | 02.12 | 8 |
+| [SCRUM-61 · porównanie wykorzystania pojazdów](https://fleet-flow.atlassian.net/browse/SCRUM-61) | 08.12 | 5 |
 
-| Pole | Dowód |
-| --- | --- |
-| Wynik działań z retro S2 | Faktyczne wnioski zespołu i pomiar kolejki z 28.11 |
-| Nowe działania | Treść, właściciel, termin i mierzalne sprawdzenie |
-| Zamknięcie S3 | Czas zamknięcia Jira, ukończone Story, końcowe SP i linki QA |
-| Decyzja S4 | Uzgodniony cel, zakres, SP, pojemność oraz decyzja o przenoszonych pracach |
-
-Pomiar po siedmiu dniach jest już dostarczony; jego omówienie oraz pozostałe
-ustalenia w czterech wierszach pozostają otwarte do faktycznych spotkań.
-Wynik ankiety zapisujemy najwyżej jako agregaty; każdy oddaje swój wkład
-we własnym imieniu. SCRUM-176 pozostaje propozycją działania do przyjęcia
-przez zespół, z parą funkcji i autorami wskazanymi na Planningu S4.
-
-Odbiory na urządzeniach i decyzję o pull-to-refresh PO przełożył do
-Sprintu 4. Wcześniej przejdź zależności kont, historii i kartoteki,
-ustal środowisko QA i dobierz zakres do rzeczywistej pojemności zespołu.
+Zostawiliśmy pełny zakres w Jirze, ponieważ do wykonania na starcie pozostawało
+**74 − 13 = 61 SP** wycenionej pracy. To o 7 SP mniej niż wynik S3.
+Tych 13 SP nie doliczamy ponownie do prędkości. Zadania bez estymaty
+oraz czas na review i QA nadal wymagają uwzględnienia przy podziale pracy.
+[Zakres w Jirze](https://fleet-flow.atlassian.net/issues/?jql=project%20%3D%20SCRUM%20AND%20sprint%20%3D%2036).
