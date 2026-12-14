@@ -1,5 +1,14 @@
 # Wygląd i moduły Fleet-Flow
 
+## Zakupy na karcie paliwowej — SCRUM-217
+
+Szczegóły karty pokazują stronicowaną historię zakupów obok historii przypisań.
+Paliwo, AdBlue i pozostałe produkty mają etykiety, ilość i jednostkę.
+Kwota źródłowa i zafakturowana są oddzielne; nieznana podstawa kwoty jest
+opisana tekstem. Pusta lista oznacza brak zaimportowanych zakupów, a nie
+zerowe spalanie. Błąd kolejnej strony usuwa wcześniejsze wiersze i pozwala
+ponowić odczyt. Widok korzysta z powierzchni i tokenów rejestru kart.
+
 ## Import tras z plików — SCRUM-216
 
 Ewidencja udostępnia edytorom zwijany panel importu XLSX. Pliki i podgląd są
