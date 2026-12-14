@@ -1,6 +1,6 @@
 """SCRUM-117: Verify scanned backend image artifact digest, CycloneDX SBOM, and provenance.
 
-Note on trust boundary: verifying SHA256 hashes, tar config digest, CycloneDX SBOM,
+Note on trust boundary: verifying SHA256 hashes, tar config/manifest digests, CycloneDX SBOM,
 and provenance JSON provides artifact integrity and internal consistency checks inside CI,
 NOT cryptographic signature/attestation (e.g. cosign/Sigstore), which remains deferred until
 external registry publication is approved.
@@ -29,8 +29,14 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def extract_tar_image_id(tarball: Path) -> str:
-    """Compute the actual image config digest (`sha256:...`) from a docker-save/OCI tar.gz."""
+def extract_tar_image_ids(tarball: Path) -> set[str]:
+    """Compute verified image digests (`sha256:...`) from a docker-save or OCI tar.gz.
+
+    Docker Engine classic stores the config blob digest as `{{.Id}}` (`manifest.json`),
+    whereas Docker 26+ with containerd image store returns the OCI manifest/index digest
+    recorded in `index.json`. Both are verified by hashing the actual blobs in the archive.
+    """
+    digests: set[str] = set()
     try:
         with tarfile.open(tarball, "r:gz") as archive:
             names = {
@@ -53,7 +59,7 @@ def extract_tar_image_id(tarball: Path) -> str:
                 config_file = archive.extractfile(names[config_name])
                 if config_file is None:
                     raise ValueError(f"Archive config blob unreadable: {config_name!r}")
-                return f"sha256:{hashlib.sha256(config_file.read()).hexdigest()}"
+                digests.add(f"sha256:{hashlib.sha256(config_file.read()).hexdigest()}")
             if "index.json" in names:
                 index_raw = archive.extractfile(names["index.json"])
                 if index_raw is None:
@@ -62,35 +68,39 @@ def extract_tar_image_id(tarball: Path) -> str:
                 manifests = index.get("manifests") if isinstance(index, dict) else None
                 if not isinstance(manifests, list) or not manifests:
                     raise ValueError("OCI index.json missing manifests")
-                desc = manifests[0]
-                m_digest = str(desc.get("digest", ""))
-                if not IMAGE_ID_RE.match(m_digest):
-                    raise ValueError(f"Invalid OCI manifest digest: {m_digest!r}")
-                m_blob = f"blobs/sha256/{m_digest.split(':', 1)[1]}"
-                if m_blob not in names:
-                    raise ValueError(f"OCI manifest blob missing: {m_blob!r}")
-                m_file = archive.extractfile(names[m_blob])
-                if m_file is None:
-                    raise ValueError(f"OCI manifest blob unreadable: {m_blob!r}")
-                m_doc = json.loads(m_file.read().decode("utf-8"))
-                cfg_digest = str((m_doc.get("config") or {}).get("digest", ""))
-                if not IMAGE_ID_RE.match(cfg_digest):
-                    raise ValueError(f"Invalid OCI config digest: {cfg_digest!r}")
-                cfg_blob = f"blobs/sha256/{cfg_digest.split(':', 1)[1]}"
-                if cfg_blob not in names:
-                    raise ValueError(f"OCI config blob missing: {cfg_blob!r}")
-                cfg_file = archive.extractfile(names[cfg_blob])
-                if cfg_file is None:
-                    raise ValueError(f"OCI config blob unreadable: {cfg_blob!r}")
-                actual = f"sha256:{hashlib.sha256(cfg_file.read()).hexdigest()}"
-                if actual != cfg_digest:
-                    raise ValueError(
-                        "OCI config blob digest does not match manifest config digest"
-                    )
-                return actual
-            raise ValueError(
-                "Archive does not contain Docker manifest.json or OCI index.json"
-            )
+                for desc in manifests:
+                    if not isinstance(desc, dict):
+                        continue
+                    m_digest = str(desc.get("digest", ""))
+                    if not IMAGE_ID_RE.match(m_digest):
+                        raise ValueError(f"Invalid OCI manifest digest: {m_digest!r}")
+                    m_blob = f"blobs/sha256/{m_digest.split(':', 1)[1]}"
+                    if m_blob not in names:
+                        raise ValueError(f"OCI manifest blob missing: {m_blob!r}")
+                    m_file = archive.extractfile(names[m_blob])
+                    if m_file is None:
+                        raise ValueError(f"OCI manifest blob unreadable: {m_blob!r}")
+                    m_bytes = m_file.read()
+                    actual_m = f"sha256:{hashlib.sha256(m_bytes).hexdigest()}"
+                    if actual_m != m_digest:
+                        raise ValueError("OCI manifest blob digest mismatch")
+                    digests.add(actual_m)
+                    m_doc = json.loads(m_bytes.decode("utf-8"))
+                    cfg_digest = str((m_doc.get("config") or {}).get("digest", ""))
+                    if cfg_digest and IMAGE_ID_RE.match(cfg_digest):
+                        cfg_blob = f"blobs/sha256/{cfg_digest.split(':', 1)[1]}"
+                        if cfg_blob in names:
+                            cfg_file = archive.extractfile(names[cfg_blob])
+                            if cfg_file is not None:
+                                actual_cfg = f"sha256:{hashlib.sha256(cfg_file.read()).hexdigest()}"
+                                if actual_cfg != cfg_digest:
+                                    raise ValueError("OCI config blob digest mismatch")
+                                digests.add(actual_cfg)
+            if not digests:
+                raise ValueError(
+                    "Archive does not contain Docker manifest.json or OCI index.json"
+                )
+            return digests
     except tarfile.TarError as exc:
         raise ValueError(f"Invalid gzipped tar archive: {exc}") from exc
 
@@ -98,7 +108,7 @@ def extract_tar_image_id(tarball: Path) -> str:
 def verify_artifact_dir(
     directory: Path, *, expected_sha: str | None = None
 ) -> dict[str, str]:
-    """Validate image tarball digest, actual tar config ID, CycloneDX SBOM, and provenance."""
+    """Validate image tarball digest, verified tar digests, CycloneDX SBOM, and provenance."""
     tarball = directory / "backend-image.tar.gz"
     sha_file = directory / "backend-image.sha256"
     id_file = directory / "backend-image-id"
@@ -126,10 +136,10 @@ def verify_artifact_dir(
             f"Invalid image digest format in backend-image-id: {image_id!r}"
         )
 
-    archive_image_id = extract_tar_image_id(tarball)
-    if archive_image_id != image_id:
+    archive_image_ids = extract_tar_image_ids(tarball)
+    if image_id not in archive_image_ids:
         raise ValueError(
-            f"Archive config digest mismatch: backend-image-id={image_id} tar={archive_image_id}"
+            f"Archive digest mismatch: backend-image-id={image_id} tar={sorted(archive_image_ids)}"
         )
 
     provenance = json.loads(prov_file.read_text(encoding="utf-8"))
