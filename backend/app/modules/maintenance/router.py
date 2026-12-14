@@ -14,6 +14,7 @@ from app.core.models import Measurement, Vehicle
 from app.modules.auth.models import User
 from app.modules.auth.service import aware, current_user, editor
 from app.modules.fleet.sync import account_key
+from app.modules.maintenance.entries import create_oil_entry
 from app.modules.maintenance.models import OilChange, OilMutation, OilPlan
 from app.modules.maintenance.schemas import ChangeCreate, IntervalUpdate
 from app.modules.maintenance.service import WARSAW, list_page, payload
@@ -192,16 +193,18 @@ def add_change(
         after is not None and body.odometer_km > after
     ):
         raise ApiError(422, "OIL_INVALID_HISTORY", "Przebieg jest niespójny z historią wymian")
-    session.add(
-        OilChange(
-            vehicle_id=vehicle_id,
-            performed_day=body.performed_day,
-            odometer_km=body.odometer_km,
-            scope=body.scope,
-            author_id=user.id,
-            recorded_at=datetime.now(UTC),
-        )
+    change = OilChange(
+        vehicle_id=vehicle_id,
+        performed_day=body.performed_day,
+        odometer_km=body.odometer_km,
+        scope=body.scope,
+        author_id=user.id,
+        recorded_at=datetime.now(UTC),
     )
+    session.add(change)
+    session.flush()
+    # SCRUM-92: the single maintenance history entry of this oil change.
+    create_oil_entry(session, change, user.id, change.recorded_at)
     if plan.last_day is None or body.performed_day > plan.last_day:
         plan.last_day, plan.last_odometer_km = body.performed_day, body.odometer_km
     return finish(session, vehicle_id, body, fingerprint, plan)
