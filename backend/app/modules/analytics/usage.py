@@ -61,6 +61,8 @@ def period_usage(session, source, vehicle_ids, from_day, through):
             Trip.start_at < upper,
             # Same active set as /trips/mileage (SCRUM-62, 28.11).
             Trip.withdrawn_at.is_(None),
+            # Usage is WEBFLEET history (SCRUM-61); manual mileage entries are not counted.
+            Trip.origin == "webfleet",
         )
         .group_by(Trip.vehicle_id, day)
     ).all()
