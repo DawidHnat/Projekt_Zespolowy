@@ -266,7 +266,7 @@
   margin: auto;
   width: min(960px, calc(100vw - 40px));
   max-width: none;
-  height: auto;
+  height: fit-content;
   max-height: calc(100dvh - 40px);
   border-radius: var(--radius-card);
   padding: 0;
@@ -471,3 +471,8 @@
 
 .driver-details-dialog .driver-actions .button { font-size: 13px; min-height: 44px; }
 .driver-photo-editor .photo-upload { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
+
+.driver-card header { min-width: 0; }
+.driver-card header small { overflow-wrap: anywhere; }
+.driver-card dd a, .driver-card dd > span { white-space: normal; overflow-wrap: anywhere; }
+.driver-details-dialog[data-mode="create"] { width: min(840px, calc(100vw - 24px)); }
