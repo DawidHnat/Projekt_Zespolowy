@@ -237,6 +237,8 @@ def reconcile_day(session, vehicle, start, end, trip_uids, stop_starts, now):
             trip_day >= start,
             trip_day < end,
             Trip.external_uid.not_in(trip_uids),
+            # Manual mileage entries (SCRUM-71) are not part of any WEBFLEET report.
+            Trip.origin == "webfleet",
             # File reports are not complete API day reports. Their absence in
             # one API response cannot withdraw unadopted spreadsheet records.
             ~Trip.external_uid.startswith("xlsx:"),
