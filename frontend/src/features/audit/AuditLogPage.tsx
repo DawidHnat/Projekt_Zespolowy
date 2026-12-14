@@ -5,17 +5,8 @@ import type { AuditActorList, AuditEventList } from "../../shared/api/generated/
 import { DatePicker } from "../../shared/components/DatePicker";
 import { EmptyState } from "../../shared/components/EmptyState";
 import { ListPagination } from "../../shared/components/ListPagination";
-import {
-  ENTITY_LABELS,
-  FIELD_LABELS,
-  OPERATION_LABELS,
-  formatActorLabel,
-  formatAuditTimestamp,
-  auditReadError,
-  formatAuditValue,
-} from "./audit-labels";
-
-type ChangeEntry = { before?: unknown; after?: unknown };
+import { auditReadError } from "./audit-labels";
+import { AuditEventCard } from "./AuditEventCard";
 
 export function AuditLogPage() {
   const id = useId();
@@ -105,7 +96,7 @@ export function AuditLogPage() {
 
   return (
     <section
-      className="widget driver-directory"
+      className="widget driver-directory audit-log"
       aria-label="Dziennik historii zmian"
       aria-busy={loading}
     >
@@ -222,8 +213,7 @@ export function AuditLogPage() {
       </div>
 
       <p className="driver-note">
-        Dziennik jest tylko do odczytu (append-only). Hasła, tokeny, klucze API, kody PIN, pełne
-        numery kart oraz surowe współrzędne GPS nie są zapisywane.
+        Historia jest tylko do odczytu. Każdy wpis pokazuje autora i wartości przed zmianą oraz po niej.
       </p>
 
       {actorsError && (
@@ -257,45 +247,8 @@ export function AuditLogPage() {
               description="Zmień zakres dat lub filtry obiektu i autora, aby wyświetlić inne zdarzenia."
             />
           ) : (
-            <ul className="driver-assignment-list" aria-label="Lista zdarzeń dziennika">
-              {data.items.map((item) => {
-                const entries = Object.entries(
-                  (item.changes ?? {}) as unknown as Record<string, ChangeEntry>,
-                );
-                return (
-                  <li key={item.id}>
-                    <strong>
-                      {OPERATION_LABELS[item.operation] || item.operation}
-                      {item.vehicle
-                        ? ` · ${item.vehicle.name}${item.vehicle.license_plate ? ` (${item.vehicle.license_plate})` : ""}`
-                        : ""}
-                    </strong>
-                    <span>
-                      {formatAuditTimestamp(item.occurred_at)} · Autor:{" "}
-                      {formatActorLabel(item.actor_type, item.actor)} · Obiekt:{" "}
-                      {ENTITY_LABELS[item.entity_type] || item.entity_type} · Wynik:{" "}
-                      {item.outcome === "succeeded"
-                        ? "zapisano"
-                        : item.outcome === "denied"
-                          ? "odmowa"
-                          : "błąd"}
-                    </span>
-                    {entries.length > 0 && (
-                      <span>
-                        {entries
-                          .map(
-                            ([field, delta]) =>
-                              `${FIELD_LABELS[field] || field}: ${formatAuditValue(delta?.before)} → ${formatAuditValue(delta?.after)}`,
-                          )
-                          .join(" · ")}
-                      </span>
-                    )}
-                    <small>
-                      ID obiektu: {item.entity_id} · Korelacja: {item.correlation_id}
-                    </small>
-                  </li>
-                );
-              })}
+            <ul className="audit-events" aria-label="Lista zdarzeń dziennika">
+              {data.items.map(item => <AuditEventCard key={item.id} item={item} showVehicle />)}
             </ul>
           )}
           <ListPagination

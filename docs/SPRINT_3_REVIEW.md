@@ -1,4 +1,76 @@
-# Przegląd Sprintu 3 · stan dowodów 29.11.2026
+# Przegląd Sprintu 3
+
+## Demonstracja SCRUM-42 i SCRUM-49 · 12.12.2026
+
+Jakub Czaja poprowadził Przegląd Sprintu 3 na żywo na [fleet-flow.pl](https://fleet-flow.pl/).
+Uczestniczyli Jakub Czaja, Dawid Hnat, Jakub Nazarewicz i Marcel Głowacki.
+Przebieg i decyzję potwierdził Jakub Czaja jako Właściciel Produktu.
+
+| Krok | Oczekiwany wynik | Wynik pokazu |
+| --- | --- | --- |
+| Otworzyć kartę kierowcy i sprawdzić przypisania | Użytkownik widzi pojazdy przypisane kierowcy i może odczytać kartotekę w drugiej sesji | PASS · kartoteka i przypisania były dostępne |
+| Wybrać w profilu „Wyloguj wszystkie urządzenia” i potwierdzić | Operacja kończy sesje tego konta | PASS · wylogowanie zadziałało |
+| Ponownie otworzyć kartotekę w drugiej sesji | Dane kierowcy są niedostępne do ponownego zalogowania | PASS · druga sesja utraciła dostęp |
+
+**Decyzja PO.** Obie funkcje zostały przyjęte. Zespół zgłosił potrzebę poprawy
+wyglądu interfejsu w osobnym przyroście. Prace nad układem karty kierowcy
+i przypisaniami obejmuje [SCRUM-209](https://fleet-flow.atlassian.net/browse/SCRUM-209).
+
+**Wersja serwera.** W trakcie pokazu nie odczytano SHA. Według [historii wdrożenia](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/48895586534/job/150379663920)
+12.12 o 00:24 CET serwer potwierdził `719e5f6817ccde08565f7c99b6754f671a65aabd`.
+[Kolejny przebieg na main](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/49114692671)
+rozpoczął się 13.12 o 14:20 CET. Kod HTTP 401 opisany poniżej pochodzi z testu automatycznego.
+
+## Wkład autorów w SCRUM-42 i SCRUM-49
+
+[Sprint 3 w Jirze](https://fleet-flow.atlassian.net/issues/?jql=project%20%3D%20SCRUM%20AND%20sprint%20%3D%204)
+obejmuje obie historyjki. Sprint rozpoczął się 20.11.2026 o 07:15 CET.
+Plan zakładał koniec 27.11 o 23:59 CET. Jira odnotowała zamknięcie 09.12 o 09:09 CET.
+Poniższe dwa przyrosty trafiły do `main` po planowanym terminie, przed zamknięciem sprintu.
+
+| Historyjka | Autor i zmiana w kodzie | Droga do main |
+| --- | --- | --- |
+| [SCRUM-42](https://fleet-flow.atlassian.net/browse/SCRUM-42) · kartoteka i przypisania | Jakub Czaja (`jczaja51`) dodał przejście z listy kierowców do zakładki Pojazdy oraz możliwość przypisania pojazdu zaraz po zapisaniu kierowcy. [Kod 1564a1b](https://github.com/DawidHnat/Projekt_Zespolowy/commit/1564a1b05cb3ce781a21296c87669a64ed3cae63) | [#216 · SCRUM-186](https://github.com/DawidHnat/Projekt_Zespolowy/pull/216) przez [#191](https://github.com/DawidHnat/Projekt_Zespolowy/pull/191) 30.11, `e1bdc55` |
+| [SCRUM-49](https://fleet-flow.atlassian.net/browse/SCRUM-49) · profil | Jakub Nazarewicz (`jnazarewiczs`) poprawił komunikaty po utracie połączenia przy zmianie i potwierdzaniu adresu e-mail w profilu. [Kod cce88ef](https://github.com/DawidHnat/Projekt_Zespolowy/commit/cce88ef56d52a2fd48d90a2cf8d8f547a8888a13) · [kryterium AC5](https://fleet-flow.atlassian.net/browse/SCRUM-49?focusedCommentId=10675) | [#224 · SCRUM-187](https://github.com/DawidHnat/Projekt_Zespolowy/pull/224) bezpośrednio 02.12, `43e8b6f` |
+
+Podstawową obsługę sesji w profilu dostarczył Jakub Czaja w [#31](https://github.com/DawidHnat/Projekt_Zespolowy/pull/31).
+W planowanym oknie Jakub Nazarewicz opisał reguły przypisań w [#190](https://github.com/DawidHnat/Projekt_Zespolowy/pull/190),
+a Jakub Czaja dodał potwierdzanie adresu w [#162](https://github.com/DawidHnat/Projekt_Zespolowy/pull/162).
+Potwierdzanie adresu trafiło do `main` przez [#161](https://github.com/DawidHnat/Projekt_Zespolowy/pull/161) 28.11.
+Wspólny test i kontrolę po wdrożeniu dodał Jakub Czaja w [#166](https://github.com/DawidHnat/Projekt_Zespolowy/pull/166) 27.11.
+
+## Weryfikacja integracji
+
+[Test Playwright](../frontend/e2e/drivers.spec.ts#L64) otwiera przypisania kierowcy.
+Druga sesja tego samego konta odczytuje kartotekę (HTTP 200).
+Po wylogowaniu wszystkich urządzeń z profilu pierwszej sesji ponowny odczyt
+z drugiej zwraca HTTP 401 bez pola `items`.
+
+[Workflow CI](../.github/workflows/ci.yml) po wdrożeniu sprawdza SHA i gotowość API.
+[Skrypt smoke](../tools/verify_sprint3_features.py) loguje konto z rolą `viewer`,
+w jednej sesji weryfikuje tożsamość w profilu i strukturę odpowiedzi kartoteki,
+a na koniec wylogowuje to konto.
+
+| Wersja | Wyniki GitHub Actions |
+| --- | --- |
+| 12.12, `719e5f6817ccde08565f7c99b6754f671a65aabd` | [Przebieg 48895586534](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/48895586534) · Playwright desktop i mobile PASS. [Wdrożenie](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/48895586534/job/150379347120) i [smoke](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/48895586534/job/150379663920) zakończone do 00:25 CET. |
+| 13.12, `707a1c5329d288820e7511be437fb2ec2d51e61e` | [Przebieg 49114692671](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/49114692671) · 17/17 jobów zakończonych sukcesem, w tym [desktop](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/49114692671/job/151082189111), [mobile](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/49114692671/job/151082189127), [wdrożenie](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/49114692671/job/151084947623) i [smoke](https://github.com/DawidHnat/Projekt_Zespolowy/actions/runs/49114692671/job/151085164899). |
+
+Oba commity funkcjonalne można sprawdzić w historii każdego z tych wydań.
+Dla wszystkich czterech porównań Git zwrócił kod 0.
+
+```bash
+git fetch origin main
+for release in 719e5f6 707a1c5; do
+  for change in 1564a1b cce88ef; do
+    git merge-base --is-ancestor "$change" "$release" && echo "$change w $release"
+  done
+done
+```
+
+## Materiały przygotowawcze z 27.11–08.12.2026
+
+Poniższe zapisy przedstawiają stan prac przed przeglądem. Wynik pokazu znajduje się na początku dokumentu.
 
 **Aktualizacja08.12.2026:** [wydanie po kroku04, aktualna mapa48, jawne odroczenia i oba istniejące pomiary](evidence/S3-step04-scope-2026-12-08.md). Starsze sekcje poniżej zachowują datowany stan historyczny; demo/omówienie dopiero06.
 
@@ -24,7 +96,7 @@ Publiczny odczyt SHA/readiness z 28.11 pozostaje ostatnim zaliczonym odczytem
 agenta; ponowienie 29.11 było BLOCKED przez reset połączenia. Nie oznacza to
 potwierdzonej awarii aplikacji. Main nadal wskazuje `13a40c3` w API GitHub.
 
-## Aktualny stan i następny krok
+## Stan prac 28–29.11
 
 Odczyt: Codex na polecenie Jakuba Czai, 28.11.2026. Main to
 `13a40c3b31120b39fe3757a35de114f4a0863b32`. Publiczne
@@ -67,7 +139,7 @@ Stan Jiry S3 ponownie odczytany 29.11: 27 kart — 8 Gotowe, 10 W toku, 9 W trak
 11 Story / 68 SP i 0 SP Story wstępnie. Końcowy wynik ustalamy po rzeczywistym
 zamknięciu, według jego czasu i historii statusów, bez sumowania rodziców i dzieci.
 
-## Proponowane demo
+## Scenariusz proponowany 28.11
 
 Kartoteka i przypisania kierowców [SCRUM-42](https://fleet-flow.atlassian.net/browse/SCRUM-42)
 oraz profil i wylogowanie urządzeń [SCRUM-49](https://fleet-flow.atlassian.net/browse/SCRUM-49)
@@ -151,7 +223,7 @@ Każdy przyrost wraca do review i QA po aktualizacji bazy.
 | 7 | [#204](https://github.com/DawidHnat/Projekt_Zespolowy/pull/204) · `096bbc8` | Nazarewicz i Dawid. Wydzielić pełną kartotekę po integracji stosu. Rewizja 0016 występuje także w #188. Przed downgrade zserializować kontrolę z zapisami. |
 | Niezależnie | [#168](https://github.com/DawidHnat/Projekt_Zespolowy/pull/168) · `61053bb` | Przyrost przeniesiono do [#206](https://github.com/DawidHnat/Projekt_Zespolowy/pull/206) pod kluczem [SCRUM-181](https://fleet-flow.atlassian.net/browse/SCRUM-181). Dawid przegląda nowy PR. Marcel nadal prowadzi retesty i pełny odbiór SCRUM-120/121. |
 
-## Zapis po Review 28.11
+## Stan przygotowań 28.11
 
 **BLOCKED — spotkanie nie odbyło się według potwierdzenia PO z 28.11.**
 Rzeczywistą datę wpisujemy po wykonaniu, nawet jeśli będzie późniejsza.
@@ -174,11 +246,17 @@ SCRUM-176 prowadzi wybór pary funkcji na Planningu S4. Sprintów nie zmieniono.
 
 ## Polecenia do indywidualnego oddania
 
-Uruchom na zjeździe z katalogu głównego klonu repozytorium zespołu.
+Polecenia korzystają z faktycznego okna Sprintu 3 w UTC. Pierwsze zapytanie
+zwraca wymagane 100 pozycji z 118. Kolejne dwa dzielą zakres na rozłączne
+części, żeby można było odtworzyć pełny wykaz w klonie zespołu.
 
 ```bash
 git fetch --prune origin
-gh pr list --state merged --search "merged:2026-11-20..2026-11-27" \
+gh pr list --state merged --search "merged:2026-11-20T06:15:30Z..2026-12-09T08:09:00Z" \
+  --limit 100 --json number,author,headRefName
+gh pr list --state merged --search "merged:2026-11-20T06:15:30Z..2026-11-30T23:59:59Z" \
+  --limit 100 --json number,author,headRefName
+gh pr list --state merged --search "merged:2026-12-01T00:00:00Z..2026-12-09T08:09:00Z" \
   --limit 100 --json number,author,headRefName
 run_id=$(gh run list --branch main --workflow CI --limit 1 \
   --json databaseId --jq '.[0].databaseId')

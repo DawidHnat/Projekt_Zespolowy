@@ -37,6 +37,11 @@ export const OPERATION_LABELS: Record<string, string> = {
   "driver_assignment.created": "Przypisano kierowcę do pojazdu",
   "driver_assignment.closed": "Zakończono przypisanie kierowcy",
   "trip_annotation.updated": "Zaktualizowano ewidencję przejazdu",
+  "trip.manual_created": "Dodano ręczny wpis ewidencji",
+  "trip.entry_updated": "Poprawiono wpis ewidencji",
+  "trip.entry_excluded": "Wyłączono wpis z ewidencji",
+  "trip.entry_restored": "Przywrócono wpis do ewidencji",
+  "trip.entry_reordered": "Zmieniono kolejność wpisu w ewidencji",
   "auth.login_succeeded": "Zalogowano do aplikacji",
   "auth.login_failed": "Odrzucono próbę logowania",
   "auth.logout": "Wylogowano sesję",
@@ -111,6 +116,14 @@ export const FIELD_LABELS: Record<string, string> = {
   ended_at: "Koniec przypisania",
   purpose: "Cel przejazdu",
   description: "Opis przejazdu",
+  start_label: "Początek trasy",
+  end_label: "Koniec trasy",
+  start_at: "Początek przejazdu",
+  end_at: "Koniec przejazdu",
+  excluded: "Wyłączony z ewidencji",
+  excluded_reason: "Powód wyłączenia",
+  position: "Pozycja w ewidencji",
+  distance_km: "Dystans (km)",
   role: "Rola",
   status: "Status konta",
   needs_activation: "Wymaga aktywacji",
@@ -138,7 +151,11 @@ export function formatAuditTimestamp(value: string): string {
 }
 
 const VALUE_LABELS: Record<string, string> = {
+  login_succeeded: "zalogowano",
+  logout: "wylogowano",
   clean: "sprawdzony",
+  manual: "wpis ręczny",
+  webfleet: "WEBFLEET",
   open: "aktywny",
   todo: "do zrobienia",
   done: "wykonany",
@@ -157,7 +174,13 @@ export function formatAuditValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "brak";
   if (typeof value === "boolean") return value ? "tak" : "nie";
   if (Array.isArray(value)) return value.length ? value.map(formatAuditValue).join(", ") : "brak";
-  if (typeof value === "string") return VALUE_LABELS[value] ?? value;
+  if (typeof value === "string") {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      const [year, month, day] = value.split("-");
+      return `${day}.${month}.${year}`;
+    }
+    return VALUE_LABELS[value] ?? value;
+  }
   return String(value);
 }
 

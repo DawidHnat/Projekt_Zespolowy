@@ -244,7 +244,7 @@ def enqueue_for_active_subscriptions(
             continue
         if sub.frequency == "immediate_urgent" and severity != "urgent":
             continue
-        if sub.frequency == "daily_digest":
+        if sub.frequency == "daily_digest" and alert_type != "document_expiry":
             scheduled_at = next_daily_digest_at(current)
             digest_day = scheduled_at.astimezone(WARSAW_TZ).date().isoformat()
             effective_period = f"digest:{digest_day}"
@@ -267,6 +267,7 @@ def enqueue_for_active_subscriptions(
             if inserted:
                 inserted_count += 1
             continue
+        scheduled_at = next_daily_digest_at(current) if sub.frequency == "daily_digest" else current
         _, inserted = enqueue_alert_email(
             session,
             source_account=source_account,
@@ -282,7 +283,7 @@ def enqueue_for_active_subscriptions(
             subscription_id=sub.id,
             due_label=due_label,
             now=current,
-            next_attempt_at=current,
+            next_attempt_at=scheduled_at,
         )
         if inserted:
             inserted_count += 1
