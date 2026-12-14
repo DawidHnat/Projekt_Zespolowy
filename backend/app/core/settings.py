@@ -48,6 +48,9 @@ class Settings:
     upload_max_files_per_kind: int = 3
     upload_photo_max_edge_px: int = 1024
     upload_max_image_pixels: int = 40_000_000
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    clamav_timeout_seconds: int = 20
     fuel_pin_keys: tuple[str, ...] = field(default=(), repr=False)
 
     @property
@@ -131,6 +134,9 @@ class Settings:
             fuel_pin_keys=_fuel_pin_keys(values),
             disk_path=values.get("FLEET_FLOW_DISK_PATH", ".").strip() or ".",
             upload_storage_dir=upload_dir,
+            clamav_host=values.get("CLAMAV_HOST", "").strip(),
+            clamav_port=_seconds(values, "CLAMAV_PORT", 3310, 1, 65535),
+            clamav_timeout_seconds=_seconds(values, "CLAMAV_TIMEOUT_SECONDS", 20, 1, 60),
             upload_storage_configured=upload_configured,
             upload_max_file_bytes=_seconds(
                 values, "UPLOAD_MAX_FILE_BYTES", 10 * 1024 * 1024, 1024, 50 * 1024 * 1024

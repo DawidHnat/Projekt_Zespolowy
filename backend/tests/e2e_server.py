@@ -37,8 +37,14 @@ from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.fleet.documents import SyntheticMalwareScanner, VehicleAttachment
 from app.modules.fleet.sync import account_key
-from app.modules.fuel_cards.models import CardAssignment, CardAudit, CardMutation, FuelCard
-from app.modules.maintenance.models import OilChange, OilMutation, OilPlan
+from app.modules.fuel_cards.models import (
+    CardAssignment,
+    CardAudit,
+    CardMutation,
+    FuelCard,
+    FuelPurchase,
+)
+from app.modules.maintenance.models import MaintenanceEntry, OilChange, OilMutation, OilPlan
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
 from app.modules.trips.models import (
@@ -48,6 +54,7 @@ from app.modules.trips.models import (
     TripFileImport,
     TripHistoryDay,
     TripHistorySource,
+    TripLedgerOrder,
     TripStop,
 )
 from app.modules.trips.service import WARSAW, polish_day
@@ -293,8 +300,14 @@ def main():
             session.execute(delete(AuditEvent))
             if engine.dialect.name == "postgresql":
                 session.execute(text("RESET ROLE"))
-            for model in (CardMutation, CardAudit, CardAssignment, FuelCard):
+            for model in (FuelPurchase, CardMutation, CardAudit, CardAssignment, FuelCard):
                 session.execute(delete(model))
+            # SCRUM-92: entries (and their service documents) go before the oil changes
+            # they may link to.
+            session.execute(
+                delete(VehicleAttachment).where(VehicleAttachment.kind == "service_document")
+            )
+            session.execute(delete(MaintenanceEntry))
             for model in (OilMutation, OilChange, OilPlan):
                 session.execute(delete(model))
             session.execute(delete(LoginAttempt))
@@ -333,6 +346,22 @@ def main():
             )
             for model in (DeadlineCaseReceipt, DeadlineCase):
                 session.execute(delete(model))
+            session.flush()
+            # SCRUM-71: manual entries, corrections and exclusions start clean in each case.
+            session.execute(delete(TripLedgerOrder))
+            manual_trips = select(Trip.id).where(Trip.origin == "manual")
+            session.execute(delete(TripAnnotation).where(TripAnnotation.trip_id.in_(manual_trips)))
+            session.execute(delete(Trip).where(Trip.origin == "manual"))
+            session.execute(
+                update(TripAnnotation).values(
+                    start_label=None,
+                    end_label=None,
+                    distance_km=None,
+                    excluded_at=None,
+                    excluded_by=None,
+                    excluded_reason=None,
+                )
+            )
             session.flush()
             for model in (DriverAssignment, DriverCategory, Driver):
                 session.execute(delete(model))

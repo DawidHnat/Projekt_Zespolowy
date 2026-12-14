@@ -11,6 +11,7 @@ import { VehicleDriverHistory } from "./VehicleDriverHistory";
 import { VehiclePhoto } from "./VehiclePhoto";
 import { VehicleAuditHistory } from "../../audit/VehicleAuditHistory";
 import { VehicleTrips } from "../../trips/components/VehicleTrips";
+import { MaintenanceHistory } from "../../maintenance/components/MaintenanceHistory";
 import { useTripDay } from "../../trips/model/useTripDay";
 import { ErrorText } from "../../../shared/components/ErrorText";
 
@@ -34,7 +35,7 @@ const tabs = [
     title: "Przegląd",
     icon: Wrench,
     heading: "Przeglądy i serwis",
-    description: "Tu znajdą się terminy i historia przeglądów tego pojazdu.",
+    description: "Terminy badania i OC, naprawy, opony i koszty utrzymania tego pojazdu.",
   },
   {
     id: "audit",
@@ -51,6 +52,17 @@ const tabs = [
     description: "Tu znajdą się trasy i postoje tego pojazdu z wybranego dnia.",
   },
 ] as const;
+
+/** Documents (SCRUM-57/59) and the maintenance history (SCRUM-92) share one unsaved state. */
+function ServiceTab({ vehicle, onUnsaved }: { vehicle: Vehicle; onUnsaved: (value: boolean) => void }) {
+  const [documents, setDocuments] = useState(false);
+  const [history, setHistory] = useState(false);
+  useEffect(() => { onUnsaved(documents || history); }, [documents, history, onUnsaved]);
+  return <>
+    <VehicleDocuments vehicle={vehicle} onUnsaved={setDocuments} />
+    <MaintenanceHistory vehicleId={vehicle.id} vehicleArchived={!!vehicle.archived} onUnsaved={setHistory} />
+  </>;
+}
 
 function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave, initialTab }: {
   vehicle: Vehicle; unsaved: boolean; onUnsaved: (value: boolean) => void; mayLeave: () => boolean;
@@ -122,7 +134,7 @@ function VehicleDetailsContent({ vehicle, unsaved, onUnsaved, mayLeave, initialT
               ) : current.id === "driver" ? (
                 <VehicleDriverHistory vehicle={vehicle} />
               ) : (
-                <VehicleDocuments vehicle={vehicle} onUnsaved={onUnsaved} />
+                <ServiceTab vehicle={vehicle} onUnsaved={onUnsaved} />
               )}
             </>
           )}

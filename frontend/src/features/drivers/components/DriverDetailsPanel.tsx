@@ -105,6 +105,7 @@ export function DriverDetailsPanel({
     <dialog
       ref={dialog}
       className="widget-settings-dialog driver-details-dialog"
+      data-mode={mode}
       aria-labelledby={titleId}
       onKeyDown={trapDialogFocus}
       onCancel={(event) => {

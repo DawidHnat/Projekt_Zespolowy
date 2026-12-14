@@ -1015,6 +1015,375 @@
     },
     {
       "method": "GET",
+      "path": "/trips/ledger",
+      "delivery": "SCRUM-71",
+      "implementation_status": "implemented",
+      "request_example": {
+        "query": {
+          "month": "2026-01",
+          "sort": "order",
+          "page": 1,
+          "page_size": 25
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/Ledger"
+      },
+      "response_example": {
+        "items": [
+          {
+            "id": "88888888-8888-4888-8888-888888888888",
+            "origin": "manual",
+            "day": "2026-01-10",
+            "start_at": "2026-01-10T07:15:00+00:00",
+            "end_at": "2026-01-10T08:00:00+00:00",
+            "start_label": "Biuro",
+            "end_label": "Klient",
+            "distance_km": 20.5,
+            "source": null,
+            "corrected": false,
+            "driver": null,
+            "purpose": "Spotkanie",
+            "description": null,
+            "excluded": null,
+            "missing": [
+              "driver"
+            ],
+            "complete": false,
+            "vehicle": {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "Pojazd syntetyczny",
+              "license_plate": "SYN 0001",
+              "photo_version": 0,
+              "archived": false
+            },
+            "version": 2,
+            "updated_at": "2026-01-10T09:00:00+00:00",
+            "updated_by": "Osoba syntetyczna",
+            "continuity": null,
+            "start_time_known": true,
+            "movable": null
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 25,
+        "month": "2026-01",
+        "summary": {
+          "trips": 1,
+          "complete_km": 0,
+          "missing_driver": 1,
+          "missing_purpose": 0,
+          "missing_distance": 0,
+          "excluded": 0
+        },
+        "order": null
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/trips/ledger/order",
+      "delivery": "SCRUM-72",
+      "implementation_status": "implemented",
+      "request_example": {
+        "body": {
+          "vehicle_id": "11111111-1111-4111-8111-111111111111",
+          "month": "2026-01",
+          "version": 0,
+          "trip_id": "88888888-8888-4888-8888-888888888888",
+          "step": -1
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/LedgerOrder"
+      },
+      "response_example": {
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "month": "2026-01",
+        "version": 1
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/trips/manual",
+      "delivery": "SCRUM-71",
+      "implementation_status": "implemented",
+      "request_example": {
+        "body": {
+          "vehicle_id": "11111111-1111-4111-8111-111111111111",
+          "day": "2026-01-10",
+          "start_time": "08:15",
+          "end_time": "09:00",
+          "start_label": "Biuro",
+          "end_label": "Klient",
+          "distance_km": "20.5",
+          "purpose": "Spotkanie"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/LedgerEntry"
+      },
+      "response_example": {
+        "id": "88888888-8888-4888-8888-888888888888",
+        "origin": "manual",
+        "day": "2026-01-10",
+        "start_at": "2026-01-10T07:15:00+00:00",
+        "end_at": "2026-01-10T08:00:00+00:00",
+        "start_label": "Biuro",
+        "end_label": "Klient",
+        "distance_km": 20.5,
+        "source": null,
+        "corrected": false,
+        "driver": null,
+        "purpose": "Spotkanie",
+        "description": null,
+        "excluded": null,
+        "missing": [
+          "driver"
+        ],
+        "complete": false,
+        "vehicle": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "name": "Pojazd syntetyczny",
+          "license_plate": "SYN 0001",
+          "photo_version": 0,
+          "archived": false
+        },
+        "version": 2,
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna",
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/trips/{id}/entry",
+      "delivery": "SCRUM-71",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "88888888-8888-4888-8888-888888888888"
+        },
+        "body": {
+          "version": 2,
+          "distance_km": "21",
+          "purpose": "Spotkanie"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/LedgerEntry"
+      },
+      "response_example": {
+        "id": "88888888-8888-4888-8888-888888888888",
+        "origin": "manual",
+        "day": "2026-01-10",
+        "start_at": "2026-01-10T07:15:00+00:00",
+        "end_at": "2026-01-10T08:00:00+00:00",
+        "start_label": "Biuro",
+        "end_label": "Klient",
+        "distance_km": 21,
+        "source": null,
+        "corrected": false,
+        "driver": null,
+        "purpose": "Spotkanie",
+        "description": null,
+        "excluded": null,
+        "missing": [
+          "driver"
+        ],
+        "complete": false,
+        "vehicle": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "name": "Pojazd syntetyczny",
+          "license_plate": "SYN 0001",
+          "photo_version": 0,
+          "archived": false
+        },
+        "version": 3,
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna",
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/trips/{id}/exclude",
+      "delivery": "SCRUM-71",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "88888888-8888-4888-8888-888888888888"
+        },
+        "body": {
+          "version": 3,
+          "reason": "Przejazd prywatny"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/LedgerEntry"
+      },
+      "response_example": {
+        "id": "88888888-8888-4888-8888-888888888888",
+        "origin": "manual",
+        "day": "2026-01-10",
+        "start_at": "2026-01-10T07:15:00+00:00",
+        "end_at": "2026-01-10T08:00:00+00:00",
+        "start_label": "Biuro",
+        "end_label": "Klient",
+        "distance_km": 20.5,
+        "source": null,
+        "corrected": false,
+        "driver": null,
+        "purpose": "Spotkanie",
+        "description": null,
+        "excluded": {
+          "at": "2026-01-10T09:05:00+00:00",
+          "reason": "Przejazd prywatny",
+          "by": "Osoba syntetyczna"
+        },
+        "missing": [
+          "driver"
+        ],
+        "complete": false,
+        "vehicle": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "name": "Pojazd syntetyczny",
+          "license_plate": "SYN 0001",
+          "photo_version": 0,
+          "archived": false
+        },
+        "version": 4,
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna",
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/trips/{id}/restore",
+      "delivery": "SCRUM-71",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "88888888-8888-4888-8888-888888888888"
+        },
+        "body": {
+          "version": 4
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/LedgerEntry"
+      },
+      "response_example": {
+        "id": "88888888-8888-4888-8888-888888888888",
+        "origin": "manual",
+        "day": "2026-01-10",
+        "start_at": "2026-01-10T07:15:00+00:00",
+        "end_at": "2026-01-10T08:00:00+00:00",
+        "start_label": "Biuro",
+        "end_label": "Klient",
+        "distance_km": 20.5,
+        "source": null,
+        "corrected": false,
+        "driver": null,
+        "purpose": "Spotkanie",
+        "description": null,
+        "excluded": null,
+        "missing": [
+          "driver"
+        ],
+        "complete": false,
+        "vehicle": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "name": "Pojazd syntetyczny",
+          "license_plate": "SYN 0001",
+          "photo_version": 0,
+          "archived": false
+        },
+        "version": 5,
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna",
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/trips/{id}/entry",
+      "delivery": "SCRUM-71",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "88888888-8888-4888-8888-888888888888"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/LedgerEntry"
+      },
+      "response_example": {
+        "id": "88888888-8888-4888-8888-888888888888",
+        "origin": "manual",
+        "day": "2026-01-10",
+        "start_at": "2026-01-10T07:15:00+00:00",
+        "end_at": "2026-01-10T08:00:00+00:00",
+        "start_label": "Biuro",
+        "end_label": "Klient",
+        "distance_km": 20.5,
+        "source": null,
+        "corrected": false,
+        "driver": null,
+        "purpose": "Spotkanie",
+        "description": null,
+        "excluded": null,
+        "missing": [
+          "driver"
+        ],
+        "complete": false,
+        "vehicle": {
+          "id": "11111111-1111-4111-8111-111111111111",
+          "name": "Pojazd syntetyczny",
+          "license_plate": "SYN 0001",
+          "photo_version": 0,
+          "archived": false
+        },
+        "version": 5,
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna",
+        "continuity": null,
+        "start_time_known": true,
+        "movable": null
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
       "path": "/trips/stops",
       "delivery": "first",
       "request_example": {
@@ -2435,6 +2804,298 @@
     },
     {
       "method": "GET",
+      "path": "/maintenance/entries",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "query": {
+          "vehicle_id": "11111111-1111-4111-8111-111111111111",
+          "from_day": "2026-01-01",
+          "through": "2026-12-31"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/MaintenanceEntryList"
+      },
+      "response_example": {
+        "items": [
+          {
+            "id": "99999999-9999-4999-8999-999999999999",
+            "vehicle_id": "11111111-1111-4111-8111-111111111111",
+            "category": "repair",
+            "performed_day": "2026-01-10",
+            "odometer_km": 120500.0,
+            "description": "Wymiana klocków",
+            "workshop": "Serwis syntetyczny",
+            "amount": "450.50",
+            "currency": "PLN",
+            "oil_change_id": null,
+            "archived": null,
+            "attachments": [],
+            "version": 1,
+            "created_at": "2026-01-10T09:00:00+00:00",
+            "created_by": "Osoba syntetyczna",
+            "updated_at": "2026-01-10T09:00:00+00:00",
+            "updated_by": "Osoba syntetyczna"
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 25,
+        "totals": [
+          {
+            "currency": "PLN",
+            "amount": "450.50",
+            "entries": 1
+          }
+        ],
+        "months": [
+          {
+            "month": "2026-01",
+            "currency": "PLN",
+            "amount": "450.50"
+          }
+        ],
+        "without_cost": 0,
+        "limits": {
+          "max_file_bytes": 10485760,
+          "max_files_per_entry": 3
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/maintenance/entries",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "body": {
+          "vehicle_id": "11111111-1111-4111-8111-111111111111",
+          "category": "repair",
+          "performed_day": "2026-01-10",
+          "odometer_km": 120500,
+          "description": "Wymiana klocków",
+          "workshop": "Serwis syntetyczny",
+          "amount": "450.50",
+          "currency": "PLN"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/MaintenanceEntry"
+      },
+      "response_example": {
+        "id": "99999999-9999-4999-8999-999999999999",
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "category": "repair",
+        "performed_day": "2026-01-10",
+        "odometer_km": 120500.0,
+        "description": "Wymiana klocków",
+        "workshop": "Serwis syntetyczny",
+        "amount": "450.50",
+        "currency": "PLN",
+        "oil_change_id": null,
+        "archived": null,
+        "attachments": [],
+        "version": 1,
+        "created_at": "2026-01-10T09:00:00+00:00",
+        "created_by": "Osoba syntetyczna",
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/maintenance/entries/{id}",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "99999999-9999-4999-8999-999999999999"
+        },
+        "body": {
+          "version": 1,
+          "amount": "480.00"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/MaintenanceEntry"
+      },
+      "response_example": {
+        "id": "99999999-9999-4999-8999-999999999999",
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "category": "repair",
+        "performed_day": "2026-01-10",
+        "odometer_km": 120500.0,
+        "description": "Wymiana klocków",
+        "workshop": "Serwis syntetyczny",
+        "amount": "480.00",
+        "currency": "PLN",
+        "oil_change_id": null,
+        "archived": null,
+        "attachments": [],
+        "version": 2,
+        "created_at": "2026-01-10T09:00:00+00:00",
+        "created_by": "Osoba syntetyczna",
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/maintenance/entries/{id}/archive",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "99999999-9999-4999-8999-999999999999"
+        },
+        "body": {
+          "version": 2,
+          "reason": "Duplikat faktury"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/MaintenanceEntry"
+      },
+      "response_example": {
+        "id": "99999999-9999-4999-8999-999999999999",
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "category": "repair",
+        "performed_day": "2026-01-10",
+        "odometer_km": 120500.0,
+        "description": "Wymiana klocków",
+        "workshop": "Serwis syntetyczny",
+        "amount": "450.50",
+        "currency": "PLN",
+        "oil_change_id": null,
+        "archived": {
+          "at": "2026-01-11T09:00:00+00:00",
+          "reason": "Duplikat faktury",
+          "by": "Osoba syntetyczna"
+        },
+        "attachments": [],
+        "version": 3,
+        "created_at": "2026-01-10T09:00:00+00:00",
+        "created_by": "Osoba syntetyczna",
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/maintenance/entries/{id}/restore",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "99999999-9999-4999-8999-999999999999"
+        },
+        "body": {
+          "version": 3
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/MaintenanceEntry"
+      },
+      "response_example": {
+        "id": "99999999-9999-4999-8999-999999999999",
+        "vehicle_id": "11111111-1111-4111-8111-111111111111",
+        "category": "repair",
+        "performed_day": "2026-01-10",
+        "odometer_km": 120500.0,
+        "description": "Wymiana klocków",
+        "workshop": "Serwis syntetyczny",
+        "amount": "450.50",
+        "currency": "PLN",
+        "oil_change_id": null,
+        "archived": null,
+        "attachments": [],
+        "version": 4,
+        "created_at": "2026-01-10T09:00:00+00:00",
+        "created_by": "Osoba syntetyczna",
+        "updated_at": "2026-01-10T09:00:00+00:00",
+        "updated_by": "Osoba syntetyczna"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/maintenance/entries/{id}/attachments",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "99999999-9999-4999-8999-999999999999"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/MaintenanceAttachment"
+      },
+      "response_example": {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "name": "faktura.pdf",
+        "mime_type": "application/pdf",
+        "size_bytes": 512,
+        "status": "clean",
+        "available": true,
+        "created_at": "2026-01-10T09:05:00+00:00"
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/maintenance/entries/{id}/attachments/{attachment_id}/content",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented-binary",
+      "request_example": {
+        "path": {
+          "id": "99999999-9999-4999-8999-999999999999",
+          "attachment_id": "55555555-5555-4555-8555-555555555555"
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "DELETE",
+      "path": "/maintenance/entries/{id}/attachments/{attachment_id}",
+      "delivery": "SCRUM-92",
+      "implementation_status": "implemented",
+      "request_example": {
+        "path": {
+          "id": "99999999-9999-4999-8999-999999999999",
+          "attachment_id": "55555555-5555-4555-8555-555555555555"
+        }
+      },
+      "response_schema": {
+        "$ref": "#/$defs/OkResponse"
+      },
+      "response_example": {
+        "ok": true
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      }
+    },
+    {
+      "method": "GET",
       "path": "/fleet/vehicle-order",
       "delivery": "first",
       "request_example": {},
@@ -2589,7 +3250,7 @@
           }
         }
       },
-      "implementation_note": "SCRUM-212: current-source import receipts and available XLSX history, without raw report cells. Writes use the private admin operator command.",
+      "implementation_note": "SCRUM-212/216: current-source import receipts and available XLSX history. Browser writes use preview and commit endpoints; the private operator command remains available.",
       "implementation_status": "implemented",
       "response_schema": {
         "$ref": "#/$defs/TripFileHistory"
@@ -2794,6 +3455,211 @@
       "response_schema": {
         "$ref": "#/$defs/FuelPinReveal"
       }
+    },
+    {
+      "method": "POST",
+      "path": "/trips/file-imports/preview",
+      "delivery": "first",
+      "request_example": {
+        "files": [
+          "U3ludGhldGljIGV4YW1wbGU="
+        ],
+        "mapping": {},
+        "omitted": []
+      },
+      "request_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxProperties": 1000
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TripFileOmittedRow"
+            },
+            "maxItems": 50000
+          },
+          "expected_plan": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "response_example": {
+        "plan_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "summary": {
+          "year": 2026,
+          "files": 0,
+          "input_rows": 0,
+          "outside_year": 0,
+          "parsed_rows": 0,
+          "invalid_rows": 0,
+          "unmatched_labels": 0,
+          "conflicts": 0,
+          "new_trips": 0,
+          "existing_trips": 0,
+          "kept_existing": 0,
+          "duplicate_rows": 0,
+          "vehicles": 0,
+          "new_historical_vehicles": 0,
+          "issues": {}
+        },
+        "vehicles": [],
+        "errors": [],
+        "unmatched": [],
+        "omitted_rows": 0,
+        "can_commit": false
+      },
+      "response_schema": {
+        "$ref": "#/$defs/TripFileUploadPlan"
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-216: editor and Origin required; bounded JSON/base64 XLSX upload, preview fingerprint and atomic idempotent commit."
+    },
+    {
+      "method": "POST",
+      "path": "/trips/file-imports/commit",
+      "delivery": "first",
+      "request_example": {
+        "files": [
+          "U3ludGhldGljIGV4YW1wbGU="
+        ],
+        "mapping": {},
+        "omitted": [],
+        "expected_plan": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "request_schema": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 20
+          },
+          "mapping": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "maxProperties": 1000
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/TripFileOmittedRow"
+            },
+            "maxItems": 50000
+          },
+          "expected_plan": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "response_example": {
+        "year": 2026,
+        "files": 0,
+        "input_rows": 0,
+        "outside_year": 0,
+        "parsed_rows": 0,
+        "invalid_rows": 0,
+        "unmatched_labels": 0,
+        "conflicts": 0,
+        "new_trips": 0,
+        "existing_trips": 0,
+        "kept_existing": 0,
+        "duplicate_rows": 0,
+        "vehicles": 0,
+        "new_historical_vehicles": 0,
+        "issues": {},
+        "import_id": "00000000-0000-4000-8000-000000000001",
+        "already_imported": false,
+        "omitted_rows": 0
+      },
+      "response_schema": {
+        "$ref": "#/$defs/TripFileUploadResult"
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-216: editor and Origin required; bounded JSON/base64 XLSX upload, preview fingerprint and atomic idempotent commit."
+    },
+    {
+      "method": "GET",
+      "path": "/fuel-cards/{card_id}/purchases",
+      "delivery": "first",
+      "request_example": {},
+      "response_example": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 25
+      },
+      "response_schema": {
+        "$ref": "#/$defs/FuelPurchaseList"
+      },
+      "error_example": {
+        "status": 401,
+        "body": {
+          "error": {
+            "code": "UNAUTHENTICATED",
+            "message": "Syntetyczny przykład błędu"
+          }
+        }
+      },
+      "error_schema": {
+        "$ref": "#/$defs/Error"
+      },
+      "implementation_status": "implemented",
+      "implementation_note": "SCRUM-217: scoped paginated card purchases, distinct quantities/units and source/billed amounts. No historical vehicle assignment is inferred."
     }
   ],
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -6761,7 +7627,8 @@
             "trip_annotation",
             "user_account",
             "user_session",
-            "deadline_case"
+            "deadline_case",
+            "maintenance_entry"
           ]
         },
         "entity_id": {
@@ -7873,6 +8740,1235 @@
         "thresholds",
         "summary",
         "missing_dates"
+      ],
+      "additionalProperties": false
+    },
+    "LedgerEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "origin": {
+          "enum": [
+            "webfleet",
+            "manual"
+          ]
+        },
+        "day": {
+          "type": "string",
+          "format": "date"
+        },
+        "start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end_label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "distance_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "start_address": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "end_address": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "distance_km": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "start_address",
+                "end_address",
+                "distance_km"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "corrected": {
+          "type": "boolean"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "display_name": {
+                  "type": "string"
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "display_name",
+                "active"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "excluded": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "by": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "at",
+                "reason",
+                "by"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "driver",
+              "purpose",
+              "distance"
+            ]
+          }
+        },
+        "complete": {
+          "type": "boolean"
+        },
+        "vehicle": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "license_plate": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "photo_version": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "archived": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "license_plate",
+            "photo_version",
+            "archived"
+          ],
+          "additionalProperties": false
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "continuity": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "state": {
+                  "enum": [
+                    "first",
+                    "ok",
+                    "warning",
+                    "unknown"
+                  ]
+                },
+                "previous_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "warnings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "unknown": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "state",
+                "previous_id",
+                "warnings",
+                "unknown"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start_time_known": {
+          "type": "boolean"
+        },
+        "movable": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "up": {
+                  "type": "boolean"
+                },
+                "down": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "up",
+                "down"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "origin",
+        "day",
+        "start_at",
+        "end_at",
+        "start_label",
+        "end_label",
+        "distance_km",
+        "source",
+        "corrected",
+        "driver",
+        "purpose",
+        "description",
+        "excluded",
+        "missing",
+        "complete",
+        "vehicle",
+        "version",
+        "updated_at",
+        "updated_by",
+        "continuity",
+        "start_time_known",
+        "movable"
+      ],
+      "additionalProperties": false
+    },
+    "Ledger": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LedgerEntry"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "trips": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "complete_km": {
+              "type": "number",
+              "minimum": 0
+            },
+            "missing_driver": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missing_purpose": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "missing_distance": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "trips",
+            "complete_km",
+            "missing_driver",
+            "missing_purpose",
+            "missing_distance",
+            "excluded"
+          ],
+          "additionalProperties": false
+        },
+        "order": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LedgerOrder"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "month",
+        "summary",
+        "order"
+      ],
+      "additionalProperties": false
+    },
+    "LedgerOrder": {
+      "type": "object",
+      "properties": {
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "month": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "vehicle_id",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileOmittedRow": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 100000
+        }
+      },
+      "required": [
+        "file",
+        "row"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadCandidate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadVehicle": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "vehicle_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileUploadCandidate"
+          }
+        },
+        "create_historical": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "label",
+        "vehicle_id",
+        "candidates",
+        "create_historical"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadIssue": {
+      "type": "object",
+      "properties": {
+        "file": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "row": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "file",
+        "row",
+        "code"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadPlan": {
+      "type": "object",
+      "properties": {
+        "plan_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "summary": {
+          "$ref": "#/$defs/TripFileImportSummary"
+        },
+        "vehicles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileUploadVehicle"
+          }
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TripFileUploadIssue"
+          }
+        },
+        "unmatched": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "omitted_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "can_commit": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "plan_sha256",
+        "summary",
+        "vehicles",
+        "errors",
+        "unmatched",
+        "omitted_rows",
+        "can_commit"
+      ],
+      "additionalProperties": false
+    },
+    "TripFileUploadResult": {
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "outside_year": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parsed_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmatched_labels": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflicts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "existing_trips": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "kept_existing": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_historical_vehicles": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "issues": {
+          "type": "object",
+          "properties": {
+            "MISSING_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NEGATIVE_DISTANCE": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "DISTANCE_REQUIRES_REVIEW": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": []
+        },
+        "import_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "already_imported": {
+          "type": "boolean"
+        },
+        "omitted_rows": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "year",
+        "files",
+        "input_rows",
+        "outside_year",
+        "parsed_rows",
+        "invalid_rows",
+        "unmatched_labels",
+        "conflicts",
+        "new_trips",
+        "existing_trips",
+        "kept_existing",
+        "duplicate_rows",
+        "vehicles",
+        "new_historical_vehicles",
+        "issues",
+        "import_id",
+        "already_imported",
+        "omitted_rows"
+      ],
+      "additionalProperties": false
+    },
+    "MaintenanceAttachment": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "status": {
+          "enum": [
+            "quarantined",
+            "clean",
+            "rejected",
+            "scanner_unavailable"
+          ]
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "mime_type",
+        "size_bytes",
+        "status",
+        "available",
+        "created_at"
+      ],
+      "additionalProperties": false
+    },
+    "MaintenanceEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "vehicle_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "category": {
+          "enum": [
+            "repair",
+            "tyres",
+            "other",
+            "oil"
+          ]
+        },
+        "performed_day": {
+          "type": "string",
+          "format": "date"
+        },
+        "odometer_km": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "workshop": {
+          "anyOf": [
+            {
+              "type": "string",
+              "maxLength": 200
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "amount": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d{1,8}\\.\\d{2}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "currency": {
+          "anyOf": [
+            {
+              "enum": [
+                "PLN",
+                "EUR",
+                "USD",
+                "GBP",
+                "CHF",
+                "CZK",
+                "SEK",
+                "NOK",
+                "DKK",
+                "HUF"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "oil_change_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "archived": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "reason": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "by": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "at",
+                "reason",
+                "by"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MaintenanceAttachment"
+          }
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "created_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_at": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "updated_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "vehicle_id",
+        "category",
+        "performed_day",
+        "odometer_km",
+        "description",
+        "workshop",
+        "amount",
+        "currency",
+        "oil_change_id",
+        "archived",
+        "attachments",
+        "version",
+        "created_at",
+        "created_by",
+        "updated_at",
+        "updated_by"
+      ],
+      "additionalProperties": false
+    },
+    "MaintenanceEntryList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MaintenanceEntry"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "totals": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "currency": {
+                "enum": [
+                  "PLN",
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "CHF",
+                  "CZK",
+                  "SEK",
+                  "NOK",
+                  "DKK",
+                  "HUF"
+                ]
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d{1,8}\\.\\d{2}$"
+              },
+              "entries": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "required": [
+              "currency",
+              "amount",
+              "entries"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+              },
+              "currency": {
+                "enum": [
+                  "PLN",
+                  "EUR",
+                  "USD",
+                  "GBP",
+                  "CHF",
+                  "CZK",
+                  "SEK",
+                  "NOK",
+                  "DKK",
+                  "HUF"
+                ]
+              },
+              "amount": {
+                "type": "string",
+                "pattern": "^\\d{1,8}\\.\\d{2}$"
+              }
+            },
+            "required": [
+              "month",
+              "currency",
+              "amount"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "without_cost": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "max_file_bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_files_per_entry": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "max_file_bytes",
+            "max_files_per_entry"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size",
+        "totals",
+        "months",
+        "without_cost",
+        "limits"
+      ],
+      "additionalProperties": false
+    },
+    "FuelPurchaseItem": {
+      "type": "object",
+      "properties": {
+        "operator": {
+          "type": "string"
+        },
+        "product": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "amount_basis": {
+          "type": "string"
+        },
+        "station": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "occurred_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "billed_amount": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "operator",
+        "product",
+        "category",
+        "unit",
+        "quantity",
+        "amount",
+        "currency",
+        "amount_basis",
+        "station",
+        "id",
+        "occurred_at",
+        "billed_amount"
+      ],
+      "additionalProperties": false
+    },
+    "FuelPurchaseList": {
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelPurchaseItem"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "items",
+        "total",
+        "page",
+        "page_size"
       ],
       "additionalProperties": false
     }

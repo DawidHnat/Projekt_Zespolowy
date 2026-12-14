@@ -1,5 +1,25 @@
 # Wygląd i moduły Fleet-Flow
 
+## Zakupy na karcie paliwowej — SCRUM-217
+
+Szczegóły karty pokazują stronicowaną historię zakupów obok historii przypisań.
+Paliwo, AdBlue i pozostałe produkty mają etykiety, ilość i jednostkę.
+Kwota źródłowa i zafakturowana są oddzielne; nieznana podstawa kwoty jest
+opisana tekstem. Pusta lista oznacza brak zaimportowanych zakupów, a nie
+zerowe spalanie. Błąd kolejnej strony usuwa wcześniejsze wiersze i pozwala
+ponowić odczyt. Widok korzysta z powierzchni i tokenów rejestru kart.
+
+## Import tras z plików — SCRUM-216
+
+Ewidencja udostępnia edytorom zwijany panel importu XLSX. Pliki i podgląd są
+wyłącznie w pamięci otwartego widoku. Wybór plików nie zapisuje przejazdów;
+zapis wymaga podglądu bieżących dopasowań i jawnego zatwierdzenia. Zmiana
+dopasowania lub pominięć unieważnia możliwość zapisu do nowego podglądu.
+Poprawne dopasowania są zwinięte; nierozstrzygnięte rozwinięte. Panel korzysta
+ze wspólnego VehiclePicker, komunikatów i tokenów. Błąd zachowuje wybrane
+pliki, a ponowienie zapisu nie tworzy duplikatów. Niezapisana edycja ewidencji
+blokuje import. Viewer korzysta z historii bez akcji zapisu.
+
 Pierwsza implementacja (SCRUM-38) ustala wygląd dashboardu inspirowany
 referencją zespołu. Przyjęto Inter, jasne tło, niebieski akcent i turkusowy
 kolor statusu sukcesu. Motyw i akcent są niezależne od zawartości kafelków.
@@ -561,6 +581,18 @@ przycisku pobierania. Zastąpienie i usunięcie wymagają potwierdzenia, a nieud
 podmiana zachowuje poprzedni dokument. Skany nie trafiają do pamięci przeglądarki
 ani pod publiczny adres. Wspólne zdjęcie pojazdu nie należy do tego przyrostu.
 
+### Naprawy, opony i koszty — SCRUM-92
+
+Zakładka „Przegląd” karty pojazdu ma pod terminami badania i OC sekcję
+`.maintenance-history`: filtry roku, miesiąca i kategorii oraz „Pokaż archiwum”,
+podsumowanie kosztów osobno dla każdej waluty (bez przeliczania; wpisy bez kwoty
+są nazwane, a nie liczone jako zero) i, dla całego roku, tabelę miesięcy. Wpis ma
+etykietę kategorii, datę, przebieg, opis, warsztat, kwotę i dokumenty ze wspólnego
+mechanizmu plików SCRUM-57/59. Wymiana oleju potwierdzona w Serwisie ma jeden
+powiązany wpis „Wymiana oleju” (akcent `--accent-soft`): jej data i przebieg są
+tylko do odczytu, a koszt i faktura dochodzą tutaj. Korekta i archiwizacja z
+powodem zostają w historii zmian; viewer ma widok tylko do odczytu.
+
 ### Kontrast i fokus panelu (SCRUM-107)
 
 Stopka wersji oraz opisy fallbacku mapy używają `--wallpaper-muted`, aby zachować
@@ -662,6 +694,33 @@ wyłącznie przy zapisanych przejazdach plikowych. Korzysta z powierzchni
 (także archiwalnego) lub ostatniego dostępnego okresu otwiera rzeczywisty
 miesiąc danych. Niezapisany szkic blokuje oba wybory. Pokrycie XLSX jest
 opisane osobno jako częściowe, bez sugerowania dostępności GPS lub postojów.
+
+### Ewidencja miesiąca — SCRUM-71
+
+Ekran Ewidencji ma przełącznik `role="tablist"`: „Okres pojazdu” (domyślny,
+SCRUM-62/186 bez zmian) i „Miesiąc (wszystkie pojazdy)”. Widok miesiąca używa tych
+samych powierzchni `.mileage-*`: filtrów (miesiąc, rok, wyszukiwanie, sortowanie,
+opcjonalny VehiclePicker, „Pokaż tylko wyłączone”), czterech kafelków (Trasy, Suma
+kompletnych km, Brak kierowcy, Brak celu) i listy `.ledger-row` z helperami
+SCRUM-81. Odznaki `.ledger-badge` mówią tekstem: Ręczny, Skorygowany, Wyłączony
+z powodem i nazwane braki w tonie `--warning`. Suma obejmuje tylko kompletne wpisy;
+braków nie zastępujemy zerami. Link „Wskazówki” prowadzi do Google Maps między
+zapisanymi miejscami i ma opis, że nie jest rzeczywistym śladem; bez obu miejsc
+linku nie ma. Edytor wpisu stoi obok listy (pod nią na telefonie); dla WEBFLEET
+data, godziny i pojazd są tylko do odczytu, a pod polami widać wartości źródła.
+Wyłączenie wymaga powodu i jest odwracalne. To widok strony, bez nowych widgetów.
+
+### Kolejność tras i ciągłość — SCRUM-72
+
+Kolejność jest wspólna dla pojazdu i miesiąca, zapisana po trwałych ID; na start
+chronologiczna. Przesuwanie działa tylko dla edytora, przy wybranym pojeździe,
+sortowaniu „Kolejność” i widoku aktywnych wpisów; w innych przypadkach nagłówek
+listy mówi dlaczego. Przeciąganie ma zawsze alternatywę klawiaturową: przyciski
+„Wyżej”/„Niżej” z pełną nazwą wpisu w `aria-label`. Miejsce upuszczenia pokazuje
+linia w kolorze `--accent`. Niespójność z poprzednią trasą (czas lub miejsce) to
+odznaka i opis w tonie `--danger`; brak danych do porównania to neutralne
+„Ciągłość do sprawdzenia”, nigdy fałszywe „OK”. Reguła miejsc (wielkość liter,
+akcenty spacji, interpunkcja) jest tymczasowa do decyzji PO.
 
 ### Czytelne przestrzenie i kolejność floty — SCRUM-188
 
