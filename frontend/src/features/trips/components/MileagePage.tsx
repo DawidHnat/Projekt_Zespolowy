@@ -14,6 +14,7 @@ import { previousDay, warsawDay } from "../model/trip-day";
 import { TripAnnotationEditor } from "./TripAnnotationEditor";
 import { TripCoverageNote } from "./TripCoverageNote";
 import { TripFileHistory } from "./TripFileHistory";
+import { TripFileImport } from "./TripFileImport";
 import { TripDictionaryPanel } from "./TripDictionaryPanel";
 import type { TripDictionaryEntry } from "../model/dictionary";
 import { LedgerView } from "./LedgerView";
@@ -69,6 +70,8 @@ function PeriodView({ canEdit, purposes, onDirty }: {
   canEdit: boolean; purposes: TripDictionaryEntry[]; onDirty: (value: boolean) => void;
 }) {
   const [initial] = useState(() => initialPeriod());
+  const { user } = useAuth();
+  const [fileRevision, setFileRevision] = useState(0);
   // Recomputed on render: the page may stay open past Warsaw midnight.
   const today = warsawDay();
   const [from, setFrom] = useState(initial.from);
@@ -129,7 +132,8 @@ function PeriodView({ canEdit, purposes, onDirty }: {
   ] : [];
 
   return <>
-    <TripFileHistory disabled={dirty} onSelect={value => {
+    {canEdit && <TripFileImport key={user?.id} disabled={dirty} onImported={() => { setFileRevision(value => value + 1); setRecheck(value => value + 1); }} />}
+    <TripFileHistory key={fileRevision} disabled={dirty} onSelect={value => {
       resetView(); setVehicle({ id: value.id, name: value.name });
       setFrom(value.from); setThrough(value.through);
     }} />
