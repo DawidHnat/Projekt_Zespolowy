@@ -30,6 +30,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.drivers.access_logs import protect_driver_access_logs
 from app.modules.drivers.photos import router as driver_photos_router
 from app.modules.drivers.router import router as drivers_router
+from app.modules.fleet.clamav import ClamAVScanner
 from app.modules.fleet.documents import (
     PrivateAttachmentStore,
     UnconfiguredAttachmentStore,
@@ -46,6 +47,7 @@ from app.modules.privacy.export import router as privacy_export_router
 from app.modules.privacy.retention import router as privacy_retention_router
 from app.modules.trips.dictionary import router as trip_dictionary_router
 from app.modules.trips.file_routes import router as trip_file_router
+from app.modules.trips.ledger import router as trip_ledger_router
 from app.modules.trips.router import router as trips_router
 
 
@@ -84,7 +86,11 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
         if settings.upload_storage_configured and settings.upload_storage_dir
         else UnconfiguredAttachmentStore()
     )
-    app.state.malware_scanner = UnconfiguredMalwareScanner()
+    app.state.malware_scanner = (
+        ClamAVScanner(settings.clamav_host, settings.clamav_port, settings.clamav_timeout_seconds)
+        if settings.clamav_host
+        else UnconfiguredMalwareScanner()
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(settings.origins),
@@ -109,6 +115,8 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(maintenance_entries_router)
     app.include_router(fuel_cards_router)
     app.include_router(trip_dictionary_router)
+    # Static /trips/ledger and /trips/manual are registered before /trips/{trip_id}.
+    app.include_router(trip_ledger_router)
     app.include_router(trip_file_router)
     app.include_router(trips_router)
     app.include_router(preferences_router)
