@@ -11,14 +11,16 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 
 from app import sync_worker as worker_cli
 from app.core.config import WebfleetSettings
 from app.core.models import Driver, Measurement, SyncState, Vehicle
 from app.core.settings import Settings
 from app.main import create_app
+from app.modules.drivers.models import DriverAssignment
 from app.modules.fleet import sync
 
 
@@ -270,6 +272,31 @@ def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_
         )
 
     try:
+        # A separate database connection owns the source lock, then disconnects.
+        # NullPool physically closes the connection instead of retaining the lock.
+        lock_owner = create_engine(url, poolclass=NullPool)
+        try:
+            with lock_owner.connect() as connection:
+                assert connection.execute(
+                    text("SELECT pg_try_advisory_lock(:key)"),
+                    {"key": sync.source_lock_id(source)},
+                ).scalar()
+                connection.commit()
+                assert (
+                    sync.sync_once(
+                        engine,
+                        webfleet,
+                        client_factory=FakeClient,
+                        now=now,
+                        sync_interval_seconds=60,
+                    )
+                    == "busy"
+                )
+                assert provider_reads == []
+        finally:
+            lock_owner.dispose()
+
+        # The disconnected owner's lock must no longer prevent a successful cycle.
         with ThreadPoolExecutor(max_workers=2) as pool:
             f1 = pool.submit(run_instance)
             f2 = pool.submit(run_instance)
@@ -278,26 +305,53 @@ def test_postgres_multi_instance_workers_share_lock_cooldown_and_preserve_local_
         assert results in (["busy", "ok"], ["ok", "rate_limited"])
         assert provider_reads == ["vehicles", "objects"]
 
-        # Immediate second cycle on restarted worker respects the shared 60s cooldown.
-        restarted = sync.sync_once(
-            engine,
-            webfleet,
-            client_factory=FakeClient,
-            now=now + timedelta(seconds=30),
-            sync_interval_seconds=60,
-        )
-        assert restarted == "rate_limited"
-        assert provider_reads == ["vehicles", "objects"]
-
-        # Cached vehicles, sync state, and local manual drivers survive worker/API restarts.
         with Session(engine) as session:
-            state = session.get(SyncState, source)
-            assert state is not None and state.last_success_at is not None
             vehicle = session.scalar(select(Vehicle).where(Vehicle.source_account == source))
-            assert vehicle is not None and vehicle.license_plate == "GD 10601"
-            assert session.get(Driver, driver_id) is not None
+            assert vehicle is not None
+            vehicle_id = vehicle.id
+            assignment = DriverAssignment(
+                driver_id=driver_id, vehicle_id=vehicle_id, started_at=now, active=True
+            )
+            vehicle.driver_id = driver_id
+            session.add(assignment)
+            session.commit()
+            assignment_id = assignment.id
+
+        # A fresh worker engine must respect the persisted cooldown, not process memory.
+        restarted_engine = create_engine(url)
+        try:
+            restarted = sync.sync_once(
+                restarted_engine,
+                webfleet,
+                client_factory=FakeClient,
+                now=now + timedelta(seconds=30),
+                sync_interval_seconds=60,
+            )
+            assert restarted == "rate_limited"
+            assert provider_reads == ["vehicles", "objects"]
+        finally:
+            restarted_engine.dispose()
+
+        # Start and stop two independent API lifespans on the same synthetic database.
+        for _ in range(2):
+            app = create_app(_test_settings(), engine=create_engine(url))
+            with TestClient(app) as client:
+                assert client.get("/api/health/ready").status_code == 200
+                with app.state.sessions() as session:
+                    state = session.get(SyncState, source)
+                    assert state is not None and state.last_success_at is not None
+                    vehicle = session.get(Vehicle, vehicle_id)
+                    assert vehicle is not None and vehicle.license_plate == "GD 10601"
+                    assert vehicle.driver_id == driver_id
+                    assert session.get(Driver, driver_id) is not None
+                    persisted = session.get(DriverAssignment, assignment_id)
+                    assert persisted is not None and persisted.active
+                    assert persisted.driver_id == driver_id
+                    assert persisted.vehicle_id == vehicle_id
+        assert provider_reads == ["vehicles", "objects"]
     finally:
         with Session(engine) as session:
+            session.query(DriverAssignment).filter(DriverAssignment.driver_id == driver_id).delete()
             veh_ids = select(Vehicle.id).where(Vehicle.source_account == source)
             session.query(Measurement).filter(Measurement.vehicle_id.in_(veh_ids)).delete(
                 synchronize_session=False
