@@ -1,5 +1,6 @@
 """SCRUM-108: validate real synthetic API responses against the one SCRUM-36 source."""
 
+import base64
 import copy
 import json
 import struct
@@ -506,6 +507,55 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
             "scope": "oil",
         },
     )
+    # SCRUM-92: maintenance history; the oil change above already has its linked entry.
+    service_day = now.astimezone(ZoneInfo("Europe/Warsaw")).date().isoformat()
+    service = check(
+        "POST",
+        "/maintenance/entries",
+        expected=201,
+        json={
+            "vehicle_id": vehicle,
+            "category": "repair",
+            "performed_day": service_day,
+            "description": "Wymiana klocków",
+            "amount": "450.50",
+            "currency": "PLN",
+        },
+    )
+    service = check(
+        "PATCH",
+        "/maintenance/entries/{id}",
+        f"/maintenance/entries/{service['id']}",
+        json={"version": service["version"], "workshop": "Serwis syntetyczny"},
+    )
+    service_file = check(
+        "POST",
+        "/maintenance/entries/{id}/attachments",
+        f"/maintenance/entries/{service['id']}/attachments",
+        expected=201,
+        content=pdf_bytes,
+        headers={**ORIGIN, "Content-Type": "application/pdf", "X-Upload-Filename": "faktura.pdf"},
+    )
+    assert service_file["available"] is True
+    service_list = check("GET", "/maintenance/entries", params={"vehicle_id": vehicle})
+    assert {item["category"] for item in service_list["items"]} >= {"repair", "oil"}
+    check(
+        "DELETE",
+        "/maintenance/entries/{id}/attachments/{attachment_id}",
+        f"/maintenance/entries/{service['id']}/attachments/{service_file['id']}",
+    )
+    archived_service = check(
+        "POST",
+        "/maintenance/entries/{id}/archive",
+        f"/maintenance/entries/{service['id']}/archive",
+        json={"version": service["version"], "reason": "Duplikat"},
+    )
+    check(
+        "POST",
+        "/maintenance/entries/{id}/restore",
+        f"/maintenance/entries/{service['id']}/restore",
+        json={"version": archived_service["version"]},
+    )
     check("GET", "/trips/file-imports")
     audit_actors = check("GET", "/audit/actors")
     assert len(audit_actors["items"]) >= 1
@@ -565,6 +615,16 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         json={"version": 3, "request_id": str(uuid4())},
     )
     check("GET", "/fuel-cards/{card_id}/access-log", f"/fuel-cards/{identity}/access-log")
+    from test_trip_file_import import row, workbook
+
+    upload = {
+        "files": [base64.b64encode(workbook([row()])).decode()],
+        "mapping": {"P01 - SYN 12345": vehicle},
+    }
+    plan = check("POST", "/trips/file-imports/preview", json=upload)
+    check(
+        "POST", "/trips/file-imports/commit", json={**upload, "expected_plan": plan["plan_sha256"]}
+    )
     check("POST", "/auth/logout")
     check(
         "POST", "/auth/password/request", json={"username": "nonexistent-synthetic-contract-user"}

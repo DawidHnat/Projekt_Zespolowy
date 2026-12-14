@@ -9,6 +9,17 @@ opisana tekstem. Pusta lista oznacza brak zaimportowanych zakupów, a nie
 zerowe spalanie. Błąd kolejnej strony usuwa wcześniejsze wiersze i pozwala
 ponowić odczyt. Widok korzysta z powierzchni i tokenów rejestru kart.
 
+## Import tras z plików — SCRUM-216
+
+Ewidencja udostępnia edytorom zwijany panel importu XLSX. Pliki i podgląd są
+wyłącznie w pamięci otwartego widoku. Wybór plików nie zapisuje przejazdów;
+zapis wymaga podglądu bieżących dopasowań i jawnego zatwierdzenia. Zmiana
+dopasowania lub pominięć unieważnia możliwość zapisu do nowego podglądu.
+Poprawne dopasowania są zwinięte; nierozstrzygnięte rozwinięte. Panel korzysta
+ze wspólnego VehiclePicker, komunikatów i tokenów. Błąd zachowuje wybrane
+pliki, a ponowienie zapisu nie tworzy duplikatów. Niezapisana edycja ewidencji
+blokuje import. Viewer korzysta z historii bez akcji zapisu.
+
 Pierwsza implementacja (SCRUM-38) ustala wygląd dashboardu inspirowany
 referencją zespołu. Przyjęto Inter, jasne tło, niebieski akcent i turkusowy
 kolor statusu sukcesu. Motyw i akcent są niezależne od zawartości kafelków.
@@ -569,6 +580,18 @@ rozmiar i nazwę, a o treści decyduje serwer. Plik bez pozytywnej kontroli nie 
 przycisku pobierania. Zastąpienie i usunięcie wymagają potwierdzenia, a nieudana
 podmiana zachowuje poprzedni dokument. Skany nie trafiają do pamięci przeglądarki
 ani pod publiczny adres. Wspólne zdjęcie pojazdu nie należy do tego przyrostu.
+
+### Naprawy, opony i koszty — SCRUM-92
+
+Zakładka „Przegląd” karty pojazdu ma pod terminami badania i OC sekcję
+`.maintenance-history`: filtry roku, miesiąca i kategorii oraz „Pokaż archiwum”,
+podsumowanie kosztów osobno dla każdej waluty (bez przeliczania; wpisy bez kwoty
+są nazwane, a nie liczone jako zero) i, dla całego roku, tabelę miesięcy. Wpis ma
+etykietę kategorii, datę, przebieg, opis, warsztat, kwotę i dokumenty ze wspólnego
+mechanizmu plików SCRUM-57/59. Wymiana oleju potwierdzona w Serwisie ma jeden
+powiązany wpis „Wymiana oleju” (akcent `--accent-soft`): jej data i przebieg są
+tylko do odczytu, a koszt i faktura dochodzą tutaj. Korekta i archiwizacja z
+powodem zostają w historii zmian; viewer ma widok tylko do odczytu.
 
 ### Kontrast i fokus panelu (SCRUM-107)
 

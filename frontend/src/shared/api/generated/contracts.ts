@@ -62,7 +62,7 @@ export type AnnotationDriver = { "id": string; "display_name": string; "historic
 export type AssignmentCompatibility = { "status": "compatible" | "incompatible" | "unverified"; "reason": string; "reasons": Array<string>; "required_category": string | null; "accepted_categories": Array<string>; "message": string; "historical_warning": string | null; };
 export type AuditActorList = { "items": Array<Author>; };
 export type AuditVehicleRef = { "id": string; "name": string; "license_plate": string | null; };
-export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type": "user" | "import" | "system"; "actor": Author | null; "entity_type": "vehicle" | "vehicle_odometer" | "vehicle_document" | "driver" | "driver_assignment" | "trip_annotation" | "user_account" | "user_session" | "deadline_case"; "entity_id": string; "vehicle_id": string | null; "vehicle": AuditVehicleRef | null; "operation": string; "outcome": "succeeded" | "denied" | "failed"; "correlation_id": string; "changes": {  }; };
+export type AuditEventItem = { "id": string; "occurred_at": string; "actor_type": "user" | "import" | "system"; "actor": Author | null; "entity_type": "vehicle" | "vehicle_odometer" | "vehicle_document" | "driver" | "driver_assignment" | "trip_annotation" | "user_account" | "user_session" | "deadline_case" | "maintenance_entry"; "entity_id": string; "vehicle_id": string | null; "vehicle": AuditVehicleRef | null; "operation": string; "outcome": "succeeded" | "denied" | "failed"; "correlation_id": string; "changes": {  }; };
 export type AuditEventList = { "items": Array<AuditEventItem>; "total": number; "page": number; "page_size": number; };
 export type VehicleAssignmentHistoryItem = { "id": string; "driver": { "id": string; "display_name": string; "active": boolean; }; "active": boolean; "start_known": boolean; "started_at": string | null; "ended_at": string | null; "recorded_at": string; };
 export type VehicleAssignmentHistory = { "items": Array<VehicleAssignmentHistoryItem>; "total": number; "page": number; "page_size": number; };
@@ -85,6 +85,15 @@ export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; 
 export type LedgerEntry = { "id": string; "origin": "webfleet" | "manual"; "day": string; "start_at": string; "end_at": string | null; "start_label": string | null; "end_label": string | null; "distance_km": number | null; "source": { "start_address": string | null; "end_address": string | null; "distance_km": number | null; } | null; "corrected": boolean; "driver": { "id": string; "display_name": string; "active": boolean; } | null; "purpose": string | null; "description": string | null; "excluded": { "at": string; "reason": string | null; "by": string | null; } | null; "missing": Array<"driver" | "purpose" | "distance">; "complete": boolean; "vehicle": { "id": string; "name": string; "license_plate": string | null; "photo_version": number; "archived": boolean; }; "version": number; "updated_at": string | null; "updated_by": string | null; "continuity": { "state": "first" | "ok" | "warning" | "unknown"; "previous_id": string | null; "warnings": Array<string>; "unknown": Array<string>; } | null; "start_time_known": boolean; "movable": { "up": boolean; "down": boolean; } | null; };
 export type Ledger = { "items": Array<LedgerEntry>; "total": number; "page": number; "page_size": number; "month": string; "summary": { "trips": number; "complete_km": number; "missing_driver": number; "missing_purpose": number; "missing_distance": number; "excluded": number; }; "order": LedgerOrder | null; };
 export type LedgerOrder = { "vehicle_id": string; "month"?: string; "version": number; };
+export type TripFileOmittedRow = { "file": number; "row": number; };
+export type TripFileUploadCandidate = { "id": string; "name": string; };
+export type TripFileUploadVehicle = { "label": string; "vehicle_id": string | null; "candidates": Array<TripFileUploadCandidate>; "create_historical": boolean; };
+export type TripFileUploadIssue = { "file": number; "row": number; "code": string; };
+export type TripFileUploadPlan = { "plan_sha256": string; "summary": TripFileImportSummary; "vehicles": Array<TripFileUploadVehicle>; "errors": Array<TripFileUploadIssue>; "unmatched": Array<string>; "omitted_rows": number; "can_commit": boolean; };
+export type TripFileUploadResult = { "year": number; "files": number; "input_rows": number; "outside_year": number; "parsed_rows": number; "invalid_rows": number; "unmatched_labels": number; "conflicts": number; "new_trips": number; "existing_trips": number; "kept_existing": number; "duplicate_rows": number; "vehicles": number; "new_historical_vehicles": number; "issues": { "MISSING_DISTANCE"?: number; "NEGATIVE_DISTANCE"?: number; "DISTANCE_REQUIRES_REVIEW"?: number; }; "import_id": string; "already_imported": boolean; "omitted_rows": number; };
+export type MaintenanceAttachment = { "id": string; "name": string; "mime_type": string; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "created_at": string | null; };
+export type MaintenanceEntry = { "id": string; "vehicle_id": string; "category": "repair" | "tyres" | "other" | "oil"; "performed_day": string; "odometer_km": number | null; "description": string; "workshop": string | null; "amount": string | null; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF" | null; "oil_change_id": string | null; "archived": { "at": string; "reason": string | null; "by": string | null; } | null; "attachments": Array<MaintenanceAttachment>; "version": number; "created_at": string | null; "created_by": string | null; "updated_at": string | null; "updated_by": string | null; };
+export type MaintenanceEntryList = { "items": Array<MaintenanceEntry>; "total": number; "page": number; "page_size": number; "totals": Array<{ "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; "entries": number; }>; "months": Array<{ "month": string; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; }>; "without_cost": number; "limits": { "max_file_bytes": number; "max_files_per_entry": number; }; };
 export type FuelPurchaseItem = { "operator": string; "product": string; "category": string; "unit": string; "quantity": string; "amount": string; "currency": string; "amount_basis": string; "station": string; "id": string; "occurred_at": string; "billed_amount": string | null; };
 export type FuelPurchaseList = { "items": Array<FuelPurchaseItem>; "total": number; "page": number; "page_size": number; };
 
@@ -150,6 +159,13 @@ export type Responses = {
   "PUT /maintenance/oil/{vehicle_id}/interval": OilMutationResult;
   "POST /maintenance/oil/{vehicle_id}/changes": OilMutationResult;
   "GET /maintenance/oil/{vehicle_id}": OilService;
+  "GET /maintenance/entries": MaintenanceEntryList;
+  "POST /maintenance/entries": MaintenanceEntry;
+  "PATCH /maintenance/entries/{id}": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/archive": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/restore": MaintenanceEntry;
+  "POST /maintenance/entries/{id}/attachments": MaintenanceAttachment;
+  "DELETE /maintenance/entries/{id}/attachments/{attachment_id}": OkResponse;
   "GET /fleet/vehicle-order": VehicleOrder;
   "GET /fleet/vehicles/{id}/assignments": VehicleAssignmentHistory;
   "GET /audit/actors": AuditActorList;
@@ -167,5 +183,7 @@ export type Responses = {
   "PUT /fuel-cards/{card_id}/pin": FuelCardMutation;
   "DELETE /fuel-cards/{card_id}/pin": FuelCardMutation;
   "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
+  "POST /trips/file-imports/preview": TripFileUploadPlan;
+  "POST /trips/file-imports/commit": TripFileUploadResult;
   "GET /fuel-cards/{card_id}/purchases": FuelPurchaseList;
 };

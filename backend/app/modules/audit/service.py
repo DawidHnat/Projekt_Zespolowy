@@ -134,6 +134,23 @@ ALLOWED_FIELDS_BY_ENTITY: dict[str, frozenset[str]] = {
             "position",
         }
     ),
+    "maintenance_entry": frozenset(
+        {
+            "vehicle_id",
+            "category",
+            "performed_day",
+            "odometer_km",
+            "description",
+            "workshop",
+            "amount",
+            "currency",
+            "oil_change_id",
+            "archived",
+            "archived_reason",
+            "attachment",
+            "version",
+        }
+    ),
     "user_account": frozenset(
         {
             "role",
