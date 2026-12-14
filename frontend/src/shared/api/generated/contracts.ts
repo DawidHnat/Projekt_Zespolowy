@@ -94,6 +94,8 @@ export type TripFileUploadResult = { "year": number; "files": number; "input_row
 export type MaintenanceAttachment = { "id": string; "name": string; "mime_type": string; "size_bytes": number; "status": "quarantined" | "clean" | "rejected" | "scanner_unavailable"; "available": boolean; "created_at": string | null; };
 export type MaintenanceEntry = { "id": string; "vehicle_id": string; "category": "repair" | "tyres" | "other" | "oil"; "performed_day": string; "odometer_km": number | null; "description": string; "workshop": string | null; "amount": string | null; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF" | null; "oil_change_id": string | null; "archived": { "at": string; "reason": string | null; "by": string | null; } | null; "attachments": Array<MaintenanceAttachment>; "version": number; "created_at": string | null; "created_by": string | null; "updated_at": string | null; "updated_by": string | null; };
 export type MaintenanceEntryList = { "items": Array<MaintenanceEntry>; "total": number; "page": number; "page_size": number; "totals": Array<{ "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; "entries": number; }>; "months": Array<{ "month": string; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; }>; "without_cost": number; "limits": { "max_file_bytes": number; "max_files_per_entry": number; }; };
+export type FuelPurchaseItem = { "operator": string; "product": string; "category": string; "unit": string; "quantity": string; "amount": string; "currency": string; "amount_basis": string; "station": string; "id": string; "occurred_at": string; "billed_amount": string | null; };
+export type FuelPurchaseList = { "items": Array<FuelPurchaseItem>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -183,4 +185,5 @@ export type Responses = {
   "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
   "POST /trips/file-imports/preview": TripFileUploadPlan;
   "POST /trips/file-imports/commit": TripFileUploadResult;
+  "GET /fuel-cards/{card_id}/purchases": FuelPurchaseList;
 };

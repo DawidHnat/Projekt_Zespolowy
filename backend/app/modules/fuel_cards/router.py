@@ -14,7 +14,7 @@ from app.modules.auth.models import User
 from app.modules.auth.service import administrator, aware, check_origin, current_user, editor
 from app.modules.fleet.sync import account_key
 from app.modules.fuel_cards import vault
-from app.modules.fuel_cards.models import CardAssignment, CardAudit, FuelCard
+from app.modules.fuel_cards.models import CardAssignment, CardAudit, FuelCard, FuelPurchase
 from app.modules.fuel_cards.schemas import CardCreate, CardUpdate, PinWrite, Versioned
 from app.modules.fuel_cards.service import (
     apply_fields,
@@ -92,6 +92,31 @@ def listing(
 def detail(card_id: UUID, request: Request, session: SessionDep):
     card = find_card(session, source(request), card_id)
     return card_payload(card, session.get(Vehicle, card.vehicle_id) if card.vehicle_id else None)
+
+
+@router.get("/{card_id}/purchases")
+def purchases(
+    card_id: UUID, request: Request, session: SessionDep, page: Page = 1, page_size: Size = 25
+):
+    card = find_card(session, source(request), card_id)
+    query = select(FuelPurchase).where(
+        FuelPurchase.card_id == card.id, FuelPurchase.source_account == source(request)
+    )
+    total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = session.scalars(
+        query.order_by(FuelPurchase.occurred_at.desc(), FuelPurchase.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    ).all()
+    return {
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "items": [
+            {"id": str(row.id), "occurred_at": aware(row.occurred_at).isoformat(), **row.facts}
+            for row in rows
+        ],
+    }
 
 
 @router.post("", status_code=201)
