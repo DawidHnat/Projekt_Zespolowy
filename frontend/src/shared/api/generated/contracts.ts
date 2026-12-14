@@ -85,6 +85,12 @@ export type DeadlineCaseList = { "items": Array<DeadlineCase>; "total": number; 
 export type LedgerEntry = { "id": string; "origin": "webfleet" | "manual"; "day": string; "start_at": string; "end_at": string | null; "start_label": string | null; "end_label": string | null; "distance_km": number | null; "source": { "start_address": string | null; "end_address": string | null; "distance_km": number | null; } | null; "corrected": boolean; "driver": { "id": string; "display_name": string; "active": boolean; } | null; "purpose": string | null; "description": string | null; "excluded": { "at": string; "reason": string | null; "by": string | null; } | null; "missing": Array<"driver" | "purpose" | "distance">; "complete": boolean; "vehicle": { "id": string; "name": string; "license_plate": string | null; "photo_version": number; "archived": boolean; }; "version": number; "updated_at": string | null; "updated_by": string | null; "continuity": { "state": "first" | "ok" | "warning" | "unknown"; "previous_id": string | null; "warnings": Array<string>; "unknown": Array<string>; } | null; "start_time_known": boolean; "movable": { "up": boolean; "down": boolean; } | null; };
 export type Ledger = { "items": Array<LedgerEntry>; "total": number; "page": number; "page_size": number; "month": string; "summary": { "trips": number; "complete_km": number; "missing_driver": number; "missing_purpose": number; "missing_distance": number; "excluded": number; }; "order": LedgerOrder | null; };
 export type LedgerOrder = { "vehicle_id": string; "month"?: string; "version": number; };
+export type TripFileOmittedRow = { "file": number; "row": number; };
+export type TripFileUploadCandidate = { "id": string; "name": string; };
+export type TripFileUploadVehicle = { "label": string; "vehicle_id": string | null; "candidates": Array<TripFileUploadCandidate>; "create_historical": boolean; };
+export type TripFileUploadIssue = { "file": number; "row": number; "code": string; };
+export type TripFileUploadPlan = { "plan_sha256": string; "summary": TripFileImportSummary; "vehicles": Array<TripFileUploadVehicle>; "errors": Array<TripFileUploadIssue>; "unmatched": Array<string>; "omitted_rows": number; "can_commit": boolean; };
+export type TripFileUploadResult = { "year": number; "files": number; "input_rows": number; "outside_year": number; "parsed_rows": number; "invalid_rows": number; "unmatched_labels": number; "conflicts": number; "new_trips": number; "existing_trips": number; "kept_existing": number; "duplicate_rows": number; "vehicles": number; "new_historical_vehicles": number; "issues": { "MISSING_DISTANCE"?: number; "NEGATIVE_DISTANCE"?: number; "DISTANCE_REQUIRES_REVIEW"?: number; }; "import_id": string; "already_imported": boolean; "omitted_rows": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -165,4 +171,6 @@ export type Responses = {
   "PUT /fuel-cards/{card_id}/pin": FuelCardMutation;
   "DELETE /fuel-cards/{card_id}/pin": FuelCardMutation;
   "POST /fuel-cards/{card_id}/pin/reveal": FuelPinReveal;
+  "POST /trips/file-imports/preview": TripFileUploadPlan;
+  "POST /trips/file-imports/commit": TripFileUploadResult;
 };

@@ -60,9 +60,9 @@ export function ServicePage() {
       {saved && <p role="status">Zapisano dane serwisu.</p>}
       {loading && <p role="status">Pobieranie serwisu…</p>}
       {error && <p role="alert"><ErrorText message={error} /></p>}
-      {data && (data.items.length ? <ul className="service-list" aria-label="Serwis pojazdów">{data.items.map(item => <li key={item.vehicle_id}>
+      {data && (data.items.length ? <ul className="service-list" aria-label="Serwis pojazdów">{data.items.map(item => <li key={item.vehicle_id} data-status={item.status}>
         <div className="service-heading"><CarFront size={24} aria-hidden="true" /><h3>{item.name}{item.license_plate ? ` · ${item.license_plate}` : ""}</h3><span className="service-status" data-status={item.status}>{statusLabel[item.status]}</span></div>
-        <p>Przebieg z API: <strong>{number(item.current_odometer_km)}{item.current_odometer_km === null ? "" : " km"}</strong> · {timestamp(item.observed_at)} (czas polski)</p>
+        <p className="service-reading">Przebieg z API: <strong>{number(item.current_odometer_km)}{item.current_odometer_km === null ? "" : " km"}</strong> · {timestamp(item.observed_at)} (czas polski)</p>
         {item.odometer_warning && <p className="service-warning">{warningLabel[item.odometer_warning]}. Termin czasowy jest oceniany niezależnie.</p>}
         <dl className="service-metrics">
           <div><dt>Od wymiany / interwał</dt><dd>{number(item.used_km)} / {number(item.interval_km)} km</dd></div>
