@@ -153,7 +153,9 @@ test("etap05: a restored vehicle inactive in the source opens from the assignmen
   });
   await login(page, "#drivers");
   await page.getByRole("button", { name: driver.display_name, exact: true }).first().click();
-  await page.getByLabel("Stan przypisań", { exact: true }).selectOption("history");
+  const profile = page.getByRole("dialog", { name: driver.display_name, exact: true });
+  await profile.getByRole("tab", { name: /Pojazdy/ }).click();
+  await profile.getByRole("button", { name: "Historia", exact: true }).click();
   const details = page.getByRole("button", { name: "Szczegóły pojazdu", exact: true });
   await expect(details).toBeEnabled();
   await details.click();

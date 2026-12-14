@@ -15,12 +15,12 @@ import {
 } from "../../../shared/api/account-preferences";
 import { api, ApiError } from "../../../shared/api/client";
 import { withErrorReference } from "../../../shared/api/error-reference";
-import { prepareLocalImage } from "../../../shared/media/local-image";
 import {
   fromPhotoState,
   notePhotoVersions,
   photoErrorMessage,
   photoUrls,
+  prepareVehiclePhotoUpload,
   type PhotoKnowledge,
   type PhotoState,
 } from "./vehicle-photo";
@@ -343,10 +343,8 @@ function usePreferences(scope: string) {
     setBusy(id);
     setPhotoError("");
     try {
-      const image = await prepareLocalImage(file, 1024);
+      const body = await prepareVehiclePhotoUpload(file);
       if (!mounted.current || operation.current !== revisionId) return;
-      const body = new FormData();
-      body.append("file", image.blob, "zdjecie.webp");
       const state = await api<PhotoState>(`/fleet/vehicles/${encodeURIComponent(id)}/photo`, { method: "PUT", body });
       if (!mounted.current) return;
       learnPhoto(id, state);

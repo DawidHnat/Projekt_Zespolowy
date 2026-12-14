@@ -20,7 +20,7 @@ from app.core.models import Driver, Vehicle
 from app.core.observability import current_correlation_id
 from app.modules.auth.models import User
 from app.modules.auth.service import administrator, now_utc
-from app.modules.drivers.models import DriverAssignment
+from app.modules.drivers.models import DriverAssignment, DriverPhoto
 from app.modules.fleet.sync import account_key
 from app.modules.trips.models import Trip
 
@@ -57,6 +57,8 @@ def _preview_hash(
     active_assignment_ids: list[str],
     historical_assignments: int,
     trip_ids: list[str],
+    photo_version: int,
+    has_photo: bool,
 ) -> str:
     raw = "|".join(
         [
@@ -68,6 +70,8 @@ def _preview_hash(
             ",".join(active_assignment_ids),
             str(historical_assignments),
             ",".join(trip_ids),
+            str(photo_version),
+            str(has_photo),
         ]
     )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
@@ -163,6 +167,10 @@ def _build_plan(
         and not driver.active
     )
     driver_version = int(getattr(driver, "version", 1) or 1)
+    has_photo = (
+        session.scalar(select(DriverPhoto.driver_id).where(DriverPhoto.driver_id == driver.id))
+        is not None
+    )
     plan_hash = _preview_hash(
         driver.id,
         driver_version,
@@ -172,6 +180,8 @@ def _build_plan(
         active_assignment_ids,
         historical_assignments,
         [str(tid) for tid in trip_ids_uuids],
+        driver.photo_version,
+        has_photo,
     )
     plan = {
         "driver_id": str(driver.id),
@@ -180,6 +190,7 @@ def _build_plan(
         "already_anonymized": already_anonymized,
         "preview_hash": plan_hash,
         "to_anonymize": {
+            "driver_photos": 0 if payload.legal_hold else int(has_photo),
             "driver_profile_fields": 0 if (payload.legal_hold or already_anonymized) else 1,
             "detached_trip_links": (
                 0
@@ -191,6 +202,7 @@ def _build_plan(
             "active_assignments": 0 if payload.legal_hold else active_assignments,
         },
         "to_retain": {
+            "driver_photos": int(has_photo) if payload.legal_hold else 0,
             "historical_assignments": historical_assignments,
             "trip_facts": trips_count if payload.retain_trip_facts else 0,
             "reason": (
@@ -219,6 +231,7 @@ def preview_erasure(
         counts={
             "active_assignments": plan["to_close"]["active_assignments"],
             "trip_facts_retained": plan["to_retain"]["trip_facts"],
+            "driver_photos": plan["to_anonymize"]["driver_photos"],
         },
     )
     return plan
@@ -237,6 +250,7 @@ def execute_erasure(
     is_idempotent_retry = (
         plan["already_anonymized"]
         and not open_rows
+        and not plan["to_anonymize"]["driver_photos"]
         and (payload.mode != "anonymize_and_detach_trips" or not trip_ids)
         and _COMPLETED_HASHES.get(completed_key) == payload.confirm_preview_hash
     )
@@ -254,7 +268,12 @@ def execute_erasure(
             actor_id=actor.id,
             approved_reference=payload.approved_reference,
             status="refused_legal_hold",
-            counts={"anonymized": 0, "closed_assignments": 0, "detached_trips": 0},
+            counts={
+                "anonymized": 0,
+                "closed_assignments": 0,
+                "detached_trips": 0,
+                "deleted_photos": 0,
+            },
         )
         return {
             "status": "refused_legal_hold",
@@ -264,6 +283,7 @@ def execute_erasure(
             "anonymized": 0,
             "closed_assignments": 0,
             "detached_trips": 0,
+            "deleted_photos": 0,
             "retained": plan["to_retain"],
         }
 
@@ -285,6 +305,11 @@ def execute_erasure(
     if payload.mode == "anonymize_and_detach_trips" and trip_ids:
         res = session.execute(update(Trip).where(Trip.id.in_(trip_ids)).values(driver_id=None))
         detached_trips = res.rowcount or 0
+
+    photo = session.get(DriverPhoto, driver.id)
+    if photo is not None:
+        session.delete(photo)
+        driver.photo_version += 1
 
     anonymized = 0
     if not plan["already_anonymized"]:
@@ -310,11 +335,16 @@ def execute_erasure(
     session.commit()
     if not is_idempotent_retry:
         _COMPLETED_HASHES[completed_key] = payload.confirm_preview_hash
-    status = "already_anonymized" if anonymized == 0 and closed_assignments == 0 else "executed"
+    status = (
+        "already_anonymized"
+        if anonymized == 0 and closed_assignments == 0 and detached_trips == 0 and photo is None
+        else "executed"
+    )
     counts = {
         "anonymized": anonymized,
         "closed_assignments": closed_assignments,
         "detached_trips": detached_trips,
+        "deleted_photos": int(photo is not None),
     }
     _audit_erasure(
         action="execute",

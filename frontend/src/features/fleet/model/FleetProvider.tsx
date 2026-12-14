@@ -54,7 +54,9 @@ type FleetState = {
   setPage: (page: number) => void;
   setPageSize: (size: number) => void;
   select: (id: string | null) => void;
-  inspect: (id: string) => void;
+  /** Open the full card; `tab` selects a section, e.g. "service" for documents (SCRUM-69). */
+  inspect: (id: string, tab?: string) => void;
+  detailsTab: string | null;
   retryDetails: () => void;
   closeDetails: () => void;
   refresh: () => void;
@@ -253,7 +255,9 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
       detailPoll.current = null;
     };
   }, [selectedId]);
-  const chooseVehicle = (id: string | null, open: boolean) => {
+  const [detailsTab, setDetailsTab] = useState<string | null>(null);
+  const chooseVehicle = (id: string | null, open: boolean, tab: string | null = null) => {
+    setDetailsTab(open ? tab : null);
     if (selectedIdRef.current !== id) {
       selectedIdRef.current = id;
       setDetailRequest(id ? { id, loading: true, error: null } : null);
@@ -313,7 +317,8 @@ function AccountFleetProvider({ children }: { children: ReactNode }) {
         setPage,
         setPageSize,
         select: id => chooseVehicle(id, false),
-        inspect: id => chooseVehicle(id, true),
+        inspect: (id, tab) => chooseVehicle(id, true, tab ?? null),
+        detailsTab,
         retryDetails: () => {
           if (!selectedId) return;
           if (!navigator.onLine) {

@@ -1,3 +1,4 @@
+import { splitPhone, joinPhone, phoneError, groupPhoneDigits } from "../model/phone";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError } from "../../../shared/api/client";
@@ -11,7 +12,8 @@ function draftOf(profile: DriverProfile | null) {
     first_name: profile?.first_name ?? "",
     last_name: profile?.last_name ?? "",
     identifier: profile?.identifier ?? "",
-    phone: profile?.phone ?? "",
+    phone: splitPhone(profile?.phone ?? null).number,
+    phone_prefix: splitPhone(profile?.phone ?? null).prefix,
     email: profile?.email ?? "",
     active: profile?.active ?? true,
     categories: profile?.categories ?? [],
@@ -22,11 +24,13 @@ export function DriverForm({
   onDirty,
   onSaved,
   onCancel,
+  onBusy,
 }: {
   profile: DriverProfile | null;
   onDirty: (value: boolean) => void;
   onSaved: (profile: DriverProfile) => void;
   onCancel: () => void;
+  onBusy?: (value: boolean) => void;
 }) {
   const { catalog, catalogError, retryCatalog } = useDrivers();
   const id = useId();
@@ -46,6 +50,7 @@ export function DriverForm({
     firstInput.current?.focus();
     return () => request.current?.abort();
   }, []);
+  useEffect(() => { onBusy?.(busy); return () => onBusy?.(false); }, [busy, onBusy]);
   useEffect(() => {
     onDirty(dirty || busy);
     return () => onDirty(false);
@@ -67,11 +72,8 @@ export function DriverForm({
       else if (/[\u0000-\u001f]/.test(draft[field]))
         invalid[field] = "Usuń znaki sterujące.";
     }
-    if (
-      draft.phone.trim() &&
-      !/^\+?[0-9]{7,20}$/.test(draft.phone.trim().replace(/[(). \-]/g, ""))
-    )
-      invalid.phone = "Wpisz od 7 do 20 cyfr, opcjonalnie + na początku.";
+    const invalidPhone = phoneError({ prefix: draft.phone_prefix, number: draft.phone });
+    if (invalidPhone) invalid.phone = invalidPhone;
     const email = form.current?.elements.namedItem(
       "email",
     ) as HTMLInputElement | null;
@@ -97,8 +99,8 @@ export function DriverForm({
           method: profile ? "PATCH" : "POST",
           signal: controller.signal,
           body: JSON.stringify({
-            ...draft,
-            phone: draft.phone.trim() || null,
+            ...Object.fromEntries(Object.entries(draft).filter(([key]) => key !== "phone_prefix")),
+            phone: joinPhone({ prefix: draft.phone_prefix, number: draft.phone }),
             email: draft.email.trim() || null,
             ...(profile ? { version } : {}),
           }),
@@ -173,14 +175,13 @@ export function DriverForm({
           ["first_name", "Imię"],
           ["last_name", "Nazwisko"],
           ["identifier", "Identyfikator kierowcy"],
-          ["phone", "Telefon"],
           ["email", "E-mail"],
         ] as const
       ).map(([field, label]) => (
         <label key={field} htmlFor={`${id}-${field}`}>
           <span id={`${id}-${field}-label`}>
             {label}
-            {(field === "phone" || field === "email") && (
+            {field === "email" && (
               <span> · opcjonalnie</span>
             )}
           </span>
@@ -190,15 +191,15 @@ export function DriverForm({
             name={field}
             value={draft[field]}
             type={
-              field === "email" ? "email" : field === "phone" ? "tel" : "text"
+              field === "email" ? "email" : "text"
             }
             aria-labelledby={`${id}-${field}-label`}
             aria-invalid={!!fieldErrors[field]}
             aria-describedby={
               fieldErrors[field] ? `${id}-${field}-error` : undefined
             }
-            required={field !== "phone" && field !== "email"}
-            maxLength={field === "phone" ? 50 : field === "email" ? 254 : 100}
+            required={field !== "email"}
+            maxLength={field === "email" ? 254 : 100}
             disabled={busy}
             onChange={(event) => {
               setDraft((value) => ({ ...value, [field]: event.target.value }));
@@ -212,6 +213,30 @@ export function DriverForm({
           )}
         </label>
       ))}
+      <fieldset className="driver-phone-field" disabled={busy}>
+        <legend>Telefon <span className="field-required">wymagany</span></legend>
+        <div className="driver-phone-inputs">
+          <label htmlFor={`${id}-phone-prefix`}>Prefiks kraju
+            <input id={`${id}-phone-prefix`} name="phone_prefix" type="tel" autoComplete="tel-country-code"
+              value={draft.phone_prefix} required maxLength={4} placeholder="+48"
+              aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? `${id}-phone-error` : `${id}-phone-hint`}
+              onChange={(event) => { setDraft(value => ({ ...value, phone_prefix: event.target.value })); setFieldErrors(value => ({ ...value, phone: "" })); }} />
+          </label>
+          <label htmlFor={`${id}-phone`}>Numer telefonu
+            <input id={`${id}-phone`} name="phone" type="tel" inputMode="tel" autoComplete="tel-national"
+              value={draft.phone} required maxLength={30} placeholder="435 322 245"
+              aria-invalid={!!fieldErrors.phone} aria-describedby={fieldErrors.phone ? `${id}-phone-error` : `${id}-phone-hint`}
+              onChange={(event) => {
+                const input = event.target.value;
+                const pasted = /^\+[1-9]/.test(input) ? splitPhone(input) : null;
+                setDraft(value => ({ ...value, phone: pasted ? pasted.number : groupPhoneDigits(input), phone_prefix: pasted?.prefix ?? value.phone_prefix }));
+                setFieldErrors(value => ({ ...value, phone: "" }));
+              }} />
+          </label>
+        </div>
+        <small id={`${id}-phone-hint`}>Domyślnie Polska (+48). Możesz zmienić prefiks kraju.</small>
+        {fieldErrors.phone && <span id={`${id}-phone-error`} className="form-error">{fieldErrors.phone}</span>}
+      </fieldset>
       <label className="driver-checkbox">
         <input
           type="checkbox"

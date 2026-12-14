@@ -7,7 +7,7 @@ from sqlalchemy import select
 from app.core.errors import ApiError
 from app.modules.auth.service import aware
 from app.modules.drivers.compatibility import HISTORICAL_ASSIGNMENT_WARNING
-from app.modules.trips.models import TripHistoryDay
+from app.modules.trips.models import Trip, TripFileEntry, TripHistoryDay
 
 WARSAW = ZoneInfo("Europe/Warsaw")
 
@@ -43,10 +43,30 @@ def report_coverages(session, vehicle_ids, lower, upper):
     ):
         by_vehicle[row.vehicle_id].append(row)
     requested = (last - first).days + 1
-    return {
+    result = {
         vehicle_id: coverage_payload(by_vehicle[vehicle_id], requested)
         for vehicle_id in vehicle_ids
     }
+    file_days = defaultdict(set)
+    file_counts = defaultdict(int)
+    for vehicle_id, start_at, external_uid in session.execute(
+        select(Trip.vehicle_id, Trip.start_at, Trip.external_uid)
+        .join(TripFileEntry)
+        .where(
+            Trip.vehicle_id.in_(vehicle_ids),
+            Trip.start_at >= lower,
+            Trip.start_at < upper,
+            Trip.withdrawn_at.is_(None),
+        )
+    ):
+        file_days[vehicle_id].add(aware(start_at).astimezone(WARSAW).date().isoformat())
+        file_counts[vehicle_id] += 1
+        if external_uid.startswith("xlsx:"):
+            result[vehicle_id]["state"] = "partial"
+    for vehicle_id, count in file_counts.items():
+        result[vehicle_id]["file_trips"] = count
+        result[vehicle_id]["file_days"] = sorted(file_days[vehicle_id])
+    return result
 
 
 def coverage_payload(rows, requested):
@@ -100,16 +120,20 @@ def annotation_payload(annotation, author, trip_driver=None):
 def trip_payload(trip, annotation, author, trip_driver=None, vehicle_name=None):
     start = aware(trip.start_at)
     end = aware(trip.end_at) if trip.end_at else None
+    corrected = annotation.distance_km if annotation is not None else None
+    distance = corrected if corrected is not None else trip.distance_km
     return {
         "id": str(trip.id),
         "vehicle_id": str(trip.vehicle_id),
         "start_at": start.isoformat(),
         "end_at": end.isoformat() if end else None,
-        "distance_km": float(trip.distance_km) if trip.distance_km is not None else None,
+        # SCRUM-71: local corrections are the effective values in every mileage view;
+        # the raw WEBFLEET trip itself is never changed.
+        "distance_km": float(distance) if distance is not None else None,
         "duration_seconds": int((end - start).total_seconds()) if end else None,
         "vehicle_name": vehicle_name,
-        "start_address": trip.start_address,
-        "end_address": trip.end_address,
+        "start_address": (annotation.start_label if annotation else None) or trip.start_address,
+        "end_address": (annotation.end_label if annotation else None) or trip.end_address,
         "driver_id": str(trip.driver_id) if trip.driver_id else None,
         "withdrawn_at": aware(trip.withdrawn_at).isoformat() if trip.withdrawn_at else None,
         "annotation": annotation_payload(annotation, author, trip_driver),

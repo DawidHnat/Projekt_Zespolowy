@@ -1,3 +1,4 @@
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import {
   useCallback,
@@ -7,7 +8,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { X } from "lucide-react";
+import { DriverPhoto, DriverPhotoEditor } from "./DriverPhoto";
+import { formatPhone } from "../model/phone";
+import { X, UserRound, Car } from "lucide-react";
 import { api } from "../../../shared/api/client";
 import type { DriverProfile } from "../../../shared/api/generated/contracts";
 import { trapDialogFocus } from "../../../shared/components/dialog-focus";
@@ -32,7 +35,12 @@ export function DriverDetailsPanel({
   const titleId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const section = useRef<HTMLElement>(null);
+  const [assignRequest, setAssignRequest] = useState(0);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [formBusy, setFormBusy] = useState(false);
+  const [assignmentBusy, setAssignmentBusy] = useState(false);
+  const busy = photoBusy || formBusy || assignmentBusy;
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const { user } = useAuth();
   const { refresh } = useDrivers();
   const canEdit = user?.role === "admin" || user?.role === "editor";
@@ -68,15 +76,12 @@ export function DriverDetailsPanel({
     return () => controller.abort();
   }, [panel.id, revision]);
   useEffect(() => {
-    if (mode === "assignments" && profile)
-      section.current?.scrollIntoView({ block: "start" });
-  }, [mode, profile?.id]);
-  useEffect(() => {
     if (mode === "view" && profile) heading.current?.focus();
   }, [mode, profile?.id]);
   const close = () => {
+    if (busy) return;
     if (
-      (!formDirty && !assignmentDirty) ||
+      (!formDirty && !assignmentDirty && !photoBusy) ||
       window.confirm(
         "Masz niezapisane dane kierowcy lub wybór pojazdu. Odrzucić zmiany?",
       )
@@ -108,21 +113,44 @@ export function DriverDetailsPanel({
       }}
     >
       <header className="panel-header">
-        <div>
-          <span className="eyebrow">KIEROWCA</span>
+        <div className="driver-profile-heading">
+          {profile && <DriverPhoto profile={profile} />}
+          <div><span className="eyebrow">KIEROWCA</span>
           <h2 ref={heading} tabIndex={-1} id={titleId}>
             {profile?.display_name ||
               (mode === "create" ? "Nowy kierowca" : "Dane kierowcy")}
           </h2>
+          {profile && <p>{profile.identifier || "Identyfikator do uzupełnienia"} · {profile.active ? "Aktywny" : "Nieaktywny"}</p>}</div>
         </div>
         <button
           className="icon-button"
           aria-label="Zamknij panel kierowcy"
+          disabled={busy}
           onClick={close}
         >
           <X size={20} aria-hidden="true" />
         </button>
       </header>
+      {profile && <div className="driver-profile-tabs" role="tablist" aria-label="Profil kierowcy">
+        {(["Dane kierowcy", "Pojazdy"] as const).map((label, index) => {
+          const selected = index === 1 ? mode === "assignments" : mode !== "assignments";
+          const switchTab = () => {
+            if (busy) return;
+            if ((formDirty || assignmentDirty) && !window.confirm("Masz niezapisane zmiany. Odrzucić je?")) return;
+            setFormDirty(false); setAssignmentDirty(false); setAssignRequest(0); setMode(index === 1 ? "assignments" : "view");
+          };
+          return <button key={label} ref={node => { tabs.current[index] = node; }} role="tab" type="button"
+            disabled={busy} id={`${titleId}-tab-${index}`} aria-controls={`${titleId}-content-${index}`}
+            aria-selected={selected} tabIndex={selected ? 0 : -1} onClick={switchTab}
+            onKeyDown={event => { if (["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) {
+              event.preventDefault(); const target = event.key === "Home" ? 0 : event.key === "End" ? 1 : 1 - index;
+              tabs.current[target]?.focus(); tabs.current[target]?.click();
+            } }}>
+            {index === 0 ? <UserRound size={18} aria-hidden="true" /> : <Car size={18} aria-hidden="true" />}
+            {label}{index === 1 && <span className="driver-count">{profile.vehicles_total}</span>}
+          </button>;
+        })}
+      </div>}
       <div className="driver-panel-content">
         {notice && <FeedbackMessage tone="success">{notice}</FeedbackMessage>}
         {loading && <FeedbackMessage tone="info">Pobieranie danych kierowcy…</FeedbackMessage>}
@@ -137,11 +165,13 @@ export function DriverDetailsPanel({
             </button>
           </FeedbackMessage>
         )}
+        <div role={profile ? "tabpanel" : undefined} id={`${titleId}-content-0`} aria-labelledby={profile ? `${titleId}-tab-0` : undefined} hidden={mode === "assignments"}>
         {((mode === "create" && !panel.id) || (mode === "edit" && profile)) &&
         canEdit ? (
           <DriverForm
             key={profile?.id || "new"}
             profile={profile}
+            onBusy={setFormBusy}
             onDirty={setFormDirty}
             onSaved={saved}
             onCancel={() => {
@@ -153,6 +183,7 @@ export function DriverDetailsPanel({
         ) : (
           profile && (
             <>
+              <div className="driver-section-heading"><h3>Dane kontaktowe i uprawnienia</h3></div>
               <p>
                 {profile.active ? "Aktywny" : "Nieaktywny"}
                 {profile.needs_completion ? " · Dane do uzupełnienia" : ""}
@@ -175,7 +206,7 @@ export function DriverDetailsPanel({
                   <dd>
                     {profile.phone ? (
                       <a href={`tel:${profile.phone.replace(/[^+0-9]/g, "")}`}>
-                        {profile.phone}
+                        {formatPhone(profile.phone)}
                       </a>
                     ) : (
                       "Nie podano"
@@ -216,15 +247,15 @@ export function DriverDetailsPanel({
                   : ""}{" "}
                 Brak danych nie oznacza zgody.
               </p>
-              {canEdit && <button className="button button-secondary" onClick={() => {
-                setMode("assignments");
-                section.current?.scrollIntoView({ block: "start" });
-                section.current?.querySelector<HTMLButtonElement>("button[data-assign-trigger]")?.focus();
+              <div className="driver-actions">
+              {canEdit && profile.active && <button className="button button-secondary" disabled={busy} onClick={() => {
+                if (busy) return;
+                setMode("assignments"); setAssignRequest(value => value + 1);
               }}>Przejdź do przypisania pojazdu</button>}
-              {canEdit && (
-                <button
+              <PermissionButton allowed={canEdit} disabled={busy}
                   className="button button-primary"
                   onClick={() => {
+                    if (busy) return;
                     if (
                       assignmentDirty &&
                       !window.confirm(
@@ -237,19 +268,23 @@ export function DriverDetailsPanel({
                   }}
                 >
                   Edytuj kierowcę
-                </button>
-              )}
-              <section ref={section}>
-                <DriverAssignments
-                  profile={profile}
-                  canEdit={canEdit}
-                  onProfile={updated}
-                  onDirty={setAssignmentDirty}
-                />
-              </section>
+                </PermissionButton>
+              </div>
+              {canEdit && <DriverPhotoEditor profile={profile} onProfile={updated} onBusy={setPhotoBusy} />}
             </>
           )
         )}
+        </div>
+        {profile && <section role="tabpanel" id={`${titleId}-content-1`} aria-labelledby={`${titleId}-tab-1`} hidden={mode !== "assignments"}>
+          {mode === "assignments" && <DriverAssignments
+            startRequest={assignRequest}
+            profile={profile}
+            canEdit={canEdit}
+            onProfile={updated}
+            onBusy={setAssignmentBusy}
+            onDirty={setAssignmentDirty}
+          />}
+        </section>}
       </div>
     </dialog>
   );

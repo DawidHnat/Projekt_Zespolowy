@@ -1,5 +1,5 @@
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
 import { DriverPicker } from "../../drivers/components/DriverPicker";
@@ -72,6 +72,20 @@ export function VehicleCreateDialog({
 }) {
   const id = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const groups = {
+    terms: ["inspection_due_on", "insurance_due_on", "manual_odometer_km", "manual_odometer_date"],
+    leasing: ["leasing_company", "leasing_contract_no", "leasing_end_on"],
+    technical: ["gross_weight_kg", "passenger_seats", "vehicle_length_m", "required_category_override", "tows_heavy_trailer"],
+  };
+  const revealErrors = (errors: Record<string, string>) => {
+    setExpanded(current => ({ ...current, ...Object.fromEntries(Object.entries(groups).filter(([, keys]) => keys.some(key => errors[key])).map(([key]) => [key, true])) }));
+    requestAnimationFrame(() => {
+      const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? document.getElementById(`${id}-${Object.keys(errors)[0]}`);
+      target?.focus();
+    });
+  };
   const [draft, setDraft] = useState<ManualDraft>(emptyDraft);
   const [driverName, setDriverName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -88,11 +102,13 @@ export function VehicleCreateDialog({
     if (!dialog) return;
     if (open && !dialog.open) {
       setDraft(emptyDraft());
+      setExpanded({});
       setDriverName("");
       setError("");
       setFieldErrors({});
       setSourceConflict(false);
       dialog.showModal();
+      dialog.querySelector<HTMLInputElement>('input[name="name"]')?.focus();
     } else if (!open && dialog.open) {
       dialog.close();
     }
@@ -128,7 +144,7 @@ export function VehicleCreateDialog({
         invalid.manual_odometer_km = "Podaj poprawny przebieg (0–9 999 999,9 km).";
     }
     setFieldErrors(invalid);
-    if (Object.keys(invalid).length > 0) return;
+    if (Object.keys(invalid).length > 0) { revealErrors(invalid); return; }
 
     setSaving(true);
     setError("");
@@ -171,7 +187,7 @@ export function VehicleCreateDialog({
       onCreated(created);
     } catch (failure) {
       if (failure instanceof ApiError) {
-        if (Object.keys(failure.fields).length) setFieldErrors(failure.fields);
+        if (Object.keys(failure.fields).length) { setFieldErrors(failure.fields); revealErrors(failure.fields); }
         setSourceConflict(failure.code === "SOURCE_VEHICLE_EXISTS");
         setError(failure.message);
       } else {
@@ -182,268 +198,92 @@ export function VehicleCreateDialog({
     }
   };
 
+  const errorFor = (key: string) => fieldErrors[key] && <span id={`${id}-${key}-err`} className="form-error" role="alert">{fieldErrors[key]}</span>;
+  const field = (key: Exclude<keyof ManualDraft, "tows_heavy_trailer">, label: string, type = "text", required = false, limits: { min?: number; max?: number; step?: string; maxLength?: number } = {}) =>
+    <label key={key} htmlFor={`${id}-${key}`} className="vehicle-form-field">
+      <span>{label}{required && <span className="field-required">wymagane</span>}</span>
+      <input id={`${id}-${key}`} name={key} type={type} required={required} autoFocus={key === "name"}
+        {...limits} value={String(draft[key])} aria-label={label} aria-invalid={Boolean(fieldErrors[key])}
+        aria-describedby={fieldErrors[key] ? `${id}-${key}-err` : undefined} readOnly={saving}
+        onChange={event => setField(key, event.target.value)} />
+      {errorFor(key)}
+    </label>;
+  const date = (key: "leasing_end_on" | "inspection_due_on" | "insurance_due_on" | "manual_odometer_date", label: string) =>
+    <div className="vehicle-form-field"><span>{label}</span>
+      <DatePicker id={`${id}-${key}`} label={label} value={draft[key]} onChange={value => setField(key, value)} disabled={saving} allowClear />
+      {errorFor(key)}
+    </div>;
+  const optional = (key: string, title: string, children: ReactNode) =>
+    <details className="vehicle-form-section" open={!!expanded[key]} onToggle={event => {
+      const open = event.currentTarget.open;
+      setExpanded(current => current[key] === open ? current : { ...current, [key]: open });
+    }}>
+      <summary>{title}<span>Opcjonalnie</span></summary><div className="vehicle-form-grid">{children}</div>
+    </details>;
   return (
-    <dialog
-      ref={dialogRef}
-      className="widget-settings-dialog vehicle-details-dialog"
-      aria-labelledby={`${id}-title`}
-      onKeyDown={trapDialogFocus}
-      onCancel={(event) => {
-        event.preventDefault();
-        requestClose();
-      }}
-    >
-      {open && (
-        <>
-          <header className="panel-header">
-            <div>
-              <span className="eyebrow">NOWY POJAZD RĘCZNY</span>
-              <h2 id={`${id}-title`}>Dodaj pojazd bez lokalizatora</h2>
-            </div>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Zamknij formularz nowego pojazdu"
-              onClick={requestClose}
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-          </header>
-          <form
-            noValidate
-            className="vehicle-card-details"
-            aria-label="Formularz nowego pojazdu ręcznego"
-            aria-busy={saving}
-            onSubmit={(event) => void submit(event, false)}
-          >
-            <p>
-              Pojazd ręczny otrzymuje stabilny identyfikator aplikacji bez fikcyjnej telemetrii GPS.
-            </p>
-            <div className="vehicle-card-fields">
-              {(
-                [
-                  ["name", "Nazwa pojazdu", 200, true],
-                  ["license_plate", "Numer rejestracyjny", 100, true],
-                  ["make", "Marka", 100, false],
-                  ["model", "Model", 100, false],
-                  ["year", "Rok produkcji", undefined, false],
-                  ["vin", "VIN", 100, false],
-                  ["vehicle_type", "Typ pojazdu", 100, false],
-                  ["fuel_type", "Paliwo", 50, false],
-                  ["leasing_company", "Firma leasingowa", 200, false],
-                  ["leasing_contract_no", "Nr umowy leasingu", 100, false],
-                ] as const
-              ).map(([key, label, max, req]) => (
-                <label key={key} htmlFor={`${id}-${key}`}>
-                  {label}
-                  <input
-                    id={`${id}-${key}`}
-                    name={key}
-                    type={key === "year" ? "number" : "text"}
-                    min={key === "year" ? 1900 : undefined}
-                    max={key === "year" ? 2100 : undefined}
-                    maxLength={max}
-                    required={req}
-                    value={draft[key]}
-                    aria-invalid={Boolean(fieldErrors[key])}
-                    aria-describedby={fieldErrors[key] ? `${id}-${key}-err` : undefined}
-                    readOnly={saving}
-                    onChange={(event) => setField(key, event.target.value)}
-                  />
-                  {fieldErrors[key] && (
-                    <span id={`${id}-${key}-err`} className="form-error">
-                      {fieldErrors[key]}
-                    </span>
-                  )}
-                </label>
-              ))}
-              <div>
-                <span>Koniec leasingu (opcjonalnie)</span>
-                <DatePicker
-                  id={`${id}-leasing-end`}
-                  label="Koniec leasingu"
-                  value={draft.leasing_end_on}
-                  onChange={(val) => setField("leasing_end_on", val)}
-                  disabled={saving}
-                  allowClear
-                />
+    <dialog ref={dialogRef} className="widget-settings-dialog vehicle-create-dialog" aria-labelledby={`${id}-title`}
+      onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); requestClose(); }}>
+      {open && <>
+        <header className="panel-header">
+          <div><span className="eyebrow">NOWY POJAZD</span><h2 id={`${id}-title`}>Dodaj pojazd bez lokalizatora</h2></div>
+          <button type="button" className="icon-button" aria-label="Zamknij formularz nowego pojazdu" disabled={saving} onClick={requestClose}><X size={20} aria-hidden="true" /></button>
+        </header>
+        <form ref={formRef} noValidate aria-label="Formularz nowego pojazdu ręcznego" aria-busy={saving} onSubmit={event => void submit(event)}>
+          <div className="vehicle-create-content">
+            <section aria-labelledby={`${id}-basic`} className="vehicle-form-basic">
+              <h3 id={`${id}-basic`}>Dane podstawowe</h3>
+              <p>Wymagane są nazwa i numer rejestracyjny. Pozostałe dane możesz uzupełnić później.</p>
+              <div className="vehicle-form-grid">
+                {field("name", "Nazwa pojazdu", "text", true, { maxLength: 200 })}
+                {field("license_plate", "Numer rejestracyjny", "text", true, { maxLength: 100 })}
+                {field("make", "Marka", "text", false, { maxLength: 100 })}
+                {field("model", "Model", "text", false, { maxLength: 100 })}
+                {field("year", "Rok produkcji", "number", false, { min: 1900, max: 2100 })}
+                {field("vin", "VIN", "text", false, { maxLength: 100 })}
+                {field("vehicle_type", "Typ pojazdu", "text", false, { maxLength: 100 })}
+                {field("fuel_type", "Paliwo", "text", false, { maxLength: 50 })}
               </div>
-              <div>
-                <span>Następne badanie techniczne (opcjonalnie)</span>
-                <DatePicker
-                  id={`${id}-inspection`}
-                  label="Następne badanie techniczne"
-                  value={draft.inspection_due_on}
-                  onChange={(val) => setField("inspection_due_on", val)}
-                  disabled={saving}
-                  allowClear
-                />
-              </div>
-              <div>
-                <span>Koniec ważności OC (opcjonalnie)</span>
-                <DatePicker
-                  id={`${id}-insurance`}
-                  label="Koniec ważności OC"
-                  value={draft.insurance_due_on}
-                  onChange={(val) => setField("insurance_due_on", val)}
-                  disabled={saving}
-                  allowClear
-                />
-              </div>
-              <label htmlFor={`${id}-odometer-km`}>
-                Przebieg ręczny w km (opcjonalnie)
-                <input
-                  id={`${id}-odometer-km`}
-                  type="number"
-                  step="0.1"
-                  min={0}
-                  max={9999999.9}
-                  value={draft.manual_odometer_km}
-                  aria-invalid={Boolean(fieldErrors.manual_odometer_km)}
-                  aria-describedby={fieldErrors.manual_odometer_km ? `${id}-odo-err` : undefined}
-                  readOnly={saving}
-                  onChange={(event) => setField("manual_odometer_km", event.target.value)}
-                />
-                {fieldErrors.manual_odometer_km && (
-                  <span id={`${id}-odo-err`} className="form-error">
-                    {fieldErrors.manual_odometer_km}
-                  </span>
-                )}
+            </section>
+            <section className="vehicle-form-driver" aria-label="Kierowca nowego pojazdu">
+              <DriverPicker label="Przypisz kierowcę (opcjonalnie)" disabled={saving} emptyLabel="Bez przypisania"
+                selected={draft.driver_id ? { id: draft.driver_id, name: driverName } : null}
+                onSelect={value => { setField("driver_id", value?.id ?? ""); setDriverName(value?.name ?? ""); }} />
+              {errorFor("driver_id")}
+            </section>
+            {optional("terms", "Terminy i przebieg", <>
+              {date("inspection_due_on", "Następne badanie techniczne")}
+              {date("insurance_due_on", "Koniec ważności OC")}
+              {field("manual_odometer_km", "Przebieg ręczny w km (opcjonalnie)", "number", false, { min: 0, max: 9999999.9, step: "0.1" })}
+              {date("manual_odometer_date", "Data odczytu przebiegu")}
+              <small className="vehicle-form-hint">Przebieg wymaga podania daty odczytu.</small>
+            </>)}
+            {optional("leasing", "Leasing", <>
+              {field("leasing_company", "Firma leasingowa", "text", false, { maxLength: 200 })}
+              {field("leasing_contract_no", "Nr umowy leasingu", "text", false, { maxLength: 100 })}
+              {date("leasing_end_on", "Koniec leasingu")}
+            </>)}
+            {optional("technical", "Parametry i prawo jazdy", <>
+              {field("gross_weight_kg", "DMC w kg (opcjonalnie)", "number", false, { min: 1, max: 120000, step: "1" })}
+              {field("passenger_seats", "Miejsca pasażerskie (opcjonalnie)", "number", false, { min: 0, max: 120, step: "1" })}
+              {field("vehicle_length_m", "Długość pojazdu w m (opcjonalnie, dla D1/D)", "number", false, { min: 0.5, max: 40, step: "0.01" })}
+              <label className="vehicle-form-field" htmlFor={`${id}-category`}><span>Wymagana kategoria — wyjątek (opcjonalnie)</span>
+                <select id={`${id}-category`} value={draft.required_category_override} disabled={saving} onChange={event => setField("required_category_override", event.target.value)}>
+                  <option value="">Według parametrów pojazdu</option>{LICENSE_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}
+                </select>{errorFor("required_category_override")}
               </label>
-              <div>
-                <span>Data odczytu przebiegu</span>
-                <DatePicker
-                  id={`${id}-odometer-date`}
-                  label="Data odczytu przebiegu"
-                  value={draft.manual_odometer_date}
-                  onChange={(val) => setField("manual_odometer_date", val)}
-                  disabled={saving}
-                  allowClear
-                />
-                {fieldErrors.manual_odometer_date && (
-                  <span className="form-error">{fieldErrors.manual_odometer_date}</span>
-                )}
-              </div>
-              <label htmlFor={`${id}-dmc`}>
-                DMC w kg (opcjonalnie)
-                <input
-                  id={`${id}-dmc`}
-                  type="number"
-                  aria-invalid={Boolean(fieldErrors.gross_weight_kg)}
-                  aria-describedby={fieldErrors.gross_weight_kg ? `${id}-dmc-error` : undefined}
-                  step="1"
-                  min={1}
-                  max={120000}
-                  value={draft.gross_weight_kg}
-                  readOnly={saving}
-                  onChange={(event) => setField("gross_weight_kg", event.target.value)}
-                />
-              </label>
-              {fieldErrors.gross_weight_kg && (
-                <span id={`${id}-dmc-error`} className="form-error">{fieldErrors.gross_weight_kg}</span>
-              )}
-              <label htmlFor={`${id}-seats`}>
-                Miejsca pasażerskie (opcjonalnie)
-                <input
-                  id={`${id}-seats`}
-                  type="number"
-                  aria-invalid={Boolean(fieldErrors.passenger_seats)}
-                  aria-describedby={fieldErrors.passenger_seats ? `${id}-seats-error` : undefined}
-                  step="1"
-                  min={0}
-                  max={120}
-                  value={draft.passenger_seats}
-                  readOnly={saving}
-                  onChange={(event) => setField("passenger_seats", event.target.value)}
-                />
-              </label>
-              {fieldErrors.passenger_seats && (
-                <span id={`${id}-seats-error`} className="form-error">{fieldErrors.passenger_seats}</span>
-              )}
-              <label className="field">
-                Długość pojazdu w m (opcjonalnie, dla D1/D)
-                <input
-                  id={`${id}-length-m`}
-                  type="number"
-                  step="0.01"
-                  min={0.5}
-                  max={40}
-                  value={draft.vehicle_length_m}
-                  readOnly={saving}
-                  onChange={(event) => setField("vehicle_length_m", event.target.value)}
-                />
-              </label>
-              <label htmlFor={`${id}-cat-override`}>
-                Wymagana kategoria — wyjątek (opcjonalnie)
-                <select
-                  id={`${id}-cat-override`}
-                  value={draft.required_category_override}
-                  disabled={saving}
-                  onChange={(event) => setField("required_category_override", event.target.value)}
-                >
-                  <option value="">Wg DMC / liczby miejsc</option>
-                  {LICENSE_CATEGORIES.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label htmlFor={`${id}-trailer`} className="driver-checkbox">
-                <input
-                  id={`${id}-trailer`}
-                  type="checkbox"
-                  checked={draft.tows_heavy_trailer}
-                  disabled={saving}
-                  onChange={(event) => setField("tows_heavy_trailer", event.target.checked)}
-                />
-                Przyczepa ciężka (+E)
-              </label>
-              <div>
-                <DriverPicker label="Przypisz kierowcę (opcjonalnie)" disabled={saving} emptyLabel="Bez przypisania"
-                  selected={draft.driver_id ? { id: draft.driver_id, name: driverName } : null}
-                  onSelect={(value) => { setField("driver_id", value?.id ?? ""); setDriverName(value?.name ?? ""); }} />
-                {fieldErrors.driver_id && (
-                  <span className="form-error">{fieldErrors.driver_id}</span>
-                )}
-              </div>
-            </div>
-            {error && (
-              <FeedbackMessage tone="error" className="form-error">
-                {error}
-              </FeedbackMessage>
-            )}
-            {sourceConflict && (
-              <div className="fleet-notice" role="region" aria-label="Rozstrzygnięcie konfliktu ze źródłem WEBFLEET">
-                <span>
-                  Jeśli to tymczasowo odrębny wpis przed jawnym połączeniem ze źródłem WEBFLEET, możesz potwierdzić jego utworzenie.
-                </span>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={saving}
-                  onClick={(event) => void submit(event as unknown as FormEvent, true)}
-                >
-                  Utwórz mimo istnienia w WEBFLEET
-                </button>
-              </div>
-            )}
-            <div className="vehicle-card-actions">
-              <button className="button button-primary" disabled={saving}>
-                {saving ? "Zapisywanie…" : "Utwórz pojazd"}
-              </button>
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={saving}
-                onClick={requestClose}
-              >
-                Anuluj
-              </button>
-            </div>
-          </form>
-        </>
-      )}
+              <label className="driver-checkbox"><input type="checkbox" checked={draft.tows_heavy_trailer} disabled={saving} onChange={event => setField("tows_heavy_trailer", event.target.checked)} />Przyczepa ciężka (+E)</label>
+              <small className="vehicle-form-hint">Te dane służą do sprawdzania zgodności kategorii prawa jazdy kierowcy z pojazdem.</small>
+            </>)}
+            {error && <FeedbackMessage tone="error" className="form-error">{error}</FeedbackMessage>}
+            {sourceConflict && <FeedbackMessage tone="warning"><p>Sprawdź, czy ten pojazd jest już w Twojej flocie. Możesz świadomie utworzyć osobny wpis.</p>
+              <button type="button" className="button button-secondary" disabled={saving} onClick={event => void submit(event as unknown as FormEvent, true)}>Utwórz mimo istnienia w WEBFLEET</button>
+            </FeedbackMessage>}
+          </div>
+          <footer className="vehicle-form-footer"><button className="button button-primary" disabled={saving}>{saving ? "Zapisywanie…" : "Utwórz pojazd"}</button>
+            <button type="button" className="button button-secondary" disabled={saving} onClick={requestClose}>Anuluj</button>
+          </footer>
+        </form>
+      </>}
     </dialog>
   );
 }

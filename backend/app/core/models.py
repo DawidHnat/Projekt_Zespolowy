@@ -41,6 +41,7 @@ class Driver(Base):
     email: Mapped[str | None] = mapped_column(String(254))
     search_text: Mapped[str] = mapped_column(Text, default="", server_default="")
     version: Mapped[int] = mapped_column(default=1, server_default="1")
+    photo_version: Mapped[int] = mapped_column(default=0, server_default="0")
 
 
 @event.listens_for(Driver, "before_insert")

@@ -233,6 +233,7 @@ def test_api_blocks_incompatible_assignments_trip_annotations_and_manual_vehicle
         "/api/v1/drivers",
         headers=ORIGIN,
         json={
+            "phone": "+48 435 322 245",
             "first_name": "Marek",
             "last_name": "TylkoB",
             "identifier": "SYN-DRV-B",
@@ -243,6 +244,7 @@ def test_api_blocks_incompatible_assignments_trip_annotations_and_manual_vehicle
         "/api/v1/drivers",
         headers=ORIGIN,
         json={
+            "phone": "+48 435 322 245",
             "first_name": "Piotr",
             "last_name": "ZawodowyC",
             "identifier": "SYN-DRV-C",
@@ -402,6 +404,7 @@ def test_api_blocks_incompatible_assignments_trip_annotations_and_manual_vehicle
         "/api/v1/drivers",
         headers=ORIGIN,
         json={
+            "phone": "+48 435 322 245",
             "first_name": "Marek",
             "last_name": "Nieaktywny",
             "identifier": "SYN-DRV-INACT",
@@ -569,6 +572,7 @@ def test_postgresql_vehicle_length_boundary_round_trip_and_d1_driver_block(postg
         "/api/v1/drivers",
         headers=ORIGIN,
         json={
+            "phone": "+48 435 322 245",
             "first_name": "Synthetic",
             "last_name": "Boundary",
             "identifier": "synthetic-d1",
@@ -693,7 +697,12 @@ def test_postgresql_concurrent_patch_annotation_lock_order(logged_in):
     b_driver = client.post(
         "/api/v1/drivers",
         headers=ORIGIN,
-        json={"first_name": "Piotr", "last_name": "Kowalski", "categories": ["B"]},
+        json={
+            "phone": "+48 435 322 245",
+            "first_name": "Piotr",
+            "last_name": "Kowalski",
+            "categories": ["B"],
+        },
     ).json()
 
     locked_vehicle = threading.Event()

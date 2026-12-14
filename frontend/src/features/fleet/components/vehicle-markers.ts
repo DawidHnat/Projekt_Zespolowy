@@ -1,7 +1,7 @@
 import * as mapboxgl from "mapbox-gl/esm";
 import type { FleetFeature } from "../model/types";
 import { statusLabels } from "../model/types";
-import { vehiclesAtPoint } from "../model/marker-model";
+import { markerInViewport, nearestWorldLongitude, vehiclesAtPoint } from "../model/marker-model";
 
 export const VEHICLE_FALLBACK = `${import.meta.env.BASE_URL}brand/vehicle-fallback.svg`;
 
@@ -18,10 +18,34 @@ export class VehicleMarkers {
   >();
   private features: FleetFeature[] = [];
   private editing = false;
+  private photos: Record<string, string> = {};
+  private selected: string | null = null;
+  private cameraTimer: ReturnType<typeof setTimeout> | null = null;
   constructor(
     private map: mapboxgl.Map,
     private choose: (ids: string[]) => void,
-  ) {}
+  ) {
+    map.on("move", this.scheduleCameraUpdate);
+    map.on("moveend", this.cameraUpdate);
+    map.on("resize", this.cameraUpdate);
+  }
+  private scheduleCameraUpdate = () => {
+    if (this.cameraTimer !== null) return;
+    this.cameraTimer = setTimeout(this.cameraUpdate, 100);
+  };
+  private cameraUpdate = () => {
+    if (this.cameraTimer !== null) clearTimeout(this.cameraTimer);
+    this.cameraTimer = null;
+    this.reconcile(false);
+  };
+  private project(feature: FleetFeature) {
+    const [longitude, latitude] = feature.geometry.coordinates;
+    // Keep projection consistent with a marker on the nearest rendered world.
+    const lng = this.map.getRenderWorldCopies()
+      ? nearestWorldLongitude(longitude, this.map.getCenter().lng)
+      : longitude;
+    return this.map.project([lng, latitude]);
+  }
   update(
     features: FleetFeature[],
     photos: Record<string, string>,
@@ -30,7 +54,23 @@ export class VehicleMarkers {
   ) {
     this.features = features;
     this.editing = editing;
+    this.photos = photos;
+    this.selected = selected;
+    this.reconcile(true);
+  }
+  private reconcile(updateExisting: boolean) {
+    const { clientWidth: width, clientHeight: height } = this.map.getContainer();
+    const features = this.features.filter((feature) => {
+      const id = feature.properties.id;
+      // Preserve keyboard focus and the selected vehicle during camera transitions.
+      if (id === this.selected || this.entries.get(id)?.button === document.activeElement)
+        return true;
+      return markerInViewport(this.project(feature), width, height);
+    });
     const ids = new Set(features.map((f) => f.properties.id));
+    const selected = this.selected;
+    const photos = this.photos;
+    const editing = this.editing;
     for (const [id, entry] of this.entries)
       if (!ids.has(id)) {
         entry.marker.remove();
@@ -39,6 +79,7 @@ export class VehicleMarkers {
     for (const feature of features) {
       const { id, name, status } = feature.properties;
       let entry = this.entries.get(id);
+      if (entry && !updateExisting) continue;
       if (!entry) {
         const button = document.createElement("button");
         button.type = "button";
@@ -63,11 +104,11 @@ export class VehicleMarkers {
           if (this.editing) return;
           const current = this.features.find((f) => f.properties.id === id);
           if (!current) return;
-          const point = this.map.project(current.geometry.coordinates);
+          const point = this.project(current);
           const nearby = vehiclesAtPoint(
-            this.features.map((f) => ({
+            this.features.filter((f) => this.entries.has(f.properties.id)).map((f) => ({
               id: f.properties.id,
-              ...this.map.project(f.geometry.coordinates),
+              ...this.project(f),
             })),
             point,
           );
@@ -108,6 +149,11 @@ export class VehicleMarkers {
     }
   }
   remove() {
+    this.map.off("move", this.scheduleCameraUpdate);
+    this.map.off("moveend", this.cameraUpdate);
+    this.map.off("resize", this.cameraUpdate);
+    if (this.cameraTimer !== null) clearTimeout(this.cameraTimer);
+    this.cameraTimer = null;
     for (const entry of this.entries.values()) entry.marker.remove();
     this.entries.clear();
   }

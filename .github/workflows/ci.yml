@@ -19,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.13'
           cache: pip
@@ -473,6 +473,18 @@ jobs:
             test -s "checked-backend/$file"
             cp "checked-backend/$file" "$staging/release/"
           done
+          recorded_sha=$(tr -d '[:space:]' < "$staging/release/backend-image.sha256")
+          actual_sha=$(sha256sum "$staging/release/backend-image.tar.gz" | awk '{print $1}')
+          if [[ "$recorded_sha" != "$actual_sha" ]]; then
+            echo "::error::Backend image digest mismatch before deploy: expected $recorded_sha got $actual_sha"
+            exit 1
+          fi
+          python3 - "$staging/release/backend-image.provenance.json" "$GITHUB_SHA" "$actual_sha" <<'PYPROV'
+          import json, pathlib, sys
+          prov = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          if prov.get("commit") != sys.argv[2] or prov.get("archive_sha256") != sys.argv[3]:
+              raise SystemExit("Provenance commit or archive_sha256 mismatch before deploy")
+          PYPROV
           for file in frontend/dist/index.html frontend/dist/status.html backend/app/main.py infra/deploy/compose.yml; do
             test -s "$staging/release/$file" || { echo "::error::Release artifact missing $file"; exit 1; }
           done
@@ -507,10 +519,10 @@ jobs:
       STATUS_ORIGIN: http://${{ vars.DEV_HOST || '57.129.179.53' }}
       APP_ORIGIN: ${{ vars.DEV_PUBLIC_URL || 'https://fleet-flow.pl' }}
     steps:
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: '3.13'
       - name: Verify deployed SHA and API readiness

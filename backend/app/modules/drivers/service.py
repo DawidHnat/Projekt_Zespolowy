@@ -10,7 +10,7 @@ from app.modules.drivers.compatibility import (
     evaluate_driver_vehicle,
     summarize_driver_compatibility,
 )
-from app.modules.drivers.models import DriverAssignment, DriverCategory
+from app.modules.drivers.models import DriverAssignment, DriverCategory, DriverPhoto
 from app.modules.drivers.schemas import CATEGORIES, CATEGORIES_VERSION
 
 
@@ -122,6 +122,15 @@ def profiles(session, rows, source):
                     "name": vehicle.name,
                     "active": vehicle.active,
                 }
+    photographed = (
+        set(
+            session.scalars(
+                select(DriverPhoto.driver_id).where(DriverPhoto.driver_id.in_(identities))
+            ).all()
+        )
+        if identities
+        else set()
+    )
     result = []
     for driver, count in rows:
         ordered_cats = [item for item in CATEGORIES if item in categories[driver.id]]
@@ -136,6 +145,8 @@ def profiles(session, rows, source):
                 "email": driver.email,
                 "active": driver.active,
                 "version": driver.version,
+                "photo_version": driver.photo_version,
+                "has_photo": driver.id in photographed,
                 "needs_completion": not all(
                     (driver.first_name, driver.last_name, driver.identifier)
                 ),
@@ -151,9 +162,9 @@ def profiles(session, rows, source):
     return result
 
 
-def find_driver(session, source, identity, *, version=None):
+def find_driver(session, source, identity, *, version=None, lock=False):
     statement = select(Driver).where(Driver.id == identity, Driver.source_account == source)
-    if version is not None:
+    if version is not None or lock:
         statement = statement.with_for_update().execution_options(populate_existing=True)
     driver = session.scalar(statement)
     if not driver:

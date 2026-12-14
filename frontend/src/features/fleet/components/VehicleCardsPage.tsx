@@ -1,3 +1,4 @@
+import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { api } from "../../../shared/api/client";
 import { driverLabel, driverNames } from "../model/driver-label";
@@ -286,8 +287,7 @@ export function VehicleCardsPage() {
             </select>
           </label>
         </FleetFilters>
-        {canEdit && (
-          <button
+          <PermissionButton allowed={canEdit}
             disabled={p.editing}
             type="button"
             className="button button-primary"
@@ -295,8 +295,7 @@ export function VehicleCardsPage() {
           >
             <Plus size={16} aria-hidden="true" />
             Dodaj pojazd ręcznie
-          </button>
-        )}
+          </PermissionButton>
         <FleetNotice />
         {p.sort === "custom" && <p className="vehicle-order-note">
           Poza edycją rozmiarów przeciągnij uchwyt na kafelku lub użyj strzałek.

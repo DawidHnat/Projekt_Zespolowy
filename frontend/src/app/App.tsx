@@ -36,6 +36,8 @@ import { VehicleCardsPage } from "../features/fleet/components/VehicleCardsPage"
 import { VehicleLayoutEditorControls } from "../features/fleet/components/VehicleLayoutEditorControls";
 import { VehicleDetailsDialog } from "../features/fleet/components/VehicleDetailsDialog";
 import { AccountPreferenceNotice } from "../shared/components/AccountPreferenceNotice";
+import { FuelCardsPage } from "../features/fuel-cards/components/FuelCardsPage";
+import { ServicePage } from "../features/maintenance/components/ServicePage";
 import { AlertsPage } from "../features/analytics/components/AlertsPage";
 import { AnalyticsPage } from "../features/analytics/components/AnalyticsPage";
 import { AuditLogPage } from "../features/audit/AuditLogPage";
@@ -406,6 +408,10 @@ export function App() {
               ? <UsersPage key={auth.user?.id} />
               : <EmptyState icon={UserCog} title="Panel administratora"
                   description="Do zarządzania kontami potrzebujesz roli Administrator." />
+          ) : section === "fuel-cards" ? (
+            <FuelCardsPage key={auth.user?.id} />
+          ) : section === "service" ? (
+            <ServicePage key={auth.user?.id} />
           ) : section === "alerts" ? (
             <AlertsPage />
           ) : section === "mileage" ? (

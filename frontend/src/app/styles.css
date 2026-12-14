@@ -247,6 +247,9 @@ svg {
   margin-left: var(--sidebar-width);
 }
 .topbar {
+  /* Search results sit above workspace cards, below the mobile menu (19/20). */
+  position: relative;
+  z-index: 18;
   height: 72px;
   padding: 0 32px;
   display: flex;

@@ -152,3 +152,54 @@
 
 .usage-dates > div { display: grid; gap: 8px; }
 .usage-dates > div > span { font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* SCRUM-69: deadline centre (inspection / OC). Tones come from tokens; text always names the state. */
+.deadline-center {
+  --ring-accent: var(--accent);
+  --ring-success: var(--success);
+  --ring-danger: var(--danger);
+  --ring-warning: var(--warning);
+  --ring-warning-soft: color-mix(in srgb, var(--warning) 45%, var(--surface));
+  --ring-muted: var(--muted);
+}
+.deadline-overview { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; margin: 12px 0; }
+.deadline-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 0; }
+.deadline-tile { border: 1px solid var(--border); border-radius: var(--radius-card); padding: 12px 14px; background: var(--surface-muted); min-width: 0; }
+.deadline-tile dt { font-size: 12px; color: var(--muted); }
+.deadline-tile dd { margin: 6px 0 0; font-size: 20px; font-weight: 650; overflow-wrap: anywhere; }
+.deadline-tile-most_urgent dd { font-size: 14px; }
+.deadline-tile-overdue dd { color: var(--danger); }
+.deadline-ring { display: flex; gap: 14px; align-items: center; margin: 0; }
+.deadline-ring-chart { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; flex-shrink: 0; }
+.deadline-ring-chart span { width: 64px; height: 64px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+.deadline-ring figcaption ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.deadline-ring-mode { display: flex; gap: 12px; font-size: 12px; }
+.deadline-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.deadline-ring-accent { background: var(--ring-accent); } .deadline-ring-success { background: var(--ring-success); }
+.deadline-ring-danger { background: var(--ring-danger); } .deadline-ring-warning { background: var(--ring-warning); }
+.deadline-ring-warning-soft { background: var(--ring-warning-soft); } .deadline-ring-muted { background: var(--ring-muted); }
+.deadline-customize { margin: 8px 0 12px; }
+.deadline-customize summary { cursor: pointer; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600; }
+.deadline-customize fieldset { border: 1px solid var(--border); border-radius: var(--radius-card); display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 0; padding: 10px 14px; }
+.deadline-customize legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.deadline-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 12px 0; }
+.deadline-filters > label { display: grid; gap: 4px; font-size: 12px; min-width: 150px; }
+.deadline-vehicle-filter { display: flex; gap: 8px; align-items: end; min-width: 220px; }
+.deadline-list { list-style: none; margin: 0; padding: 0; }
+.deadline-item { border-top: 1px solid var(--border); padding: 14px 4px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; }
+.deadline-item.deadline-unread { box-shadow: inset 3px 0 var(--accent); padding-left: 12px; }
+.deadline-main { display: grid; gap: 4px; min-width: 0; }
+.deadline-main span, .deadline-main small { font-size: 12px; color: var(--muted); }
+.deadline-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.deadline-badge { border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; font-size: 11px; color: var(--text); }
+.deadline-badge-overdue { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, transparent); }
+.deadline-badge-today, .deadline-badge-urgent { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 40%, transparent); }
+.deadline-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: start; }
+.deadline-pending { grid-column: 1 / -1; display: grid; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface-muted); }
+.deadline-pending label { display: grid; gap: 4px; font-size: 12px; }
+.deadline-pending-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) {
+  .deadline-overview, .deadline-item { grid-template-columns: 1fr; }
+  .deadline-actions { justify-content: flex-start; }
+  .deadline-filters > label, .deadline-vehicle-filter { min-width: 100%; }
+}

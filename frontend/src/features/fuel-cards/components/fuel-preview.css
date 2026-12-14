@@ -1,0 +1,9 @@
+.fuel-preview { min-width: 0; width: 100%; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card); background: linear-gradient(125deg, var(--surface), var(--accent-soft)); color: var(--text); overflow-wrap: anywhere; }
+.fuel-preview-top { display: flex; align-items: center; gap: 12px; }
+.fuel-preview-top svg { flex-shrink: 0; }
+.fuel-preview h3 { font-size: 18px; margin-block: 18px 12px; }
+.fuel-preview-number { font: 600 18px/1.6 var(--font-sans); letter-spacing: 0.07em; text-shadow: 0 1px 0 var(--surface); }
+.fuel-preview dl { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.fuel-preview dt { color: var(--muted); font-size: 12px; }
+.fuel-preview dd { margin: 0; }
+.fuel-preview-status { margin-bottom: 0; font-weight: 600; }

@@ -21,7 +21,10 @@ from app.modules.preferences.models import AccountBackgroundImage, AccountPrefer
 router = APIRouter(prefix="/api/v1/preferences", tags=["preferences"])
 SessionDep = Annotated[Session, Depends(get_session)]
 UserDep = Annotated[User, Depends(current_user)]
-MODULES = ("dashboard", "vehicles")
+MODULES = ("dashboard", "vehicles", "fuel-cards", "alerts")
+# SCRUM-69: personal deadline tiles and the ring mode of the alert centre.
+ALERT_TILES = {"open", "urgent", "overdue", "todo", "most_urgent"}
+ALERT_RING_MODES = {"kind", "urgency"}
 WIDGETS = {"metrics", "map", "activity", "vehicles", "utilization", "trips"}
 PROFILES = {"desktop", "compact"}
 VEHICLE_ID = re.compile(r"^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$", re.I)
@@ -125,6 +128,20 @@ def _validate_dashboard(value: dict[str, Any]) -> None:
                 raise ValueError("Invalid background image ID") from error
 
 
+def _validate_alerts(value: dict[str, Any]) -> None:
+    if set(value) != {"hiddenTiles", "ring"}:
+        raise ValueError("Invalid alert preference fields")
+    hidden = value["hiddenTiles"]
+    if (
+        not isinstance(hidden, list)
+        or len(set(hidden)) != len(hidden)
+        or any(tile not in ALERT_TILES for tile in hidden)
+    ):
+        raise ValueError("Invalid hidden alert tiles")
+    if value["ring"] not in ALERT_RING_MODES:
+        raise ValueError("Invalid alert ring mode")
+
+
 def _validate_vehicles(value: dict[str, Any]) -> None:
     required = {"layout", "sort", "filters", "pageSize"}
     if not required.issubset(value) or set(value) - required - {"order"}:
@@ -178,6 +195,48 @@ def _validate_vehicles(value: dict[str, Any]) -> None:
             raise ValueError("Invalid vehicle size")
 
 
+def _validate_fuel_cards(value):
+    if set(value) != PROFILES:
+        raise ValueError("Invalid fuel card profiles")
+    for profile, config in value.items():
+        if not isinstance(config, dict) or set(config) != {
+            "view",
+            "columns",
+            "defaultSize",
+            "sizes",
+            "order",
+        }:
+            raise ValueError("Invalid fuel card layout")
+        if config["view"] not in ("list", "tiles") or config["defaultSize"] not in (
+            "small",
+            "medium",
+            "large",
+        ):
+            raise ValueError("Invalid fuel card view")
+        columns = config["columns"]
+        if type(columns) is not int or not 1 <= columns <= (4 if profile == "desktop" else 2):
+            raise ValueError("Invalid column count")
+        sizes, order = config["sizes"], config["order"]
+        if (
+            not isinstance(sizes, dict)
+            or len(sizes) > 1000
+            or not isinstance(order, list)
+            or len(order) > 1000
+        ):
+            raise ValueError("Too many fuel card preferences")
+        if any(
+            not isinstance(key, str)
+            or not VEHICLE_ID.fullmatch(key)
+            or size not in ("small", "medium", "large")
+            for key, size in sizes.items()
+        ):
+            raise ValueError("Invalid card sizes")
+        if any(not isinstance(key, str) or not VEHICLE_ID.fullmatch(key) for key in order) or len(
+            {key.lower() for key in order}
+        ) != len(order):
+            raise ValueError("Invalid card order")
+
+
 class PreferenceWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
     version: int = Field(strict=True, ge=0, le=2_147_483_646)
@@ -205,14 +264,18 @@ def preference_payload(module: str, record: AccountPreference | None):
 
 
 @router.get("/{module}")
-def read_preference(module: Literal["dashboard", "vehicles"], session: SessionDep, user: UserDep):
+def read_preference(
+    module: Literal["dashboard", "vehicles", "fuel-cards", "alerts"],
+    session: SessionDep,
+    user: UserDep,
+):
     record = session.get(AccountPreference, (user.id, module))
     return preference_payload(module, record)
 
 
 @router.put("/{module}")
 def write_preference(
-    module: Literal["dashboard", "vehicles"],
+    module: Literal["dashboard", "vehicles", "fuel-cards", "alerts"],
     body: PreferenceWrite,
     session: SessionDep,
     user: UserDep,
@@ -221,8 +284,12 @@ def write_preference(
     try:
         if module == "dashboard":
             _validate_dashboard(body.value)
-        else:
+        elif module == "alerts":
+            _validate_alerts(body.value)
+        elif module == "vehicles":
             _validate_vehicles(body.value)
+        else:
+            _validate_fuel_cards(body.value)
     except (TypeError, ValueError) as error:
         raise ApiError(422, "VALIDATION_ERROR", "Niepoprawne preferencje modułu") from error
 

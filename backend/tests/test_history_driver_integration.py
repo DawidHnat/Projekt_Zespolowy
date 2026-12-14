@@ -27,7 +27,12 @@ def test_reassignment_preserves_historical_driver_and_annotation(logged_in):
         response = client.post(
             DRIVERS,
             headers=ORIGIN,
-            json={"first_name": name, "last_name": "Synthetic", "identifier": f"qa-{name}"},
+            json={
+                "phone": "+48 435 322 245",
+                "first_name": name,
+                "last_name": "Synthetic",
+                "identifier": f"qa-{name}",
+            },
         )
         assert response.status_code == 201
         return response.json()

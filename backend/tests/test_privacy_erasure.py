@@ -183,3 +183,76 @@ def test_erasure_preview_execute_idempotency_and_isolation(logged_in, caplog):
         trip = session.query(Trip).filter(Trip.external_uid == "er-t1").one()
         assert trip.driver_id is None
         assert trip.distance_km == Decimal("19.200")
+
+
+def test_photo_changes_invalidate_approved_preview_and_idempotent_retry(logged_in):
+    from app.modules.drivers.models import DriverPhoto
+
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        driver = Driver(source_account=source, display_name="Synthetic Photo", photo_version=1)
+        session.add(driver)
+        session.flush()
+        identity = driver.id
+        session.add(
+            DriverPhoto(
+                driver_id=identity,
+                content=b"synthetic",
+                mime_type="image/png",
+                updated_at=datetime.now(UTC),
+            )
+        )
+        session.commit()
+    payload = {"driver_id": str(identity)}
+
+    def preview(**fields):
+        response = client.post(
+            "/api/v1/privacy/erasure/preview", headers=ORIGIN, json={**payload, **fields}
+        )
+        assert response.status_code == 200
+        return response.json()
+
+    def execute(plan, **fields):
+        return client.post(
+            "/api/v1/privacy/erasure/execute",
+            headers=ORIGIN,
+            json={
+                **payload,
+                "approved_reference": "SYNTHETIC-REVIEW",
+                "confirm_preview_hash": plan["preview_hash"],
+                **fields,
+            },
+        )
+
+    first = preview()
+    assert first["to_anonymize"]["driver_photos"] == 1
+    with app.state.sessions() as session:
+        session.get(Driver, identity).photo_version += 1
+        session.get(DriverPhoto, identity).content = b"replacement"
+        session.commit()
+    assert execute(first).status_code == 409
+    held = preview(legal_hold=True)
+    assert held["to_anonymize"]["driver_photos"] == 0
+    assert held["to_retain"]["driver_photos"] == 1
+    assert execute(held, legal_hold=True).json()["status"] == "refused_legal_hold"
+    with app.state.sessions() as session:
+        assert session.get(DriverPhoto, identity).content == b"replacement"
+    approved = preview()
+    assert execute(approved).json()["deleted_photos"] == 1
+    assert execute(approved).json()["deleted_photos"] == 0
+    with app.state.sessions() as session:
+        session.get(Driver, identity).photo_version += 1
+        session.add(
+            DriverPhoto(
+                driver_id=identity,
+                content=b"new after erasure",
+                mime_type="image/png",
+                updated_at=datetime.now(UTC),
+            )
+        )
+        session.commit()
+    assert execute(approved).status_code == 409
+    with app.state.sessions() as session:
+        assert session.get(DriverPhoto, identity).content == b"new after erasure"
+    assert execute(preview()).json()["deleted_photos"] == 1

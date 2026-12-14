@@ -48,6 +48,10 @@ class Settings:
     upload_max_files_per_kind: int = 3
     upload_photo_max_edge_px: int = 1024
     upload_max_image_pixels: int = 40_000_000
+    clamav_host: str = ""
+    clamav_port: int = 3310
+    clamav_timeout_seconds: int = 20
+    fuel_pin_keys: tuple[str, ...] = field(default=(), repr=False)
 
     @property
     def local_api_docs(self) -> bool:
@@ -127,8 +131,12 @@ class Settings:
             tls_cert_path=values.get("TLS_CERT_PATH", "").strip(),
             tls_warning_days=_seconds(values, "TLS_WARNING_DAYS", 21, 1, 365),
             tls_critical_days=_seconds(values, "TLS_CRITICAL_DAYS", 7, 1, 365),
+            fuel_pin_keys=_fuel_pin_keys(values),
             disk_path=values.get("FLEET_FLOW_DISK_PATH", ".").strip() or ".",
             upload_storage_dir=upload_dir,
+            clamav_host=values.get("CLAMAV_HOST", "").strip(),
+            clamav_port=_seconds(values, "CLAMAV_PORT", 3310, 1, 65535),
+            clamav_timeout_seconds=_seconds(values, "CLAMAV_TIMEOUT_SECONDS", 20, 1, 60),
             upload_storage_configured=upload_configured,
             upload_max_file_bytes=_seconds(
                 values, "UPLOAD_MAX_FILE_BYTES", 10 * 1024 * 1024, 1024, 50 * 1024 * 1024
@@ -139,3 +147,24 @@ class Settings:
                 values, "UPLOAD_MAX_IMAGE_PIXELS", 40_000_000, 65536, 100_000_000
             ),
         )
+
+
+def _fuel_pin_keys(values):
+    try:
+        keys = json.loads(values.get("FUEL_CARD_PIN_KEYS", "").strip() or "[]")
+        if (
+            not isinstance(keys, list)
+            or len(keys) > 4
+            or any(not isinstance(key, str) for key in keys)
+        ):
+            raise ValueError
+        if keys:
+            from cryptography.fernet import Fernet
+
+            for key in keys:
+                Fernet(key)
+        return tuple(keys)
+    except (ValueError, TypeError):
+        raise ConfigurationError(
+            "FUEL_CARD_PIN_KEYS: wymagana lista poprawnych kluczy szyfrujących"
+        ) from None

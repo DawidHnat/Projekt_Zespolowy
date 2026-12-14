@@ -1,3 +1,5 @@
+import { formatPhone } from "./model/phone";
+import { PermissionButton } from "../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -206,11 +208,11 @@ function DriverWorkspace({
           <h2>Kierowcy i ich pojazdy</h2>
           <p>Dodawaj osoby ręcznie i zarządzaj przypisaniami bez utraty historii.</p>
         </div>
-        <button className="button button-primary" disabled={!canEdit || editing}
+        <PermissionButton allowed={canEdit} className="button button-primary" disabled={editing}
           aria-describedby={!canEdit ? "driver-permission-note" : "driver-layout-note"}
           onClick={() => open(null, "create")}>
           <UserPlus size={18} aria-hidden="true" /> Dodaj kierowcę
-        </button>
+        </PermissionButton>
         {!canEdit && <p className="driver-permission-note" id="driver-permission-note">
           <LockKeyhole size={16} aria-hidden="true" /> Masz dostęp tylko do odczytu.
           Dodawanie kierowców i przypisywanie pojazdów wymaga roli Administrator lub Kierownik floty.
@@ -515,7 +517,7 @@ function DriverWorkspace({
                             <a
                               href={`tel:${person.phone.replace(/[^+0-9]/g, "")}`}
                             >
-                              {person.phone}
+                              {formatPhone(person.phone)}
                             </a>
                           ) : (
                             "Brak telefonu"
@@ -564,15 +566,18 @@ function DriverWorkspace({
                               Szczegóły
                             </button>
                             {canEdit && (
-                              <><button className="button button-secondary" disabled={editing || !person.active}
-                                onClick={() => open(person.id, "assignments")}><CarFront size={15} aria-hidden="true" /> Pojazdy</button><button
-                                className="button button-secondary"
-                                disabled={editing}
-                                onClick={() => open(person.id, "edit")}
-                              >
-                                Edytuj
-                              </button></>
+                              <button className="button button-secondary" disabled={editing || !person.active}
+                                onClick={() => open(person.id, "assignments")}>
+                                <CarFront size={15} aria-hidden="true" /> Pojazdy
+                              </button>
                             )}
+                            <PermissionButton allowed={canEdit}
+                              className="button button-secondary"
+                              disabled={editing}
+                              onClick={() => open(person.id, "edit")}
+                            >
+                              Edytuj
+                            </PermissionButton>
                           </div>
                         </td>
                       </tr>

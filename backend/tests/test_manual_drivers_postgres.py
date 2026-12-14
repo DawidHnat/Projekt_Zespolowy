@@ -179,6 +179,7 @@ def test_postgres_concurrent_versions_multiple_drivers_and_repeat_sync_preserve_
                     "/api/v1/drivers",
                     headers=origin,
                     json={
+                        "phone": "+48 435 322 245",
                         "first_name": "Synthetic",
                         "last_name": "Driver",
                         "identifier": "driver-" + str(index),

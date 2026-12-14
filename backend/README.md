@@ -252,6 +252,13 @@ wyczerpaniu prób API nadal udostępnia ostatni zapisany cache ze statusem źró
 `degraded` i czasem ostatniego sukcesu.
 ### Import historii pojazdu — SCRUM-24
 
+Raporty plikowe XLSX z 2026 obsługuje osobne narzędzie operatora
+`python -m app.import_trip_files` (SCRUM-212). Wymaga aktywnego edytora lub administratora,
+sprawdzonego podglądu i jawnego dopasowania niejednoznacznych pojazdów.
+[Format, polecenia preview/commit, pochodzenie i procedura cofania](../docs/qa/SCRUM-212.md).
+Nie uruchamia odczytu żywego WEBFLEET. Dostępne okresy pokazuje Ewidencja
+przebiegu po zalogowaniu; plikowe pokrycie pozostaje częściowe.
+
 Importer działa jako oddzielny proces operatora. Po migracji 0012 i uzgodnieniu
 próby dostawcy operator wskazuje wewnętrzne UUID pojazdu oraz od jednego do 93
 zakończonych dni w Europe/Warsaw. Przykład poniżej jest poleceniem **żywego**

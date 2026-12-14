@@ -89,6 +89,7 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
   const marekRes = await page.request.post("/api/v1/drivers", {
     headers: origin,
     data: {
+      phone: "+48 435 322 245",
       first_name: "Marek",
       last_name: "KategoriaB",
       identifier: "SYN-MAREK-B",
@@ -101,6 +102,7 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
   const piotrRes = await page.request.post("/api/v1/drivers", {
     headers: origin,
     data: {
+      phone: "+48 435 322 245",
       first_name: "Piotr",
       last_name: "KategoriaC",
       identifier: "SYN-PIOTR-C",
@@ -142,7 +144,7 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
   // Open Marek's details and attempt to assign 12 000 kg Pojazd E2E -> UI blocks with LICENSE_INCOMPATIBLE!
   await page.getByRole("button", { name: "Marek KategoriaB", exact: true }).click();
   const driverDialog = page.getByRole("dialog");
-  await driverDialog.getByRole("button", { name: "Przypisz pojazd", exact: true }).click();
+  await driverDialog.getByRole("button", { name: "Przejdź do przypisania pojazdu", exact: true }).click();
   await driverDialog.getByRole("radio", { name: /Pojazd E2E/ }).check();
   await driverDialog.getByRole("button", { name: "Zapisz przypisanie", exact: true }).click();
   await expect(driverDialog.getByRole("alert")).toContainText(
@@ -156,7 +158,7 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
     .getByRole("combobox", { name: "Filtr zgodności uprawnień", exact: true })
     .selectOption("");
   await page.getByRole("button", { name: "Piotr KategoriaC", exact: true }).click();
-  await driverDialog.getByRole("button", { name: "Przypisz pojazd", exact: true }).click();
+  await driverDialog.getByRole("button", { name: "Przejdź do przypisania pojazdu", exact: true }).click();
   await driverDialog.getByRole("radio", { name: /Pojazd E2E/ }).check();
   await driverDialog.getByRole("button", { name: "Zapisz przypisanie", exact: true }).click();
   await expect(driverDialog.getByText(/Zgodne \(wymagana kat\. C\)/)).toBeVisible();
@@ -167,10 +169,13 @@ test("SCRUM-70: license compatibility states, UI assignment & trip block, widget
   ).toBeVisible();
 
   // Remove C from Piotr's categories -> closed historical assignment stays intact with explicit warning.
+  await driverDialog.getByRole("tab", { name: "Dane kierowcy", exact: true }).click();
   await driverDialog.getByRole("button", { name: "Edytuj kierowcę", exact: true }).click();
   await driverDialog.getByRole("checkbox", { name: "C", exact: true }).uncheck();
   await driverDialog.getByRole("button", { name: "Zapisz kierowcę", exact: true }).click();
-  await driverDialog.getByLabel("Stan przypisań", { exact: true }).selectOption("history");
+  await expect(driverDialog.getByText("Dane kierowcy zostały zapisane.", { exact: true })).toBeVisible();
+  await driverDialog.getByRole("tab", { name: /Pojazdy/ }).click();
+  await driverDialog.getByRole("button", { name: "Historia", exact: true }).click();
   await expect(driverDialog.getByText(/Niezgodne \(wymagana kat\. C\)/)).toBeVisible();
   await expect(
     driverDialog.getByText(

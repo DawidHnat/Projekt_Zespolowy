@@ -57,7 +57,7 @@ class DriverFields(BaseModel):
     first_name: Name
     last_name: Name
     identifier: Name
-    phone: str | None = Field(default=None, max_length=50)
+    phone: str = Field(min_length=1, max_length=50)
     email: EmailStr | None = Field(default=None, max_length=254)
     active: bool = Field(default=True, strict=True)
     categories: list[str] = Field(default_factory=list, max_length=len(CATEGORIES))
@@ -73,10 +73,11 @@ class DriverFields(BaseModel):
             raise ValueError("Invalid plain text")
         value = value.strip()
         if info.field_name == "phone":
-            if not value:
-                return None
-            if not re.fullmatch(r"\+?[0-9]{7,20}", re.sub(r"[(). \-]", "", value)):
+            if not re.fullmatch(r"\+[1-9][0-9]{6,14}", re.sub(r"[(). \-]", "", value)):
                 raise ValueError("Invalid phone")
+            compact = re.sub(r"[(). \-]", "", value)
+            if compact.startswith("+48") and len(compact) != 12:
+                raise ValueError("Polish phone requires 9 national digits")
         return value
 
     @field_validator("email", mode="before")
@@ -93,6 +94,7 @@ class DriverFields(BaseModel):
 
 
 class DriverPatch(DriverFields):
+    phone: str | None = Field(default=None, max_length=50)
     version: Version
     first_name: Name | None = None
     last_name: Name | None = None
@@ -104,7 +106,7 @@ class DriverPatch(DriverFields):
     def changes(self):
         if not self.model_fields_set - {"version"}:
             raise ValueError("No changes")
-        for field in ("first_name", "last_name", "identifier", "active", "categories"):
+        for field in ("first_name", "last_name", "identifier", "active", "categories", "phone"):
             if field in self.model_fields_set and getattr(self, field) is None:
                 raise ValueError("Cannot clear required field")
         return self
