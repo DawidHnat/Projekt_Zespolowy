@@ -46,6 +46,7 @@ from app.modules.privacy.export import router as privacy_export_router
 from app.modules.privacy.retention import router as privacy_retention_router
 from app.modules.trips.dictionary import router as trip_dictionary_router
 from app.modules.trips.file_routes import router as trip_file_router
+from app.modules.trips.ledger import router as trip_ledger_router
 from app.modules.trips.router import router as trips_router
 
 
@@ -112,6 +113,8 @@ def create_app(settings: Settings | None = None, *, engine=None) -> FastAPI:
     app.include_router(maintenance_router)
     app.include_router(fuel_cards_router)
     app.include_router(trip_dictionary_router)
+    # Static /trips/ledger and /trips/manual are registered before /trips/{trip_id}.
+    app.include_router(trip_ledger_router)
     app.include_router(trip_file_router)
     app.include_router(trips_router)
     app.include_router(preferences_router)
