@@ -2,11 +2,13 @@ from datetime import date, datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -14,6 +16,23 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.models import Base
+
+
+class FuelPurchase(Base):
+    __tablename__ = "fuel_purchases"
+    __table_args__ = (
+        UniqueConstraint("source_account", "source_key", name="uq_fuel_purchase_source"),
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    source_account: Mapped[str] = mapped_column(String(64), index=True)
+    source_key: Mapped[str] = mapped_column(String(64))
+    source_file_hash: Mapped[str] = mapped_column(String(64))
+    source_row: Mapped[int] = mapped_column(Integer)
+    card_id: Mapped[UUID] = mapped_column(ForeignKey("fuel_cards.id"), index=True)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    facts: Mapped[dict] = mapped_column(JSON)
+    imported_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class FuelCard(Base):

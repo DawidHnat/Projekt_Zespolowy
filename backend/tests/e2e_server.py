@@ -37,7 +37,13 @@ from app.modules.auth.service import password_hasher
 from app.modules.drivers.models import DriverAssignment, DriverCategory
 from app.modules.fleet.documents import SyntheticMalwareScanner, VehicleAttachment
 from app.modules.fleet.sync import account_key
-from app.modules.fuel_cards.models import CardAssignment, CardAudit, CardMutation, FuelCard
+from app.modules.fuel_cards.models import (
+    CardAssignment,
+    CardAudit,
+    CardMutation,
+    FuelCard,
+    FuelPurchase,
+)
 from app.modules.maintenance.models import MaintenanceEntry, OilChange, OilMutation, OilPlan
 from app.modules.preferences.models import AccountPreference
 from app.modules.trips.importer import import_one_day
@@ -294,7 +300,7 @@ def main():
             session.execute(delete(AuditEvent))
             if engine.dialect.name == "postgresql":
                 session.execute(text("RESET ROLE"))
-            for model in (CardMutation, CardAudit, CardAssignment, FuelCard):
+            for model in (FuelPurchase, CardMutation, CardAudit, CardAssignment, FuelCard):
                 session.execute(delete(model))
             # SCRUM-92: entries (and their service documents) go before the oil changes
             # they may link to.
