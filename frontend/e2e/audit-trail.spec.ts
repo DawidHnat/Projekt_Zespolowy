@@ -45,7 +45,8 @@ test.beforeEach(async ({ page }) => {
 
 test("SCRUM-87: vehicle audit tab and global audit view with DatePicker, object/author filters, pagination, themes and mobile", async ({
   page,
-}) => {
+}, testInfo) => {
+  const purpose = `Audytowana podróż testowa ${testInfo.project.name}`;
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.addInitScript(() => {
     if (!localStorage.getItem("fleet-flow.dashboard.v2")) {
@@ -74,7 +75,7 @@ test("SCRUM-87: vehicle audit tab and global audit view with DatePicker, object/
     .first()
     .click();
   const tripForm = dialog.getByRole("form", { name: "Cel i opis przejazdu", exact: true });
-  await tripForm.getByLabel(/Cel przejazdu/).fill("Audytowana podróż testowa");
+  await tripForm.getByLabel(/Cel przejazdu/).fill(purpose);
   await tripForm.getByRole("button", { name: "Zapisz cel i opis", exact: true }).click();
   await expect(tripForm.getByText("Cel i opis zostały zapisane.")).toBeVisible();
 
@@ -82,9 +83,14 @@ test("SCRUM-87: vehicle audit tab and global audit view with DatePicker, object/
   await dialog.getByRole("tab", { name: "Historia zmian", exact: true }).click();
   const vehAuditList = dialog.getByRole("list", { name: "Zdarzenia pojazdu", exact: true });
   await expect(vehAuditList).toContainText("Zaktualizowano kartotekę pojazdu");
-  await expect(vehAuditList).toContainText("Marka: brak → Volvo");
+  const makeChange = vehAuditList.getByRole("row").filter({ has: page.getByRole("rowheader", { name: "Marka", exact: true }) });
+  await expect(makeChange.getByRole("cell").first()).toContainText("brak");
+  await expect(makeChange.getByRole("cell").last()).toContainText("Volvo");
+  await expect(vehAuditList.locator(".audit-technical").first()).not.toHaveAttribute("open");
+  await vehAuditList.getByText("Szczegóły techniczne", { exact: true }).first().click();
+  await expect(vehAuditList.getByText("ID obiektu", { exact: true }).first()).toBeVisible();
   await expect(vehAuditList).toContainText("Zaktualizowano ewidencję przejazdu");
-  await expect(vehAuditList).toContainText("Audytowana podróż testowa");
+  await expect(vehAuditList).toContainText(purpose);
   await dialog.getByRole("button", { name: "Zamknij szczegóły pojazdu", exact: true }).click();
 
   // Navigate to global #audit section and verify DatePicker + object + author filters + WCAG!
@@ -119,6 +125,7 @@ test("SCRUM-87: vehicle audit tab and global audit view with DatePicker, object/
   await page.reload();
   await expect(page.getByRole("heading", { name: "Wspólny dziennik zmian", exact: true })).toBeVisible();
   await axe(page, "audit log dark");
+  await page.screenshot({ path: testInfo.outputPath("audit-readable.png"), fullPage: true });
 
   // Reset filters and verify mobile viewport (390x844).
   await page.setViewportSize({ width: 390, height: 844 });
