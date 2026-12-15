@@ -36,7 +36,15 @@
 /* SCRUM-92: maintenance history and costs in the vehicle card */
 .maintenance-history { display: grid; gap: 14px; min-width: 0; padding-top: 14px; border-top: 1px solid var(--border); }
 .maintenance-history .service-heading h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
-.maintenance-filters { margin-block: 0; }
+.maintenance-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-block: 0;
+}
+.maintenance-filters > label { min-width: 0; }
+@media (max-width: 740px) {
+  .maintenance-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
 .maintenance-filters label { font-size: 12px; font-weight: 600; color: var(--muted); }
 .maintenance-filters select, .maintenance-form select, .maintenance-form textarea, .maintenance-archive input { min-width: 0; width: 100%; padding: 9px 12px; border: 1px solid var(--border); border-radius: var(--radius-card); background: var(--surface); color: var(--text); font: inherit; }
 .maintenance-check { display: inline-flex !important; grid-auto-flow: column; align-items: center; gap: 8px; min-height: 40px; }
@@ -52,10 +60,13 @@
 .maintenance-summary li span { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .maintenance-summary small, .maintenance-summary p { color: var(--muted); margin: 0; font-size: 12px; }
 .maintenance-months { border-collapse: collapse; font-size: 12px; width: 100%; max-width: 360px; }
-.maintenance-months caption { text-align: left; color: var(--muted); padding-bottom: 4px; }
+.maintenance-history summary { cursor: pointer; color: var(--muted); padding-block: 8px; font-size: 13px; font-weight: 600; }
+.maintenance-history summary:hover { color: var(--text); }
+.maintenance-entry-body { display: grid; gap: 8px; padding-top: 6px; }
 .maintenance-months th, .maintenance-months td { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--border); font-weight: 400; }
 .maintenance-months td { font-variant-numeric: tabular-nums; }
-.maintenance-list > li { display: grid; gap: 8px; }
+.maintenance-list { gap: 8px; margin: 0; }
+.maintenance-list > li { padding: 12px 16px; gap: 6px; }
 .maintenance-list p { margin: 0; }
 .maintenance-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .maintenance-amount { margin-left: auto; font-variant-numeric: tabular-nums; }

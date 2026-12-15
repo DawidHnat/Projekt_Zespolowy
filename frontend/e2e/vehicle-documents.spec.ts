@@ -133,6 +133,14 @@ test("SCRUM-59: terms are edited, a version conflict keeps the draft and empty v
 
   await dialog.getByRole("button", { name: "Edytuj terminy" }).click();
   await dialog.getByRole("button", { name: /^Wyczyść datę: Następne badanie/ }).click();
+  let warning = "";
+  page.once("dialog", prompt => {
+    warning = prompt.message();
+    void prompt.dismiss();
+  });
+  await page.mouse.click(3, 80);
+  expect(warning).toContain("niezapisane zmiany");
+  await expect(dialog.getByRole("button", { name: "Zapisz terminy" })).toBeEnabled();
   page.once("dialog", prompt => prompt.dismiss());
   await dialog.getByRole("tab", { name: "Pojazd" }).click();
   await expect(dialog.getByRole("button", { name: "Zapisz terminy" })).toBeVisible();
@@ -144,6 +152,8 @@ test("SCRUM-59: scans are added, downloaded, replaced and removed only after con
   const long = `${"bardzo-dluga-nazwa-".repeat(5)}.pdf`;
   const { state, calls, hooks } = await mockDocuments(page, [item("a", "inspection", long)]);
   const dialog = await open(page);
+  await dialog.locator("summary").filter({ hasText: "Następne badanie" }).click();
+  await dialog.locator("summary").filter({ hasText: "OC ważne do" }).click();
   const list = dialog.getByRole("list", { name: "Skany: Badanie techniczne" });
   await expect(list).toContainText("PDF · 1,5 KB · Sprawdzony");
   await expect(dialog.getByText("Brak skanów.")).toBeVisible();
@@ -201,6 +211,7 @@ test(`SCRUM-59: unchecked files, full section, viewer and accessibility ${theme}
     item("b", "inspection", "b.pdf", { status: "quarantined", available: false }), item("c", "inspection", "c.pdf"),
   ]);
   const dialog = await open(page);
+  await dialog.locator("summary").filter({ hasText: "Następne badanie" }).click();
   for (const material of ["solid", "glass"]) {
     await page.evaluate(([value, style]) => {
       document.documentElement.dataset.theme = value;
@@ -230,6 +241,7 @@ test("SCRUM-59: viewer reads without edit controls and a failed read can be retr
   await expect(dialog.getByRole("alert")).toContainText("Nie można pobrać dokumentów");
   broken = false;
   await dialog.getByRole("button", { name: "Spróbuj ponownie" }).click();
+  await dialog.locator("summary").filter({ hasText: "OC ważne do" }).click();
   await expect(dialog.getByRole("button", { name: "Pobierz: c.pdf" })).toBeVisible();
   for (const name of ["Edytuj terminy", "Usuń: c.pdf"]) await expect(dialog.getByRole("button", { name })).toHaveCount(0);
   await expect(dialog.locator("input[type=file]")).toHaveCount(0);
@@ -239,6 +251,7 @@ test("SCRUM-59 integration: the real API stores scans, holds unchecked files and
   // The E2E server uses the deterministic synthetic scanner: plain files are clean,
   // the quarantine marker keeps a file pending. Production keeps the fail-closed scanner.
   const dialog = await open(page);
+  await dialog.locator("summary").filter({ hasText: "OC ważne do" }).click();
   const add = dialog.getByLabel("Dodaj skan: Polisa");
   const list = dialog.getByRole("list", { name: "Skany: Polisa" });
   await add.setInputFiles({ name: "skan ąę.png", mimeType: "image/png", buffer: png });
@@ -261,6 +274,7 @@ test("SCRUM-59 integration: the real API stores scans, holds unchecked files and
   await page.reload();
   await page.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true }).click();
   await dialog.getByRole("tab", { name: "Przegląd" }).click();
+  await dialog.locator("summary").filter({ hasText: "OC ważne do" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(2);
   await expect(dialog.getByRole("button", { name: "Pobierz: skan ąę.png" })).toBeVisible();
   for (const name of ["skan ąę.png", "polisa.pdf"]) {
@@ -269,4 +283,38 @@ test("SCRUM-59 integration: the real API stores scans, holds unchecked files and
     await expect(list.getByText(name)).toHaveCount(0);
   }
   await expect(list).toHaveCount(0);
+});
+
+test("SCRUM-222: keep close and tabs visible, dismiss only on a backdrop click", async ({ page, isMobile }) => {
+  await mockDocuments(page);
+  const dialog = await open(page);
+  await expect(dialog.getByText("Brak kosztów w tym okresie.")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("compact-service.png") });
+  await page.setViewportSize({ width: isMobile ? 360 : 1160, height: 560 });
+  const scans = dialog.locator("summary").filter({ hasText: "OC ważne do" });
+  await expect(dialog.getByText("Brak skanów.").first()).toBeHidden();
+  await scans.press("Enter");
+  await expect(dialog.getByText("Brak skanów.").last()).toBeVisible();
+  const close = dialog.getByRole("button", { name: "Zamknij szczegóły pojazdu" });
+  const panel = dialog.getByRole("tabpanel");
+  const before = await close.boundingBox();
+  await panel.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  expect(await panel.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  expect(await close.boundingBox()).toEqual(before);
+  await expect(dialog.getByRole("tab", { name: "Przegląd" })).toBeInViewport();
+  expect(await panel.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  const box = (await dialog.boundingBox())!;
+  await page.mouse.move(box.x + 5, box.y + 80);
+  await page.mouse.down();
+  await page.mouse.move(3, 80);
+  await page.mouse.up();
+  await expect(dialog).toBeVisible();
+  if (isMobile) await page.touchscreen.tap(3, 80);
+  else await page.mouse.click(3, 80);
+  await expect(dialog).toBeHidden();
+  const opener = page.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true });
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await close.click();
+  await expect(dialog).toBeHidden();
 });

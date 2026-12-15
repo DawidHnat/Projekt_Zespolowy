@@ -1,3 +1,4 @@
+import { Dialog } from "../../../shared/components/Dialog";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
@@ -56,7 +57,7 @@ export function VehicleLayoutEditorControls() {
         disabled={p.cloud.loading || (!p.editing && p.saving)}
         saving={submitting}
       />
-      <dialog
+      <Dialog
         ref={dialog}
         className="widget-settings-dialog vehicle-layout-dialog"
         aria-labelledby="vehicle-layout-title"
@@ -176,7 +177,7 @@ export function VehicleLayoutEditorControls() {
             </footer>
           </>
         )}
-      </dialog>
+      </Dialog>
       <div className="vehicle-layout-feedback">
         <AccountPreferenceNotice
           title="Pojazdy"
