@@ -9,6 +9,6 @@ Migracja `0023_rollback_card_ownership` dodaje w PostgreSQL trigger `trg_vehicle
 - Starszy backend (`dff6240`) nie ustawia tego parametru — dla każdej niezarządzanej aktualizacji zmieniającej `name`, `license_plate` lub `vehicle_type` (niezależnie od `card_version` i początkowej wartości `locally_edited`) trigger automatycznie ustawia `manual_* := TRUE` oraz `locally_edited := TRUE`.
 
 ## Procedura operatora przy rollbacku i powrocie
-1. Przed przełączeniem obrazu potwierdzić rewizję bazy (`alembic current` ≥ `0027_merge_rollback_ownership`) oraz `GET /api/health/ready` (`200`).
+1. Przed przełączeniem obrazu sprawdzić, czy `alembic current` wskazuje `0030_merge_fuel_rollback` lub jej następcę. Rewizja łączy gałęzie `0029_merge_fuel_maintenance` i `0029_merge_rollback_ownership`. Potwierdzić kod HTTP 200 z `GET /api/health/ready`.
 2. W czasie działania starszego backendu nie wykonywać stratnego `alembic downgrade`; odczyt i `PATCH` działają, a trigger automatycznie zabezpiecza własność zmienionych pól.
 3. Po powrocie nowszego backendu zweryfikować `GET /api/health/ready`, uruchomić idempotentny cykl synchronizacji i zapisać w śladzie operatora: SHA obrazu, rewizję Alembic oraz wynik smoke.
