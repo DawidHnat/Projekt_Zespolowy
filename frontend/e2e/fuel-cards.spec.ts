@@ -642,3 +642,32 @@ for (const theme of ["light", "dark"])
       await expect(page.getByRole("dialog")).toHaveCount(0);
     });
   }
+
+test("SCRUM-223: global search opens the selected card by name or shared ending", async ({ page }) => {
+  await login(page);
+  await seed(page, "QA-ALFA", { name: "Karta Alfa" });
+  await seed(page, "QA-BETA", { name: "Karta Beta" });
+  await page.goto("/#dashboard");
+  const input = page.getByRole("searchbox", { name: "Wyszukiwanie globalne" });
+  const results = page.getByRole("region", { name: "Wyniki wyszukiwania globalnego" });
+  const dialog = page.getByRole("dialog", { name: "Szczegóły karty paliwowej" });
+  await input.fill("Alfa");
+  await input.fill("0012");
+  await expect(results.getByRole("button", { name: /Karta (Alfa|Beta)/ })).toHaveCount(2);
+  await results.getByRole("button", { name: /Karta Beta/ }).click();
+  await expect(page).toHaveURL(/#fuel-cards$/);
+  await expect(dialog).toContainText("QA-BETA");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // The register is already active. The second choice must work without a hash change.
+  await input.fill("Alfa");
+  await expect(results.getByRole("button", { name: /Karta Alfa/ })).toBeVisible();
+  await input.press("Enter");
+  await expect(dialog).toContainText("QA-ALFA");
+  await expect(dialog).not.toContainText("QA-BETA");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(rows(page)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});

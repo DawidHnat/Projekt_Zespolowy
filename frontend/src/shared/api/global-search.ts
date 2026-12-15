@@ -14,7 +14,8 @@ export interface SearchDriverHit {
 export interface SearchCardHit {
   id: string;
   label: string;
-  last4: string;
+  operator: string;
+  last4: string | null;
 }
 
 export interface GlobalSearchResult {
@@ -62,12 +63,17 @@ export function flattenSearchHits(result: GlobalSearchResult): FlatSearchHit[] {
     });
   }
   for (const c of result.cards) {
+    const duplicate = result.cards.some(other =>
+      other.id !== c.id && other.label === c.label &&
+      other.operator === c.operator && other.last4 === c.last4
+    );
+    const ending = c.last4 ? "•••• " + c.last4 : "Brak końcówki";
     hits.push({
       group: "cards",
       id: c.id,
       title: c.label,
-      subtitle: `•••• ${c.last4}`,
-      href: "#dashboard",
+      subtitle: [c.operator, ending, duplicate && `ID ${c.id.slice(0, 8)}`].filter(Boolean).join(" · "),
+      href: "#fuel-cards",
     });
   }
   return hits;

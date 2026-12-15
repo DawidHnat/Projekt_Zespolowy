@@ -57,6 +57,7 @@ export function App() {
   const settings = useDashboardPreferences();
   const fleet = useFleet();
   const vehicles = useVehiclePreferences();
+  const [requestedCardId, setRequestedCardId] = useState<string | null>(null);
   const [requestedDriverId, setRequestedDriverId] = useState<string | null>(null);
   const backgroundMedia = useBackgroundImage(
     auth.user?.id,
@@ -267,6 +268,7 @@ export function App() {
                   setRequestedDriverId(hit.id);
                   window.location.hash = "#drivers";
                 } else {
+                  setRequestedCardId(hit.id);
                   window.location.hash = hit.href;
                 }
               }}
@@ -409,7 +411,11 @@ export function App() {
               : <EmptyState icon={UserCog} title="Panel administratora"
                   description="Do zarządzania kontami potrzebujesz roli Administrator." />
           ) : section === "fuel-cards" ? (
-            <FuelCardsPage key={auth.user?.id} />
+            <FuelCardsPage
+              key={auth.user?.id}
+              requestedCardId={requestedCardId}
+              onCardRequestHandled={() => setRequestedCardId(null)}
+            />
           ) : section === "service" ? (
             <ServicePage key={auth.user?.id} />
           ) : section === "alerts" ? (
