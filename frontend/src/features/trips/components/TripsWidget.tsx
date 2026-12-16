@@ -20,10 +20,10 @@ export function TripsWidget() {
   const [data, setData] = useState<LatestTripList | null>(null);
   const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);
+  const pending = data !== null && (page !== data.page || size !== data.page_size);
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
     setFailed("");
     api<LatestTripList>(`/trips/latest?page=${page}&page_size=${size}`, { signal: controller.signal })
       .then(result => {
@@ -33,7 +33,9 @@ export function TripsWidget() {
         else setData(result);
       })
       .catch(err => {
-        if (!controller.signal.aborted) setFailed(withErrorReference("Nie można pobrać przejazdów.", err));
+        if (controller.signal.aborted) return;
+        setData(null);
+        setFailed(withErrorReference("Nie można pobrać przejazdów.", err));
       });
     return () => controller.abort();
   }, [page, size, retry]);
@@ -47,7 +49,8 @@ export function TripsWidget() {
         </FeedbackMessage>
       ) : !data ? <FeedbackMessage tone="info">Pobieranie przejazdów…</FeedbackMessage> : <>
         {data.items.length ? (
-          <ul className="latest-trips" aria-label="Ostatnie zapisane przejazdy" tabIndex={0}>
+          <ul key={`${data.page}-${data.page_size}`} className="latest-trips"
+            aria-label="Ostatnie zapisane przejazdy" aria-busy={pending} tabIndex={0}>
             {data.items.map(trip => {
               const vehicle = vehicleLabel(trip);
               return <li key={trip.vehicle_id}>
@@ -66,7 +69,8 @@ export function TripsWidget() {
             })}
           </ul>
         ) : <EmptyState icon={Route} title="Brak tras do wyświetlenia" description="Aktywne pojazdy nie mają jeszcze zapisanych przejazdów." />}
-        <ListPagination label="Ostatnie przejazdy" page={page} pageSize={size} total={data.total}
+        <ListPagination label="Ostatnie przejazdy" loading={pending} requestedPageSize={size}
+          page={data.page} pageSize={data.page_size} total={data.total}
           onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />
       </>}
     </WidgetFrame>

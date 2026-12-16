@@ -165,7 +165,14 @@
 .document-file[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
 
 /* A workspace for the selected vehicle rather than a small settings dialog. */
-.widget-settings-dialog.vehicle-details-dialog { width: min(1120px, calc(100vw - 40px)); max-width: none; background: var(--surface); }
+.widget-settings-dialog.vehicle-details-dialog {
+  width: min(1120px, calc(100vw - 40px));
+  max-width: none;
+  /* Keep the tab bar still while the selected panel fetches its data. */
+  height: min(960px, 100dvh);
+  scrollbar-gutter: stable;
+  background: var(--surface);
+}
 /* The glass chrome rule has higher specificity than the base dialog surface.
    Keep a long data card opaque so the page behind it never competes with text. */
 :root[data-material] .widget-settings-dialog.vehicle-details-dialog {

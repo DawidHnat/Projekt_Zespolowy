@@ -282,6 +282,10 @@
   background: var(--surface);
 }
 :root[data-material] .widget-settings-dialog.driver-details-dialog { background: var(--surface); backdrop-filter: none; }
+/* Only the profile has tabs. Keep the create form sized to its content. */
+.widget-settings-dialog.driver-details-dialog:not([data-mode="create"]) {
+  height: min(820px, 100dvh);
+}
 .driver-details-dialog[open] {
   display: flex;
   flex-direction: column;
