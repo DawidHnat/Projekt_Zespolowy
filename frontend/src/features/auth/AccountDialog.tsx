@@ -1,3 +1,4 @@
+import { Dialog } from "../../shared/components/Dialog";
 import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Mail, X } from "lucide-react";
@@ -136,7 +137,7 @@ export function AccountDialog({
     : ["active", "inactive", "blocked"];
 
   return (
-    <dialog
+    <Dialog
       className="account-dialog"
       ref={ref}
       aria-labelledby={titleId}
@@ -211,6 +212,6 @@ export function AccountDialog({
           </button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   );
 }

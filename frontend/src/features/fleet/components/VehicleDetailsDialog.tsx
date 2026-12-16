@@ -1,6 +1,8 @@
+import { trapDialogFocus } from "../../../shared/components/dialog-focus";
+import { Dialog } from "../../../shared/components/Dialog";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { vehicleLabel } from "../model/vehicle-label";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { CarFront, History, Users, Wrench, Route, X } from "lucide-react";
 import { useFleet } from "../model/FleetProvider";
 import { useVehiclePreferences } from "../model/VehiclePreferences";
@@ -57,7 +59,11 @@ const tabs = [
 function ServiceTab({ vehicle, onUnsaved }: { vehicle: Vehicle; onUnsaved: (value: boolean) => void }) {
   const [documents, setDocuments] = useState(false);
   const [history, setHistory] = useState(false);
-  useEffect(() => { onUnsaved(documents || history); }, [documents, history, onUnsaved]);
+  // Backdrop clicks can follow an edit before a passive effect has propagated.
+  useLayoutEffect(() => {
+    onUnsaved(documents || history);
+    return () => onUnsaved(false);
+  }, [documents, history, onUnsaved]);
   return <>
     <VehicleDocuments vehicle={vehicle} onUnsaved={setDocuments} />
     <MaintenanceHistory vehicleId={vehicle.id} vehicleArchived={!!vehicle.archived} onUnsaved={setHistory} />
@@ -159,23 +165,12 @@ export function VehicleDetailsDialog() {
     else if ((!fleet.detailsOpen || !fleet.selectedId) && dialog.open) dialog.close();
   }, [fleet.detailsOpen, fleet.selectedId]);
   return (
-    <dialog
+    <Dialog
       ref={ref}
       className="widget-settings-dialog vehicle-details-dialog"
       aria-labelledby={titleId}
       onClose={event => { if (!event.currentTarget.open) fleet.closeDetails(); }}
-      onKeyDown={event => {
-        if (event.key !== "Tab") return;
-        const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
-          'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-        )).filter(element => element.tabIndex >= 0 && element.getClientRects().length > 0);
-        const target = event.shiftKey ? controls.at(-1) : controls[0];
-        const boundary = event.shiftKey ? controls[0] : controls.at(-1);
-        if (target && (document.activeElement === boundary || document.activeElement === event.currentTarget)) {
-          event.preventDefault();
-          target.focus();
-        }
-      }}
+      onKeyDown={trapDialogFocus}
       onCancel={event => {
         event.preventDefault();
         if (mayLeave()) fleet.closeDetails();
@@ -191,7 +186,6 @@ export function VehicleDetailsDialog() {
               />
             )}
             <div className="vehicle-details-identity">
-              <span className="eyebrow">TWOJA FLOTA</span>
               <h2 id={titleId}>{vehicle ? vehicleLabel(vehicle).primary : "Ładowanie pojazdu…"}</h2>
               {vehicle && (
                 <div>
@@ -245,6 +239,6 @@ export function VehicleDetailsDialog() {
           ) : null}
         </>
       )}
-    </dialog>
+    </Dialog>
   );
 }

@@ -104,6 +104,7 @@ def evaluate_distance_rules(
     now: datetime | None = None,
     stale_seconds=DEFAULT_STALE_SECONDS,
     rule_id=None,
+    settings=None,
 ) -> int:
     """Evaluate the observed daily distance, not the absolute odometer.
 
@@ -158,13 +159,22 @@ def evaluate_distance_rules(
             alert_id = session.scalar(statement)
             if alert_id is not None:
                 created += 1
-                from app.modules.analytics.email_alerts import enqueue_for_active_subscriptions
+                from app.modules.analytics.email_alerts import (
+                    enqueue_for_active_subscriptions,
+                    resolve_alerts_url,
+                )
 
                 vehicle_label = (
                     f"{vehicle.name} ({vehicle.license_plate})"
                     if vehicle.license_plate
                     else vehicle.name
                 )
+                if settings is not None:
+                    alerts_url = resolve_alerts_url(settings.public_app_url, settings.origins)
+                else:
+                    import os
+
+                    alerts_url = resolve_alerts_url(os.environ.get("PUBLIC_APP_URL", ""))
                 enqueue_for_active_subscriptions(
                     session,
                     source_account=source,
@@ -178,7 +188,7 @@ def evaluate_distance_rules(
                         f"(próg {rule.threshold_km} km)."
                     ),
                     vehicle_label=vehicle_label,
-                    app_url="/#alerts",
+                    app_url=alerts_url,
                     due_label=str(distance.event_day),
                     now=now,
                 )

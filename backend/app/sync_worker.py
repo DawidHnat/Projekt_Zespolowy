@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
-from app.core.config import ConfigurationError, WebfleetSettings, load_environment
+from app.core.config import ConfigurationError, SmtpSettings, WebfleetSettings, load_environment
 from app.core.database import make_engine
 from app.core.observability import (
     MetricsRegistry,
@@ -121,6 +121,22 @@ async def run_worker(
     resolved_metrics_path = metrics_path or metrics_path_from_env(env)
     stop = stop_event or asyncio.Event()
 
+    smtp_settings = (
+        SmtpSettings.from_environment(env) if settings.alert_email_dispatch_enabled else None
+    )
+
+    def _dispatch_alert_emails(db_engine) -> None:
+        if smtp_settings is None:
+            return
+        from app.modules.analytics.email_alerts import dispatch_once_for_worker
+
+        try:
+            counts = dispatch_once_for_worker(db_engine, smtp_settings, limit=10)
+            if any(counts.values()):
+                log_worker_event("alert_email_dispatch", **counts)
+        except Exception:
+            logger.warning("alert_email_dispatch_failed")
+
     with bind_correlation_id(None):
         if not settings.sync_enabled:
             log_worker_event("webfleet_worker_idle", reason="sync_disabled")
@@ -130,8 +146,10 @@ async def run_worker(
             interval = minimum_sync_interval(settings.sync_interval_seconds)
             loop = asyncio.get_running_loop()
             try:
-                # Without WEBFLEET the worker still evaluates deadlines on its own schedule.
+                # Without WEBFLEET the worker still evaluates deadlines and bounded email dispatch.
                 await evaluate_deadlines_idle(engine, settings)
+                if smtp_settings is not None:
+                    await asyncio.to_thread(_dispatch_alert_emails, engine)
                 last_evaluation = loop.time()
                 if once:
                     log_worker_event("webfleet_worker_stopped", mode="idle")
@@ -143,6 +161,8 @@ async def run_worker(
                         write_heartbeat(hb_path, "idle")
                         if loop.time() - last_evaluation >= interval:
                             await evaluate_deadlines_idle(engine, settings)
+                            if smtp_settings is not None:
+                                await asyncio.to_thread(_dispatch_alert_emails, engine)
                             last_evaluation = loop.time()
             finally:
                 if owns_engine:
@@ -173,6 +193,20 @@ async def run_worker(
             write_heartbeat(hb_path, mode)
             _flush_metrics()
 
+        async def _email_dispatch_loop() -> None:
+            interval = minimum_sync_interval(settings.sync_interval_seconds)
+            while not stop.is_set():
+                await asyncio.to_thread(_dispatch_alert_emails, engine)
+                if once:
+                    return
+                try:
+                    await asyncio.wait_for(stop.wait(), timeout=interval)
+                except TimeoutError:
+                    continue
+
+        dispatch_task = (
+            asyncio.create_task(_email_dispatch_loop()) if smtp_settings is not None else None
+        )
         try:
             await sync_worker(
                 engine,
@@ -185,6 +219,13 @@ async def run_worker(
                 max_cycles=1 if once else None,
             )
         finally:
+            if dispatch_task is not None:
+                if not dispatch_task.done():
+                    dispatch_task.cancel()
+                try:
+                    await dispatch_task
+                except asyncio.CancelledError:
+                    pass
             _flush_metrics()
             if owns_engine:
                 engine.dispose()

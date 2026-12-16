@@ -1,3 +1,4 @@
+import { Dialog, DialogHeader } from "./Dialog";
 import { useId, useRef, type ButtonHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import { FeedbackMessage } from "./FeedbackMessage";
@@ -33,20 +34,16 @@ export function PermissionButton({
         {children}
       </button>
       {!allowed && createPortal(
-        <dialog ref={dialog} className="permission-dialog" aria-labelledby={titleId}
+        <Dialog ref={dialog} className="permission-dialog" aria-labelledby={titleId}
           onKeyDown={event => { event.stopPropagation(); trapDialogFocus(event); }}
           onCancel={event => { event.stopPropagation(); }}
           onClose={event => { event.stopPropagation(); }}>
-          <h2 id={titleId}>Brak uprawnień</h2>
+          <DialogHeader id={titleId} title="Brak uprawnień" closeLabel="Zamknij komunikat" onClose={() => dialog.current?.close()} />
           <FeedbackMessage tone="error">
             Nie masz uprawnień do tej operacji. Wymagana jest rola Administrator lub Kierownik floty.
             Poproś administratora o zmianę uprawnień konta.
           </FeedbackMessage>
-          <button type="button" className="button button-secondary"
-            onClick={() => dialog.current?.close()}>
-            Zamknij komunikat
-          </button>
-        </dialog>, document.body
+        </Dialog>, document.body
       )}
     </>
   );

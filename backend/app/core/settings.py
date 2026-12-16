@@ -48,6 +48,8 @@ class Settings:
     upload_max_files_per_kind: int = 3
     upload_photo_max_edge_px: int = 1024
     upload_max_image_pixels: int = 40_000_000
+    alert_email_dispatch_enabled: bool = False
+    public_app_url: str = ""
     clamav_host: str = ""
     clamav_port: int = 3310
     clamav_timeout_seconds: int = 20
@@ -118,6 +120,14 @@ class Settings:
             else:
                 upload_dir = raw_upload_dir
                 upload_configured = True
+        raw_public_url = values.get("PUBLIC_APP_URL", "").strip().rstrip("/")
+        if raw_public_url:
+            parsed_pub = urlsplit(raw_public_url)
+            if parsed_pub.scheme != "https" or not parsed_pub.hostname:
+                raise ConfigurationError("PUBLIC_APP_URL wymaga poprawnego adresu HTTPS")
+        alert_dispatch_raw = values.get("ALERT_EMAIL_DISPATCH_ENABLED", "false").lower()
+        if alert_dispatch_raw not in ("true", "false"):
+            raise ConfigurationError("ALERT_EMAIL_DISPATCH_ENABLED: wymagane true albo false")
         return cls(
             database_url=database_url,
             origins=origins,
@@ -146,6 +156,8 @@ class Settings:
             upload_max_image_pixels=_seconds(
                 values, "UPLOAD_MAX_IMAGE_PIXELS", 40_000_000, 65536, 100_000_000
             ),
+            alert_email_dispatch_enabled=alert_dispatch_raw == "true",
+            public_app_url=raw_public_url,
         )
 
 

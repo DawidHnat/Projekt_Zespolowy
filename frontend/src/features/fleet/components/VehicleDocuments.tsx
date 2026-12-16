@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent } from "react";
+import { ChevronDown, Download, RefreshCw, Trash2, Upload } from "lucide-react";
 import { api, apiResponse, ApiError } from "../../../shared/api/client";
 import type { VehicleDocumentItem, VehicleDocumentsState } from "../../../shared/api/generated/contracts";
 import { DatePicker } from "../../../shared/components/DatePicker";
@@ -52,7 +52,7 @@ export function VehicleDocuments({ vehicle, onUnsaved }: {
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     onUnsaved(unsaved);
     return () => onUnsaved(false);
   }, [unsaved, onUnsaved]);
@@ -197,7 +197,15 @@ export function VehicleDocuments({ vehicle, onUnsaved }: {
     <p className="form-error" role="alert">{error.text}</p>;
 
   return <div className="vehicle-documents">
-    <h3>Badanie techniczne i polisa</h3>
+    <header className="service-heading">
+      <h3>Badanie techniczne i polisa</h3>
+      {!draft && editable && <button type="button" className="button button-secondary" disabled={!!busy} onClick={() => {
+        setNotice(""); setError(null);
+        setDraft({ version: data.card_version, values: {
+          inspection_due_on: data.inspection_due_on ?? "", insurance_due_on: data.insurance_due_on ?? "",
+        } });
+      }}>Edytuj terminy</button>}
+    </header>
     {vehicle.archived && <p>Pojazd jest w archiwum. Dokumenty są tylko do odczytu.</p>}
     {loadError && <p className="form-error" role="alert">Nie udało się odświeżyć listy. Widoczne są ostatnio pobrane dane.</p>}
     {draft && <form aria-label="Terminy dokumentów" aria-busy={busy === "dates"} onSubmit={saveDates}>
@@ -216,68 +224,66 @@ export function VehicleDocuments({ vehicle, onUnsaved }: {
           onClick={() => { setDraft(null); setConflict(false); setError(null); }}>Anuluj</button>
       </div>
     </form>}
-    {!draft && editable && <div className="vehicle-card-actions">
-      <button type="button" className="button button-secondary" disabled={!!busy} onClick={() => {
-        setNotice(""); setError(null);
-        setDraft({ version: data.card_version, values: {
-          inspection_due_on: data.inspection_due_on ?? "", insurance_due_on: data.insurance_due_on ?? "",
-        } });
-      }}>Edytuj terminy</button>
-    </div>}
-
-    {sections.map(({ kind, title, field, term }) => {
-      const items = data.items.filter(item => item.kind === kind);
-      const state = termState(data[field], today);
-      const full = items.length >= data.limits.max_files_per_kind;
-      return <section key={kind} aria-labelledby={`${id}-${kind}`}>
-        <h4 id={`${id}-${kind}`}>{title}</h4>
-        <p className={state === "overdue" ? "document-overdue" : undefined}>
-          {term}: <strong>{state === "missing" ? "Brak danych" : displayCalendarDate(data[field]!)}</strong>
-          {state === "overdue" && " — termin minął"}
-        </p>
-        {items.length ? <ul className="document-list" aria-label={`Skany: ${title}`}>
-          {items.map(item => {
-            const confirming = pending?.item.id === item.id ? pending : null;
-            return <li key={item.id}>
-              <div><strong>{item.name}</strong>
-                <span>{documentTypeLabel(item.mime_type)} · {formatFileSize(item.size_bytes)} · {documentStatus(item)}</span></div>
-              {confirming ? <div role="group" aria-label="Potwierdzenie" className="document-confirm">
-                <p>{confirming.type === "delete"
-                  ? `Usunąć plik „${item.name}”? Tej operacji nie można cofnąć.`
-                  : `Zastąpić „${item.name}” plikiem „${confirming.file.name}”?`}</p>
-                <div className="vehicle-card-actions">
-                  <button type="button" className="button button-primary" disabled={!!busy} autoFocus
-                    onClick={() => void (confirming.type === "delete" ? remove(item) : send(kind, confirming.file, item))}>
-                    {busy ? "Trwa zapis…" : confirming.type === "delete" ? "Usuń plik" : "Zastąp plik"}</button>
-                  <button type="button" className="button button-secondary" disabled={!!busy} onClick={() => setPending(null)}>Anuluj</button>
-                </div>
-              </div> : <div className="document-actions">
-                {item.available && <button type="button" className="icon-button" disabled={!!busy} title="Pobierz"
-                  aria-label={`Pobierz: ${item.name}`} onClick={() => void download(item)}><Download size={17} aria-hidden="true" /></button>}
-                {editable && <>
-                  <label className="icon-button document-file" title="Zastąp"><RefreshCw size={17} aria-hidden="true" />
-                    <input type="file" accept={documentAccept} aria-label={`Zastąp: ${item.name}`} disabled={!!busy}
-                      onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; choose(kind, file, item); }} /></label>
-                  <button type="button" className="icon-button" disabled={!!busy} title="Usuń" aria-label={`Usuń: ${item.name}`}
-                    onClick={() => { setError(null); setNotice(""); setPending({ type: "delete", item }); }}><Trash2 size={17} aria-hidden="true" /></button>
-                </>}
-              </div>}
-            </li>;
-          })}
-        </ul> : <p>Brak skanów.</p>}
-        {editable && <>
-          <label className="button button-secondary document-file" aria-disabled={full || !!busy || undefined}>
-            <Upload size={16} aria-hidden="true" />
-            {busy === `upload-${kind}` ? "Wysyłanie…" : "Dodaj skan"}
-            <input type="file" accept={documentAccept} aria-label={`Dodaj skan: ${title}`} disabled={full || !!busy}
-              onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; choose(kind, file); }} />
-          </label>
-          <small>PDF, JPG lub PNG, do {formatFileSize(data.limits.max_file_bytes)}. Pliki: {items.length} z {data.limits.max_files_per_kind}.</small>
-        </>}
-        {busy === `upload-${kind}` && <p role="status">Wysyłanie pliku…</p>}
-        {alert(kind)}
-      </section>;
-    })}
+    <div className="document-grid">
+      {sections.map(({ kind, title, field, term }) => {
+        const items = data.items.filter(item => item.kind === kind);
+        const state = termState(data[field], today);
+        const full = items.length >= data.limits.max_files_per_kind;
+        return <details className="document-card" key={kind}>
+          <summary>
+            <span className={state === "overdue" ? "document-overdue" : undefined}>
+              {term}: <strong>{state === "missing" ? "Brak danych" : displayCalendarDate(data[field]!)}</strong>
+              {state === "overdue" && " — termin minął"}
+            </span>
+            <span className="document-count">Skany ({items.length})</span>
+            <ChevronDown size={16} aria-hidden="true" />
+          </summary>
+          <div className="document-body">
+            {items.length ? <ul className="document-list" aria-label={`Skany: ${title}`}>
+              {items.map(item => {
+                const confirming = pending?.item.id === item.id ? pending : null;
+                return <li key={item.id}>
+                  <div><strong>{item.name}</strong>
+                    <span>{documentTypeLabel(item.mime_type)} · {formatFileSize(item.size_bytes)} · {documentStatus(item)}</span></div>
+                  {confirming ? <div role="group" aria-label="Potwierdzenie" className="document-confirm">
+                    <p>{confirming.type === "delete"
+                      ? `Usunąć plik „${item.name}”? Tej operacji nie można cofnąć.`
+                      : `Zastąpić „${item.name}” plikiem „${confirming.file.name}”?`}</p>
+                    <div className="vehicle-card-actions">
+                      <button type="button" className="button button-primary" disabled={!!busy} autoFocus
+                        onClick={() => void (confirming.type === "delete" ? remove(item) : send(kind, confirming.file, item))}>
+                        {busy ? "Trwa zapis…" : confirming.type === "delete" ? "Usuń plik" : "Zastąp plik"}</button>
+                      <button type="button" className="button button-secondary" disabled={!!busy} onClick={() => setPending(null)}>Anuluj</button>
+                    </div>
+                  </div> : <div className="document-actions">
+                    {item.available && <button type="button" className="icon-button" disabled={!!busy} title="Pobierz"
+                      aria-label={`Pobierz: ${item.name}`} onClick={() => void download(item)}><Download size={17} aria-hidden="true" /></button>}
+                    {editable && <>
+                      <label className="icon-button document-file" title="Zastąp"><RefreshCw size={17} aria-hidden="true" />
+                        <input type="file" accept={documentAccept} aria-label={`Zastąp: ${item.name}`} disabled={!!busy}
+                          onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; choose(kind, file, item); }} /></label>
+                      <button type="button" className="icon-button" disabled={!!busy} title="Usuń" aria-label={`Usuń: ${item.name}`}
+                        onClick={() => { setError(null); setNotice(""); setPending({ type: "delete", item }); }}><Trash2 size={17} aria-hidden="true" /></button>
+                    </>}
+                  </div>}
+                </li>;
+              })}
+            </ul> : <p>Brak skanów.</p>}
+            {editable && <>
+              <label className="button button-secondary document-file" aria-disabled={full || !!busy || undefined}>
+                <Upload size={16} aria-hidden="true" />
+                {busy === `upload-${kind}` ? "Wysyłanie…" : "Dodaj skan"}
+                <input type="file" accept={documentAccept} aria-label={`Dodaj skan: ${title}`} disabled={full || !!busy}
+                  onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; choose(kind, file); }} />
+              </label>
+              <small>PDF, JPG lub PNG, do {formatFileSize(data.limits.max_file_bytes)}. Pliki: {items.length} z {data.limits.max_files_per_kind}.</small>
+            </>}
+            {busy === `upload-${kind}` && <p role="status">Wysyłanie pliku…</p>}
+            {alert(kind)}
+          </div>
+        </details>;
+      })}
+    </div>
     {notice && <p role="status">{notice}</p>}
   </div>;
 }

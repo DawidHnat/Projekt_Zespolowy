@@ -47,6 +47,11 @@ const VehicleCard = memo(function VehicleCard({
   const size = p.size(v.id);
   const resize = useCardResize(size, (next) => p.change(v.id, next));
   const current = resize.live ?? size;
+  const openDetails = (opener: HTMLButtonElement | null) => {
+    // WebKit does not focus a clicked button before the native dialog opens.
+    opener?.focus({ preventScroll: true });
+    f.inspect(v.id);
+  };
   const keyboardResize = (e: KeyboardEvent) => {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key))
       return;
@@ -72,9 +77,7 @@ const VehicleCard = memo(function VehicleCard({
         if (p.editing) p.toggle(v.id);
         else {
           // Pointer shortcut; keyboard users get the same action from the name button.
-          // Focus moves to that button first so closing the profile returns there.
-          e.currentTarget.querySelector<HTMLButtonElement>(".vehicle-tile-open")?.focus();
-          f.inspect(v.id);
+          openDetails(e.currentTarget.querySelector<HTMLButtonElement>(".vehicle-tile-open"));
         }
       }}
     >
@@ -113,7 +116,7 @@ const VehicleCard = memo(function VehicleCard({
           <div>
             <h2 title={v.name}>
               {p.editing ? v.name : (
-                <button type="button" className="vehicle-tile-open" onClick={() => f.inspect(v.id)}>
+                <button type="button" className="vehicle-tile-open" onClick={event => openDetails(event.currentTarget)}>
                   {v.name}
                 </button>
               )}
@@ -161,7 +164,7 @@ const VehicleCard = memo(function VehicleCard({
             className="icon-button"
             aria-label={`Szczegóły: ${v.name}`}
             title="Szczegóły i podróże pojazdu"
-            onClick={() => f.inspect(v.id)}
+            onClick={event => openDetails(event.currentTarget)}
           >
             <Info size={17} />
           </button>

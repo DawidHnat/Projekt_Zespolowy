@@ -727,6 +727,12 @@ test("review: permission dialog isolates keyboard events from the driver profile
   await expect(profile).toBeVisible();
   await expect(edit).toBeFocused();
   await expect(profile.getByRole("tab", { name: "Dane kierowcy", exact: true })).toHaveAttribute("aria-selected", "true");
+  await edit.press("Enter");
+  await expect(notice).toBeVisible();
+  await page.mouse.click(3, 80);
+  await expect(notice).toBeHidden();
+  await expect(profile).toBeVisible();
+  await expect(edit).toBeFocused();
 });
 
 test("review: photo upload blocks view changes and retains a safe error reference", async ({ page }) => {

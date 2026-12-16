@@ -1,3 +1,4 @@
+import { Dialog } from "../../../shared/components/Dialog";
 import { PermissionButton } from "../../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import {
@@ -102,7 +103,7 @@ export function DriverDetailsPanel({
     setNotice("Dane kierowcy zostały zapisane.");
   };
   return (
-    <dialog
+    <Dialog
       ref={dialog}
       className="widget-settings-dialog driver-details-dialog"
       data-mode={mode}
@@ -287,6 +288,6 @@ export function DriverDetailsPanel({
           />}
         </section>}
       </div>
-    </dialog>
+    </Dialog>
   );
 }
