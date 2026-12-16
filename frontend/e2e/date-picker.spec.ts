@@ -21,12 +21,17 @@ async function login(page: Page) {
   await expect(page.getByRole("heading", { name: /^Pojazdy\.?$/, level: 1 })).toBeVisible();
 }
 
+async function openVehicleTrips(page: Page) {
+  await login(page);
+  await page.getByRole("button", { name: /Szczegóły.*Pojazd E2E/ }).click();
+  await page.getByRole("dialog").getByRole("tab", { name: "Podróże", exact: true }).click();
+}
+
 test("SCRUM-77: Enter otwiera kalendarz, Escape zamyka i oddaje fokus", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-18T10:00:00.000Z"));
-  await login(page);
-  await page.goto("/#dashboard");
+  await openVehicleTrips(page);
 
-  const trigger = page.getByRole("button", { name: "Dzień ostatnich przejazdów" });
+  const trigger = page.getByRole("button", { name: "Dzień podróży pojazdu" });
   await expect(trigger).toBeVisible();
   await trigger.focus();
   await trigger.press("Enter");
@@ -40,11 +45,10 @@ test("SCRUM-77: Enter otwiera kalendarz, Escape zamyka i oddaje fokus", async ({
 
 test("SCRUM-77: Spacja i skróty dat działają, wpisywanie jest zablokowane", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-10-18T10:00:00.000Z"));
-  await login(page);
-  await page.goto("/#dashboard");
+  await openVehicleTrips(page);
 
-  const group = page.getByRole("group", { name: "Dzień ostatnich przejazdów" });
-  const trigger = group.getByRole("button", { name: "Dzień ostatnich przejazdów" });
+  const group = page.getByRole("group", { name: "Dzień podróży pojazdu" });
+  const trigger = group.getByRole("button", { name: "Dzień podróży pojazdu" });
 
   await trigger.focus();
   await trigger.press("Space");

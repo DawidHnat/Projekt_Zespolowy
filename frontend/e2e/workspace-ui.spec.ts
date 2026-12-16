@@ -25,6 +25,12 @@ async function wallpaper(page: Page) {
   await expect(page.locator('.app-shell[data-background="true"]')).toBeVisible();
 }
 async function noOverflow(page: Page) {
+  const heading = page.locator(".topbar h1");
+  if (await heading.count()) {
+    const title = await heading.boundingBox();
+    const search = await page.locator(".global-search").boundingBox();
+    expect(title!.x + title!.width).toBeLessThanOrEqual(search!.x);
+  }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 test.beforeEach(async ({ page }) => {
@@ -172,31 +178,35 @@ test("etap08: custom order crosses pages, includes a new vehicle and stays isola
 test("SCRUM-188: analytics and mileage remain readable on wallpaper in both themes", async ({ page }) => {
   if (test.info().project.name === "desktop") await page.setViewportSize({ width: 1440, height: 900 });
   fixture("clear-history-case"); fixture("import-history-case");
-  await login(page, "analytics"); await wallpaper(page);
-  await page.getByRole("button", { name: "Wczoraj", exact: true }).click();
-  await page.getByRole("button", { name: "Pojazdy do porównania: Wybierz pojazd", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Szukaj pojazdu", exact: true }).fill("Pojazd E2E");
-  await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
-  await page.getByRole("button", { name: "Dodaj do porównania", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Tabela wykorzystania" })).toContainText("12,345 km");
-  if (test.info().project.name === "desktop") {
-    expect((await page.locator(".usage-results").boundingBox())!.y).toBeLessThan(900);
-  }
-  for (const theme of ["light", "dark"]) {
-    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
-    await page.screenshot({ path: test.info().outputPath(`analytics-${theme}.png`), fullPage: true });
-    await noOverflow(page);
-  }
-  await page.goto("/#mileage");
-  await page.getByRole("button", { name: "Wczoraj", exact: true }).click();
-  await page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true }).click();
-  await page.getByRole("searchbox", { name: "Szukaj pojazdu", exact: true }).fill("Pojazd E2E");
-  await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
-  await expect(page.getByRole("region", { name: "Podsumowanie ewidencji" })).toBeVisible();
-  expect(await page.locator(".mileage-selected-heading").evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
-  for (const theme of ["light", "dark"]) {
-    await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
-    await page.screenshot({ path: test.info().outputPath(`mileage-${theme}.png`), fullPage: true });
-    await noOverflow(page);
+  try {
+    await login(page, "analytics"); await wallpaper(page);
+    await page.getByRole("button", { name: "Wczoraj", exact: true }).click();
+    await page.getByRole("button", { name: "Pojazdy do porównania: Wybierz pojazd", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Szukaj pojazdu", exact: true }).fill("Pojazd E2E");
+    await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
+    await page.getByRole("button", { name: "Dodaj do porównania", exact: true }).click();
+    await expect(page.getByRole("region", { name: "Tabela wykorzystania" })).toContainText("12,345 km");
+    if (test.info().project.name === "desktop") {
+      expect((await page.locator(".usage-results").boundingBox())!.y).toBeLessThan(900);
+    }
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.screenshot({ path: test.info().outputPath(`analytics-${theme}.png`), fullPage: true });
+      await noOverflow(page);
+    }
+    await page.goto("/#mileage");
+    await page.getByRole("button", { name: "Wczoraj", exact: true }).click();
+    await page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Szukaj pojazdu", exact: true }).fill("Pojazd E2E");
+    await page.getByRole("radio", { name: /Pojazd E2E/ }).check();
+    await expect(page.getByRole("region", { name: "Podsumowanie ewidencji" })).toBeVisible();
+    expect(await page.locator(".mileage-selected-heading").evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      await page.screenshot({ path: test.info().outputPath(`mileage-${theme}.png`), fullPage: true });
+      await noOverflow(page);
+    }
+  } finally {
+    fixture("clear-history-case");
   }
 });

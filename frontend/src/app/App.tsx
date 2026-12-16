@@ -116,6 +116,7 @@ export function App() {
   const current = sections.find((value) => value.id === section)!;
   const SectionIcon = current.icon;
   const isDashboard = section === "dashboard";
+  const compactHeading = ["service", "mileage", "fuel-cards", "analytics", "alerts"].includes(section);
   const editableView = isDashboard
     ? "dashboard"
     : section === "map"
@@ -250,6 +251,11 @@ export function App() {
                   aria-label="Szukaj modułu"
                 />
               </label>
+            ) : compactHeading ? (
+              <h1 className="topbar-section">
+                <SectionIcon size={20} aria-hidden="true" />
+                {current.title}
+              </h1>
             ) : (
               <span className="topbar-section">
                 <SectionIcon size={17} aria-hidden="true" />
@@ -286,6 +292,7 @@ export function App() {
         </header>
         <main
           id="main-content"
+          data-section={section}
           className={`main-content ${section === "map" ? "map-main-content" : ""}`}
           tabIndex={-1}
         >
@@ -311,7 +318,7 @@ export function App() {
               }}
             />
           )}
-          <div
+          {!compactHeading && <div
             className={`page-heading ${section === "vehicles" ? "vehicles-page-heading" : ""}`}
           >
             <div className="page-heading-copy">
@@ -349,7 +356,7 @@ export function App() {
               <VehicleLayoutEditorControls />
             )}
             {section === "drivers" && <div id="drivers-layout-controls" className="driver-layout-controls" />}
-          </div>
+          </div>}
           {isDashboard ? (
             <>
               <DashboardGrid

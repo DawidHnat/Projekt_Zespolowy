@@ -184,11 +184,15 @@ to Pojazd, Kierowca, Przegląd i Podróże. Strzałki, Home i End przełączają
 zakładki; Escape zamyka panel i przywraca fokus. Panel jest wspólny dla Mapy
 i kafelka mapy na Pulpicie, poza przewijaną zawartością widgetu.
 
-W „Ostatnich przejazdach” i „Podróżach” działa wspólny wybór dnia:
-Dzisiaj, Wczoraj lub konkretna data. Dni są liczone w Europe/Warsaw,
+Pulpit pokazuje otwarte terminy OC i badań oraz najnowszy zapisany przejazd
+każdego aktywnego auta z historią. Strony kafelka „Ostatnie przejazdy” pobieramy
+z `/api/v1/trips/latest` niezależnie od daty. Domyślna strona mieści 10 pojazdów.
+
+W zakładce „Podróże” w karcie pojazdu można wybrać Dzisiaj, Wczoraj
+lub konkretną datę. Dni są liczone w Europe/Warsaw,
 również przy zmianie czasu. Wybory względne podążają za północą, a własna
 data pozostaje stała. Filtr nie dopuszcza dni przyszłych ani niepoprawnych.
-Widoki mają osobny, niezapisywany wybór dnia.
+Wybór dnia pozostaje w pamięci otwartej karty.
 
 Ten przyrost przygotowuje wygląd i zakładki. Ich treść oraz historia tras
 i postojów czekają na dalsze ustalenia. Nie pobiera ani nie zapisuje historii

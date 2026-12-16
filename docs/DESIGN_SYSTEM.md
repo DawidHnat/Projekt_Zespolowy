@@ -159,8 +159,7 @@ i arkusza stylów z osobą pracującą w tych samych plikach.
 Pojedyncze daty wybieramy przez `shared/components/DatePicker.tsx`, oparty
 na jednej zależności `flatpickr` z polską lokalizacją. Nie importuj kolejnych
 motywów ani nie inicjalizuj osobnych instancji w modułach. `TripDayPicker`
-komponuje ten komponent z przyciskami Dzisiaj/Wczoraj na Pulpicie i w oknie
-pojazdu; przyszłe formularze terminów korzystają z tego samego komponentu.
+łączy go z przyciskami Dzisiaj/Wczoraj w zakładce Podróże w oknie pojazdu.
 
 Kontrakt: `value` i `onChange` przekazują datę kalendarzową `YYYY-MM-DD`
 (pusty string oznacza brak), natomiast pole pokazuje `DD.MM.RRRR`.
@@ -560,7 +559,11 @@ obsługę strzałek, Home i End. Nagłówek używa wspólnego `VehiclePhoto` i t
 statusu. Na telefonie ikony są nad etykietami, a kontrolki dnia zawijają się
 bez poziomego przewijania. Zachowuj wspólne kolory motywu, materiał i fokus.
 
-`TripDayPicker` jest wspólny dla kafelka przejazdów i zakładki Podróże.
+Na pulpicie „Ostatnie przejazdy” pokazują po jednym ostatnim przejeździe
+aktywnego pojazdu z historią, niezależnie od daty. Wiersz zawiera pojazd,
+datę, znaną godzinę startu, trasę i dystans. Lista przewija się wewnątrz kafelka.
+Wspólny `ListPagination` pozostaje widoczny pod nią. `TripDayPicker` służy
+do przeglądania wybranego dnia w zakładce Podróże.
 Model `trip-day.ts` obsługuje dni kalendarzowe w Europe/Warsaw, a `useTripDay`
 odświeża wybory Dzisiaj/Wczoraj po polskiej północy i powrocie do karty.
 Podczas niezapisanej edycji celu/opisu dzień pozostaje zatrzymany, również
@@ -615,7 +618,7 @@ przesunięcie poza okno rozwiązuje sprawę z nową datą, odmowa lub konflikt n
 Odczyt jest prywatny i nie rozwiązuje sprawy. Kafelki Otwarte, Pilne, Po terminie,
 Do zrobienia i Najpilniejsze można ukryć (moduł konta `alerts`); pierścień przełącza
 Pilność/Typ, a liczniki obejmują cały filtrowany zakres, nie stronę. Brak daty w karcie
-jest osobnym, jawnym komunikatem. „Otwórz pojazd” otwiera kartę na zakładce Przegląd.
+jest osobnym, jawnym komunikatem. Kliknięcie nazwy pojazdu otwiera kartę na zakładce Przegląd.
 Nowe sprawy trafiają do kolejki e-mail SCRUM-73 jako `document_expiry`.
 
 ### Alerty dziennego dystansu — SCRUM-32
@@ -624,8 +627,21 @@ Nowe sprawy trafiają do kolejki e-mail SCRUM-73 jako `document_expiry`.
 `placeholder` ani oznaczenia Planowane. `AlertRows` rozróżnia odczyt tekstem,
 nie samym kolorem. Formularz reguły i wybór pojazdu korzystają ze wspólnych
 przycisków, tokenów i ListPagination, także wewnątrz formularza (type=button).
-Istniejący widget `activity` pokazuje liczbę nieprzeczytanych dla konta oraz
-trzy najnowsze alerty. Rejestr i ID układu pozostają zgodne ze starszym zapisem.
+Widget `activity` pokazuje liczbę otwartych spraw OC i badań oraz do dziesięciu
+najpilniejszych terminów. Poniżej pokazuje liczbę nieprzeczytanych alertów
+dystansu i do trzech ostatnich z nich, jeśli istnieją. Link „Wszystkie alerty”
+pozostaje widoczny podczas przewijania. Identyfikatory kafelków się nie zmieniają.
+
+### Układ stron roboczych — SCRUM-224
+
+Serwis, Ewidencja przebiegu, Karty paliwowe, Analityka i Alerty mają jeden
+nagłówek `h1` w górnym pasku. Odstępy, filtry i grupy wskaźników współdzielą
+style z `operations.css`. Na telefonie tytuł zostawia miejsce na wyszukiwarkę,
+a dodatkowe filtry alertów można rozwinąć. W Serwisie wiersz pokazuje obie
+granice wymiany, a szczegóły odczytu i interwału są rozwijane. Ewidencja
+łączy nazwę auta, wskaźniki i pokrycie danych w jednym panelu. W Analityce
+długość paska odpowiada wartości sortowanej miary względem maksimum
+porównywanych pojazdów. Przy braku danych nie rysujemy paska.
 
 SCRUM-52 dodaje liczbę i podgląd wielu kierowców do istniejących kafelków oraz
 tabeli floty. Etykieta „N kierowców” nie wybiera arbitralnej osoby. Pełna

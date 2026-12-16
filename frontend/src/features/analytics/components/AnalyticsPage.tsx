@@ -54,13 +54,19 @@ export function AnalyticsPage() {
 
   const canAdd = choice && vehicles.length < limit && !vehicles.some(vehicle => vehicle.id === choice.id);
 
+  const metric = sort === "name" ? "distance_km" : sort;
+  const maximum = Math.max(0, ...(data?.items.map(item => item[metric] ?? 0) ?? []));
+
   return <div className="usage-page">
     <div className="usage-controls widget">
-      <header className="usage-heading"><div><span className="eyebrow">WYKORZYSTANIE FLOTY</span><h2>Porównaj pojazdy</h2><p>Wybierz okres i dodaj do 10 pojazdów. Wyniki obejmują zapisaną historię.</p></div><BarChart3 size={24} aria-hidden="true" /></header>
+      <header className="usage-heading">
+        <h2>Porównaj pojazdy</h2>
+        <span>Wybrano {vehicles.length} z {limit}</span>
+      </header>
       <div className="usage-filter-grid"><div className="usage-vehicle-add">
       <VehiclePicker compact selected={choice} onSelect={setChoice} disabled={vehicles.length >= limit}
         legend="Pojazdy do porównania" />
-      <button type="button" className="button button-secondary" disabled={!canAdd}
+      <button type="button" className="button button-primary" disabled={!canAdd}
         onClick={() => {
           if (choice && canAdd) { setData(null); setVehicles(existing => [...existing, choice]); setChoice(null); }
         }}>Dodaj do porównania</button>
@@ -102,21 +108,6 @@ export function AnalyticsPage() {
           <div><dt><Route size={17} aria-hidden="true" /> Zapisane przejazdy</dt><dd>{display(data.summary.trip_count)}</dd></div>
           <div><dt><CalendarDays size={17} aria-hidden="true" /> Dni z przejazdem</dt><dd>{display(data.summary.active_days)}</dd></div>
         </dl>
-        <p>Dane z historii WEBFLEET. Przejazd liczy się według dnia rozpoczęcia w Europe/Warsaw.</p>
-        <details className="usage-definitions">
-          <summary>Jak liczymy wskaźniki</summary>
-          <dl>
-            <div><dt>Zapisany dystans</dt><dd>Suma dystansu przejazdów rozpoczętych w okresie. Przejazd bez dystansu
-              nie jest liczony jako 0 km — pokazujemy go jako „bez dystansu”.</dd></div>
-            <div><dt>Zapisane przejazdy</dt><dd>Liczba przejazdów z historii WEBFLEET rozpoczętych w okresie;
-              przejazdy wycofane przez źródło nie są liczone.</dd></div>
-            <div><dt>Dni z przejazdem</dt><dd>Liczba dni kalendarzowych (Europe/Warsaw), w których rozpoczął się
-              co najmniej jeden przejazd.</dd></div>
-            <div><dt>Raporty</dt><dd>Dni, za które pobrano raport WEBFLEET (według dnia zakończenia przejazdu).
-              Dzień bez raportu to brak danych, a nie brak jazdy; wtedy wskaźnik pokazuje „Brak danych”.</dd></div>
-            <div><dt>Koszty i spalanie</dt><dd>Nie są szacowane — Fleet-Flow nie ma jeszcze danych źródłowych.</dd></div>
-          </dl>
-        </details>
         {!data.summary.coverage_complete && <p>Pokrycie lub dystans części przejazdów są niepełne.</p>}
         <label>Sortowanie <select aria-label="Sortuj porównanie" value={sort}
           onChange={event => setSort(event.target.value as Sort)}>
@@ -131,10 +122,15 @@ export function AnalyticsPage() {
               <th scope="col">Dni z przejazdem</th><th scope="col">Raporty według dnia zakończenia</th></tr></thead>
             <tbody>{sortedUsage(data.items, sort).map(item => <tr key={item.vehicle_id}>
               <th scope="row">{item.name}</th>
-              <td>{display(item.distance_km, " km")}</td>
-              <td>{display(item.trip_count)}</td>
-              <td>{display(item.active_days)}</td>
-              <td>{item.coverage.state === "unavailable" ? "Brak raportów"
+              {(["distance_km", "trip_count", "active_days"] as const).map(key =>
+                <td key={key} data-label={{ distance_km: "Dystans", trip_count: "Przejazdy", active_days: "Dni z przejazdem" }[key]}>
+                  {display(item[key], key === "distance_km" ? " km" : "")}
+                  {key === metric && maximum > 0 && item[key] !== null && data.items.length > 1 &&
+                    <span className="usage-bar" aria-hidden="true">
+                      <span style={{ width: `${100 * item[key] / maximum}%` }} />
+                    </span>}
+                </td>)}
+              <td data-label="Raporty według dnia zakończenia">{item.coverage.state === "unavailable" ? "Brak raportów"
                 : `${item.coverage.covered_days.length} z ${item.coverage.requested_days} dni`}
                 {item.coverage.failed_days.length > 0 && ` · błędy: ${item.coverage.failed_days.length}`}
                 {item.missing_distance > 0 && ` · bez dystansu: ${item.missing_distance}`}
@@ -142,6 +138,20 @@ export function AnalyticsPage() {
             </tr>)}</tbody>
           </table>
         </div>
+        <details className="usage-definitions">
+          <summary>Jak liczymy wskaźniki</summary>
+          <dl>
+            <div><dt>Zapisany dystans</dt><dd>Suma dystansu przejazdów rozpoczętych w okresie. Przejazd bez dystansu
+              nie jest liczony jako 0 km — pokazujemy go jako „bez dystansu”.</dd></div>
+            <div><dt>Zapisane przejazdy</dt><dd>Liczba przejazdów z historii WEBFLEET rozpoczętych w okresie;
+              przejazdy wycofane przez źródło nie są liczone.</dd></div>
+            <div><dt>Dni z przejazdem</dt><dd>Liczba dni kalendarzowych (Europe/Warsaw), w których rozpoczął się
+              co najmniej jeden przejazd.</dd></div>
+            <div><dt>Raporty</dt><dd>Dni, za które pobrano raport WEBFLEET (według dnia zakończenia przejazdu).
+              Dzień bez raportu to brak danych, a nie brak jazdy; wtedy wskaźnik pokazuje „Brak danych”.</dd></div>
+            <div><dt>Koszty i spalanie</dt><dd>Nie są szacowane — Fleet-Flow nie ma jeszcze danych źródłowych.</dd></div>
+          </dl>
+        </details>
       </section>
     )}
   </div>;

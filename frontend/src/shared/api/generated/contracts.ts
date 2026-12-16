@@ -96,6 +96,8 @@ export type MaintenanceEntry = { "id": string; "vehicle_id": string; "category":
 export type MaintenanceEntryList = { "items": Array<MaintenanceEntry>; "total": number; "page": number; "page_size": number; "totals": Array<{ "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; "entries": number; }>; "months": Array<{ "month": string; "currency": "PLN" | "EUR" | "USD" | "GBP" | "CHF" | "CZK" | "SEK" | "NOK" | "DKK" | "HUF"; "amount": string; }>; "without_cost": number; "limits": { "max_file_bytes": number; "max_files_per_entry": number; }; };
 export type FuelPurchaseItem = { "operator": string; "product": string; "category": string; "unit": string; "quantity": string; "amount": string; "currency": string; "amount_basis": string; "station": string; "id": string; "occurred_at": string; "billed_amount": string | null; };
 export type FuelPurchaseList = { "items": Array<FuelPurchaseItem>; "total": number; "page": number; "page_size": number; };
+export type LatestTrip = { "id": string; "vehicle_id": string; "start_at": string; "end_at": string | null; "distance_km": number | null; "duration_seconds": number | null; "start_address": string | null; "end_address": string | null; "name": string; "license_plate": string | null; "start_time_known": boolean; };
+export type LatestTripList = { "items": Array<LatestTrip>; "total": number; "page": number; "page_size": number; };
 
 export type Responses = {
   "GET /fleet/refresh": SourceRefreshState;
@@ -116,6 +118,7 @@ export type Responses = {
   "GET /drivers": DriverList;
   "POST /drivers": DriverProfile;
   "GET /trips": TripList;
+  "GET /trips/latest": LatestTripList;
   "GET /trips/mileage": MileagePeriod;
   "GET /trips/ledger": Ledger;
   "POST /trips/ledger/order": LedgerOrder;

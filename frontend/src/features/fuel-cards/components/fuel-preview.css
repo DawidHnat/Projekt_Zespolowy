@@ -1,9 +1,33 @@
-.fuel-preview { min-width: 0; width: 100%; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card); background: linear-gradient(125deg, var(--surface), var(--accent-soft)); color: var(--text); overflow-wrap: anywhere; }
-.fuel-preview-top { display: flex; align-items: center; gap: 12px; }
-.fuel-preview-top svg { flex-shrink: 0; }
-.fuel-preview h3 { font-size: 18px; margin-block: 18px 12px; }
-.fuel-preview-number { font: 600 18px/1.6 var(--font-sans); letter-spacing: 0.07em; text-shadow: 0 1px 0 var(--surface); }
-.fuel-preview dl { display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.fuel-preview {
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--text);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.fuel-preview-top { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.fuel-preview-top svg { flex-shrink: 0; color: var(--muted); }
+.fuel-preview h3 { font-size: 17px; margin: 0; grid-column: 1 / -1; letter-spacing: -.025em; }
+.fuel-preview-number { font: 550 15px/1.5 var(--font-sans); letter-spacing: .035em; margin: 0; }
+.fuel-preview dl { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
 .fuel-preview dt { color: var(--muted); font-size: 12px; }
-.fuel-preview dd { margin: 0; }
-.fuel-preview-status { margin-bottom: 0; font-weight: 600; }
+.fuel-preview dd { margin: 3px 0 0; font-weight: 550; }
+.fuel-preview-status { grid-column: 2; grid-row: 1; margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.fuel-preview[data-state="active"] .fuel-preview-status { color: var(--success); }
+.fuel-preview:is([data-state="blocked"], [data-state="expired"]) .fuel-preview-status { color: var(--danger); }
+@container (max-width: 460px) {
+  .fuel-preview { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
+  .fuel-preview dl, .fuel-preview-number { grid-column: 1 / -1; }
+  .fuel-preview-status { max-width: 110px; }
+}
+@container (max-width: 220px) {
+  .fuel-preview { display: flex; flex-direction: column; align-items: flex-start; }
+  .fuel-preview h3 { font-size: 14px; }
+  .fuel-preview-number { font-size: 12px; }
+}
