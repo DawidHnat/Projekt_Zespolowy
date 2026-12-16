@@ -1,6 +1,6 @@
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
-import { Route, Car, Gauge, FilePenLine, CircleHelp, ChevronRight, RefreshCw } from "lucide-react";
+import { Route, Car, CalendarDays, Gauge, FilePenLine, CircleHelp, CircleCheck, ChevronRight, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { api, ApiError } from "../../../shared/api/client";
 import type { MileagePeriod } from "../../../shared/api/generated/contracts";
@@ -56,8 +56,11 @@ export function MileagePage() {
   return <div className="mileage-page">
     <div role="tablist" aria-label="Widok ewidencji" className="ledger-mode">
       {modes.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value}
-        className={`button ${mode === value ? "button-primary" : "button-secondary"}`}
-        disabled={viewDirty && mode !== value} onClick={() => setMode(value)}>{label}</button>)}
+        className="button segment"
+        disabled={viewDirty && mode !== value} onClick={() => setMode(value)}>
+        {value === "period" ? <Car size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}
+        {label}
+      </button>)}
     </div>
     {viewDirty && <p className="mileage-help">Zapisz albo anuluj edycję wpisu przed zmianą widoku.</p>}
     {mode === "period" ? <PeriodView canEdit={canEdit} purposes={purposes} onDirty={setViewDirty} />
@@ -196,7 +199,10 @@ function PeriodView({ canEdit, purposes, onDirty }: {
                 <span className="mileage-trip-route"><strong>{trip.start_address || "Brak miejsca rozpoczęcia"}</strong>
                   <span>→ {trip.end_address || "Brak miejsca zakończenia"}</span></span>
                 <TripRowGaps purpose={trip.annotation.purpose} driver={trip.annotation.driver?.display_name ?? trip.driver_id} />
-                <strong className={`mileage-trip-distance${trip.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(trip.distance_km)}</strong>
+                <strong className={`mileage-trip-distance${trip.distance_km === null ? " mileage-missing" : ""}`}>
+                  {selected === trip.id && <CircleCheck size={15} aria-hidden="true" />}
+                  {formatDistance(trip.distance_km)}
+                </strong>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
             </li>)}

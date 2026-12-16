@@ -83,7 +83,7 @@
   border-top: 1px solid var(--border);
   text-decoration: none;
 }
-.activity-all:hover { text-decoration: underline; }
+.activity-all:hover { background: var(--surface-hover); }
 @container (max-width: 760px) {
   .latest-trips li { grid-template-columns: 1fr auto; }
   .latest-trips time { text-align: right; font-size: 12px; }

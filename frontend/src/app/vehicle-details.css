@@ -70,11 +70,6 @@
   color: var(--text);
   background: var(--surface-hover);
 }
-.vehicle-details-tabs button[aria-selected="true"] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: var(--shadow-card), inset 0 -2px var(--accent);
-}
 .vehicle-details-content {
   padding: 24px;
   min-height: 270px;

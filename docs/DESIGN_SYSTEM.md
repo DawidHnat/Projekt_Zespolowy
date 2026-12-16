@@ -90,8 +90,7 @@ logowania, opis. Pierwsze pole jest widoczne bez przewijania
 (sprawdzone od 320×400 i 568×320), a na niskich ekranach karta ukrywa ozdobną
 ikonę i powtórzony opis. Kolejność w DOM się nie zmienia, więc Tab prowadzi
 od znaku marki prosto do pól. Treść pozostaje przewijalna przy otwartej
-klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
-z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
+klawiaturze ekranowej. Przycisk odzyskiwania hasła używa `--text` na tle `--surface-muted`. Wysoki kontrast pozostawia jednolite
 tło i ukrywa ilustrację; grafika nie ma animacji.
 
 ## Komunikaty — SCRUM-174
@@ -600,8 +599,11 @@ powodem zostają w historii zmian; viewer ma widok tylko do odczytu.
 
 Stopka wersji oraz opisy fallbacku mapy używają `--wallpaper-muted`, aby zachować
 kontrast nad jasnym tłem. Panel pojazdu stosuje ten sam token dla opisów nad szkłem.
-Aktywna zakładka ma tekst `--text` i podkreślenie `--accent`; jej czytelność nie
-zależy od wybranego koloru akcentu. Jasny motyw używa ciemniejszych tokenów tekstowych: muted #596b80, success #10725f, warning #8f570b oraz danger #b83e57.
+W ewidencji, karcie pojazdu i profilu kierowcy aktywna zakładka ma pełne tło
+`--selection-fill`, tekst `--selection-text` i większą grubość pisma.
+Do zaznaczania wierszy używamy delikatnego tła i ikony lub etykiety.
+Unikamy kresek pod zakładkami i na brzegu wierszy. Fokus klawiatury
+ma osobny obrys. Jasny motyw używa ciemniejszych tokenów tekstowych: muted #596b80, success #10725f, warning #8f570b oraz danger #b83e57.
 Dialog zawija Tab/Shift+Tab między widocznymi kontrolkami, a Escape zachowuje
 potwierdzenie niezapisanego szkicu i przywraca fokus do otwarcia.
 
@@ -640,8 +642,8 @@ style z `operations.css`. Na telefonie tytuł zostawia miejsce na wyszukiwarkę,
 a dodatkowe filtry alertów można rozwinąć. W Serwisie wiersz pokazuje obie
 granice wymiany, a szczegóły odczytu i interwału są rozwijane. Ewidencja
 łączy nazwę auta, wskaźniki i pokrycie danych w jednym panelu. W Analityce
-długość paska odpowiada wartości sortowanej miary względem maksimum
-porównywanych pojazdów. Przy braku danych nie rysujemy paska.
+wypełnienie pierścienia obok liczby pokazuje stosunek wybranej miary
+do maksimum w porównywanej grupie. Brak danych pomija pierścień.
 
 SCRUM-52 dodaje liczbę i podgląd wielu kierowców do istniejących kafelków oraz
 tabeli floty. Etykieta „N kierowców” nie wybiera arbitralnej osoby. Pełna

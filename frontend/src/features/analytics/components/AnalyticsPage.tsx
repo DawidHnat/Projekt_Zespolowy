@@ -124,11 +124,10 @@ export function AnalyticsPage() {
               <th scope="row">{item.name}</th>
               {(["distance_km", "trip_count", "active_days"] as const).map(key =>
                 <td key={key} data-label={{ distance_km: "Dystans", trip_count: "Przejazdy", active_days: "Dni z przejazdem" }[key]}>
-                  {display(item[key], key === "distance_km" ? " km" : "")}
                   {key === metric && maximum > 0 && item[key] !== null && data.items.length > 1 &&
-                    <span className="usage-bar" aria-hidden="true">
-                      <span style={{ width: `${100 * item[key] / maximum}%` }} />
-                    </span>}
+                    <span className="usage-share" aria-hidden="true"
+                      style={{ background: `conic-gradient(var(--accent) ${100 * item[key] / maximum}%, var(--border) 0)` }} />}
+                  {display(item[key], key === "distance_km" ? " km" : "")}
                 </td>)}
               <td data-label="Raporty według dnia zakończenia">{item.coverage.state === "unavailable" ? "Brak raportów"
                 : `${item.coverage.covered_days.length} z ${item.coverage.requested_days} dni`}

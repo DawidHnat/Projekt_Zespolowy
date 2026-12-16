@@ -14,6 +14,8 @@
   --border: #e3ebf3;
   --accent: #1479e8;
   --accent-on: #ffffff;
+  --selection-fill: color-mix(in srgb, var(--text) 92%, var(--accent));
+  --selection-text: var(--surface);
   --accent-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
   --success: #10725f;
   --warning: #8f570b;

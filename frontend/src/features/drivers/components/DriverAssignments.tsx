@@ -156,7 +156,7 @@ export function DriverAssignments({
       <div className="driver-actions">
         <div className="driver-assignment-filters" role="group" aria-label="Pokaż przypisania">
           {([["current", "Aktualne pojazdy"], ["history", "Historia"], ["all", "Wszystkie"]] as const).map(([value, label]) =>
-            <button type="button" className="button button-secondary" key={value} aria-pressed={filter === value} disabled={busy}
+            <button type="button" className="button segment" key={value} aria-pressed={filter === value} disabled={busy}
               onClick={() => { setFilter(value); setPage(1); setData(null); }}>{label}</button>)}
         </div>
         <button

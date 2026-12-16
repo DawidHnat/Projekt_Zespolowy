@@ -76,7 +76,8 @@
   border: 0;
   padding: 5px 0;
   font: inherit;
-  text-decoration: underline;
+  font-weight: 600;
+  border-radius: 5px;
   overflow-wrap: anywhere;
 }
 .rule-form {
@@ -134,8 +135,15 @@
 .usage-page .usage-results > label { justify-content: flex-end; }
 .usage-page .usage-results > label select { width: auto; }
 .usage-selection .button { padding: 6px 12px; min-height: 34px; }
-.usage-bar { display: block; height: 5px; background: var(--border); border-radius: 2px; margin-top: 6px; }
-.usage-bar > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.usage-share {
+  display: inline-block;
+  vertical-align: -2px;
+  width: 15px;
+  height: 15px;
+  margin-right: 7px;
+  border-radius: 50%;
+  mask: radial-gradient(circle, transparent 39%, black 44%);
+}
 .usage-definitions { padding-top: 4px; }
 .usage-definitions summary { color: var(--muted); }
 .usage-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -220,7 +228,7 @@
   overflow-wrap: anywhere;
   justify-self: start;
 }
-.deadline-vehicle:hover { text-decoration: underline; }
+.deadline-vehicle:hover, .alert-vehicle:hover { background: var(--surface-hover); }
 .deadline-more summary { cursor: pointer; list-style: none; }
 .deadline-more summary::after { content: "⌄"; }
 .deadline-more[open] summary::after { transform: rotate(180deg); }

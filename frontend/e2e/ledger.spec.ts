@@ -40,7 +40,10 @@ test.beforeEach(async ({ page }) => {
 test("SCRUM-71: manual entry, WEBFLEET correction, exclusion and restore in the monthly view", async ({ page }) => {
   await openMileage(page);
   // The SCRUM-62 period view stays the default.
-  await expect(page.getByRole("tab", { name: "Okres pojazdu", exact: true })).toHaveAttribute("aria-selected", "true");
+  const period = page.getByRole("tab", { name: "Okres pojazdu", exact: true });
+  await expect(period).toHaveAttribute("aria-selected", "true");
+  await expect(period).toHaveCSS("box-shadow", "none");
+  await expect(period).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByText("Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Miesiąc (wszystkie pojazdy)", exact: true }).click();
