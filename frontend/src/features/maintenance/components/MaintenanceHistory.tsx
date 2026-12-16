@@ -1,5 +1,5 @@
 // SCRUM-92: repairs, tyres, other work and oil changes of one vehicle, with their costs.
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Archive, Download, FilePlus2, Plus, RefreshCw, Trash2, Undo2, Wrench } from "lucide-react";
 import { api, apiResponse, ApiError } from "../../../shared/api/client";
 import type { MaintenanceAttachment, MaintenanceEntry, MaintenanceEntryList } from "../../../shared/api/generated/contracts";
@@ -40,7 +40,7 @@ function EntryForm({ vehicleId, entry, today, onSaved, onCancel, onDirty }: {
   const oil = base?.category === "oil";
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const set = (patch: Partial<EntryDraft>) => setDraft(current => ({ ...current, ...patch }));
-  useEffect(() => { onDirty(dirty || busy); return () => onDirty(false); }, [dirty, busy, onDirty]);
+  useLayoutEffect(() => { onDirty(dirty || busy); return () => onDirty(false); }, [dirty, busy, onDirty]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -200,7 +200,7 @@ export function MaintenanceHistory({ vehicleId, vehicleArchived, onUnsaved }: {
   const [archiving, setArchiving] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [dirty, setDirty] = useState(false);
-  useEffect(() => { onUnsaved(dirty); return () => onUnsaved(false); }, [dirty, onUnsaved]);
+  useLayoutEffect(() => { onUnsaved(dirty); return () => onUnsaved(false); }, [dirty, onUnsaved]);
   const range = periodRange(year, month);
   const params = new URLSearchParams({ vehicle_id: vehicleId, from_day: range.from, through: range.through, page: String(page), page_size: String(pageSize) });
   if (category) params.set("category", category);
@@ -266,12 +266,14 @@ export function MaintenanceHistory({ vehicleId, vehicleArchived, onUnsaved }: {
             <small>{total.entries} {total.entries === 1 ? "wpis" : "wpisy"}</small></li>)}</ul>
           : <p>Brak kosztów w tym okresie.</p>}
         {data.without_cost > 0 && <small>Bez podanej kwoty: {data.without_cost} — nie są liczone jako zero.</small>}
-        {!month && data.months.length > 0 && <table className="maintenance-months">
-          <caption>Koszty według miesięcy</caption>
-          <thead><tr><th scope="col">Miesiąc</th><th scope="col">Kwota</th></tr></thead>
-          <tbody>{data.months.map(row => <tr key={`${row.month}-${row.currency}`}>
-            <th scope="row">{MONTHS[Number(row.month.slice(5)) - 1]}</th><td>{formatMoney(row.amount, row.currency)}</td></tr>)}</tbody>
-        </table>}
+        {!month && data.months.length > 0 && <details>
+          <summary>Koszty według miesięcy</summary>
+          <table className="maintenance-months" aria-label="Koszty według miesięcy">
+            <thead><tr><th scope="col">Miesiąc</th><th scope="col">Kwota</th></tr></thead>
+            <tbody>{data.months.map(row => <tr key={`${row.month}-${row.currency}`}>
+              <th scope="row">{MONTHS[Number(row.month.slice(5)) - 1]}</th><td>{formatMoney(row.amount, row.currency)}</td></tr>)}</tbody>
+          </table>
+        </details>}
       </div>}
       {!data.total && <EmptyState icon={Wrench} title={archivedView ? "Brak wpisów w archiwum" : "Brak wpisów w tym okresie"}
         description={canEdit && !archivedView ? "Dodaj naprawę, wymianę opon lub inny wpis z kosztem." : "Zmień okres lub kategorię."} />}
@@ -290,30 +292,35 @@ export function MaintenanceHistory({ vehicleId, vehicleArchived, onUnsaved }: {
                   <strong className="maintenance-amount">{entry.amount && entry.currency ? formatMoney(entry.amount, entry.currency) : "Brak kwoty"}</strong>
                 </div>
                 <p>{entry.description}</p>
-                {entry.workshop && <small>Warsztat: {entry.workshop}</small>}
-                {entry.category === "oil" && <small>Z modułu Serwis (potwierdzona wymiana oleju).</small>}
-                {entry.archived && <small className="service-warning">W archiwum{entry.archived.reason ? `: ${entry.archived.reason}` : ""}</small>}
-                <small className="maintenance-meta">Zmienione: {entry.updated_by ?? "—"}</small>
-                {data && <Attachments entry={entry} canEdit={canEdit} limits={data.limits} onChanged={refresh} />}
-                {canEdit && <div className="service-actions">
-                  {!entry.archived && <button type="button" className="button button-secondary" disabled={dirty} onClick={() => { setNotice(""); setEditing(entry); }}>Edytuj</button>}
-                  {!entry.archived && entry.category !== "oil" && <button type="button" className="button button-secondary" disabled={dirty}
-                    onClick={() => { setArchiving(entry.id); setReason(""); }}><Archive size={14} aria-hidden="true" /> Archiwizuj</button>}
-                  {entry.archived && <button type="button" className="button button-secondary" onClick={() => void setArchived(entry, false)}>
-                    <Undo2 size={14} aria-hidden="true" /> Przywróć</button>}
-                </div>}
-                {archiving === entry.id && <form className="service-form maintenance-archive" aria-label="Archiwizacja wpisu" onSubmit={event => {
-                  event.preventDefault();
-                  if (!reason.trim()) { setError(historyErrorMessage("REASON_REQUIRED", "")); return; }
-                  void setArchived(entry, true);
-                }}>
-                  <label>Powód archiwizacji <input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="np. duplikat faktury" /></label>
-                  <small>Wpis zostaje w historii zmian i można go przywrócić; nie liczy się do sum.</small>
-                  <div className="service-actions">
-                    <button className="button button-primary">Przenieś do archiwum</button>
-                    <button type="button" className="button button-secondary" onClick={() => setArchiving(null)}>Anuluj</button>
+                <details>
+                  <summary>Szczegóły i dokumenty</summary>
+                  <div className="maintenance-entry-body">
+                    {entry.workshop && <small>Warsztat: {entry.workshop}</small>}
+                    {entry.category === "oil" && <small>Z modułu Serwis (potwierdzona wymiana oleju).</small>}
+                    {entry.archived && <small className="service-warning">W archiwum{entry.archived.reason ? `: ${entry.archived.reason}` : ""}</small>}
+                    <small className="maintenance-meta">Zmienione: {entry.updated_by ?? "—"}</small>
+                    {data && <Attachments entry={entry} canEdit={canEdit} limits={data.limits} onChanged={refresh} />}
+                    {canEdit && <div className="service-actions">
+                      {!entry.archived && <button type="button" className="button button-secondary" disabled={dirty} onClick={() => { setNotice(""); setEditing(entry); }}>Edytuj</button>}
+                      {!entry.archived && entry.category !== "oil" && <button type="button" className="button button-secondary" disabled={dirty}
+                        onClick={() => { setArchiving(entry.id); setReason(""); }}><Archive size={14} aria-hidden="true" /> Archiwizuj</button>}
+                      {entry.archived && <button type="button" className="button button-secondary" onClick={() => void setArchived(entry, false)}>
+                        <Undo2 size={14} aria-hidden="true" /> Przywróć</button>}
+                    </div>}
+                    {archiving === entry.id && <form className="service-form maintenance-archive" aria-label="Archiwizacja wpisu" onSubmit={event => {
+                      event.preventDefault();
+                      if (!reason.trim()) { setError(historyErrorMessage("REASON_REQUIRED", "")); return; }
+                      void setArchived(entry, true);
+                    }}>
+                      <label>Powód archiwizacji <input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} placeholder="np. duplikat faktury" /></label>
+                      <small>Wpis zostaje w historii zmian i można go przywrócić; nie liczy się do sum.</small>
+                      <div className="service-actions">
+                        <button className="button button-primary">Przenieś do archiwum</button>
+                        <button type="button" className="button button-secondary" onClick={() => setArchiving(null)}>Anuluj</button>
+                      </div>
+                    </form>}
                   </div>
-                </form>}
+                </details>
               </>}
           </li>;
         })}

@@ -1,0 +1,32 @@
+/* Keep the close button reachable in both scrolling and fixed-header dialogs. */
+dialog > :is(.panel-header, .dialog-header, .account-dialog-header) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--surface);
+}
+dialog > header > .icon-button {
+  flex: none;
+  min-width: 40px;
+  min-height: 40px;
+}
+dialog > header h2 {
+  overflow-wrap: anywhere;
+}
+dialog:is(.service-dialog, .fuel-dialog, .permission-dialog, .account-dialog) {
+  padding-top: 0;
+  scroll-padding-top: 88px;
+}
+dialog > :is(.dialog-header, .account-dialog-header) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+dialog > .dialog-header h2 {
+  margin: 0;
+  font-size: 19px;
+}

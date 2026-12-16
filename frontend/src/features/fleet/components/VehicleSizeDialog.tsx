@@ -1,3 +1,4 @@
+import { Dialog } from "../../../shared/components/Dialog";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { CARD_MIN, CARD_MAX, CARD_PRESETS } from "../model/vehicle-layout";
@@ -18,7 +19,7 @@ export function VehicleSizeDialog({
   }, [open]);
   const size = p.groupSize.first;
   return (
-    <dialog
+    <Dialog
       ref={ref}
       className="widget-settings-dialog"
       aria-labelledby="vehicle-size-title"
@@ -101,6 +102,6 @@ export function VehicleSizeDialog({
           </footer>
         </>
       )}
-    </dialog>
+    </Dialog>
   );
 }

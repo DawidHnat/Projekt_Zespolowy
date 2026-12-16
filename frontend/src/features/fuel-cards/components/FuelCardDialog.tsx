@@ -1,3 +1,4 @@
+import { Dialog, DialogHeader } from "../../../shared/components/Dialog";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../../shared/api/client";
 import type {
@@ -85,7 +86,7 @@ export function FuelCardDialog({
         ? "Edytuj kartę paliwową"
         : "Szczegóły karty paliwowej";
   return (
-    <dialog
+    <Dialog
       ref={dialog}
       className="fuel-dialog"
       aria-labelledby="fuel-dialog-title"
@@ -94,7 +95,7 @@ export function FuelCardDialog({
         if (!writing) onClose();
       }}
     >
-      <h2 id="fuel-dialog-title">{title}</h2>
+      <DialogHeader id="fuel-dialog-title" title={title} disabled={writing} onClose={onClose} />
       {error && (
         <p role="alert">
           <ErrorText message={error} />
@@ -256,7 +257,7 @@ export function FuelCardDialog({
           Zamknij
         </button>
       )}
-    </dialog>
+    </Dialog>
   );
 }
 import { FuelPurchases } from "./FuelPurchases";
