@@ -763,6 +763,14 @@ między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sort
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
 
+## Wyniki wyszukiwania kart — SCRUM-223
+
+Wyszukiwarka w nagłówku pokazuje nazwę karty, operatora i zamaskowaną
+końcówkę lub informację o jej braku. Przy identycznych opisach dodaje
+skrót ID rekordu. Kliknięcie i Enter otwierają istniejące okno szczegółów
+w rejestrze, także dla karty spoza aktualnej strony listy. Wynik wyszukiwania
+nie zawiera PIN-u ani identyfikatora wpisanego przez użytkownika.
+
 ## Rejestr kart paliwowych — SCRUM-193
 
 Osobna sekcja nawigacji używa `WidgetFrame`, `ListPagination`, `DatePicker`
