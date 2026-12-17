@@ -1,3 +1,4 @@
+import { Dialog } from "../../../shared/components/Dialog";
 import { useEffect, useRef } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, EyeOff, X } from "lucide-react";
 import type { LayoutItem } from "react-grid-layout";
@@ -27,7 +28,7 @@ export function WidgetSettingsDialog({
     if (!item && ref.current?.open) ref.current.close();
   }, [item]);
   return (
-    <dialog
+    <Dialog
       ref={ref}
       className="widget-settings-dialog"
       aria-labelledby="widget-settings-title"
@@ -155,6 +156,6 @@ export function WidgetSettingsDialog({
           </footer>
         </>
       )}
-    </dialog>
+    </Dialog>
   );
 }

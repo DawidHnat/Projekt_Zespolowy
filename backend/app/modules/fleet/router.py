@@ -786,6 +786,8 @@ def update_vehicle_card(
             return conflict_resp
 
     before_card = vehicle_card_snapshot(vehicle)
+    if session.bind is not None and session.bind.dialect.name == "postgresql":
+        session.execute(text("SET LOCAL fleet_flow.card_ownership_managed = 'true'"))
     if "tows_heavy_trailer" in changes:
         changes["tows_heavy_trailer"] = bool(changes["tows_heavy_trailer"])
     for field, value in changes.items():
