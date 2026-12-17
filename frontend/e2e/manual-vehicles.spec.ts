@@ -130,11 +130,18 @@ for (const theme of ["light", "dark"] as const) {
     const path = "/api/v1/fleet/vehicles/11111111-1111-4111-8111-111111111111";
     const original = await (await page.request.get(path)).json();
     await page.route(`**${path}`, route => route.fulfill({ json: { ...original, name: "????", license_plate: "PY48794", make: null, model: null, vehicle_type: "heavyweight_truck_trailer" } }));
+    // Check the first frame deterministically, even when both entry animations overlap.
+    const pauseEntry = await page.addStyleTag({
+      content: "dialog.vehicle-details-dialog[open], .vehicle-details-content:not([hidden]) { animation-play-state: paused; }",
+    });
     await page.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true }).click();
     const details = page.getByRole("dialog", { name: "PY48794", exact: true });
     await expect(details.getByText("Zestaw ciężarowy", { exact: true })).toBeVisible();
     await expect(details.getByText("????", { exact: true })).toHaveCount(0);
     await expect(details.getByRole("button", { name: "Edytuj kartotekę", exact: true })).toBeInViewport();
+    await expect(details).toHaveCSS("opacity", "1");
+    await expect(details.getByRole("tabpanel")).toHaveCSS("opacity", "1");
+    await pauseEntry.evaluate(style => (style as HTMLStyleElement).remove());
     const a11y = await new AxeBuilder({ page }).include("dialog[open]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(a11y.violations.map(v => ({ id: v.id, nodes: v.nodes.map(n => n.target) }))).toEqual([]);
     expect(await details.evaluate(node => node.scrollWidth <= node.clientWidth)).toBeTruthy();

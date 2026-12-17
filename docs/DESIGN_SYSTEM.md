@@ -52,6 +52,8 @@ awaria źródła ma osobne objaśnienie. Nie jest to analityka czasu jazdy za ok
 
 Wspólne reguły w `app/motion.css` działają przy `prefers-reduced-motion: no-preference`.
 Pojawienie się listy wyboru lub treści zakładki trwa 140 ms (`--motion-quick`).
+Okna, listy i panele zachowują pełny kontrast tekstu od pierwszej klatki.
+Przy wejściu panel przesuwa się o 2 px, a lista wyboru o 4 px.
 Otwarcie okna trwa 180 ms (`--motion-enter`) i przesuwa je o 6 px. Zamknięcie,
 Escape i zmiana fokusu działają od razu. Tekst i tło wybranej zakładki zmieniają
 się razem. Strzałka listy wskazuje jej stan również przy ograniczonym ruchu.
