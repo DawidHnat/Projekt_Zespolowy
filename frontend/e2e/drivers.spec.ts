@@ -764,3 +764,41 @@ test("review: photo upload blocks view changes and retains a safe error referenc
   }
   await axe(page, "editing driver tab panels");
 });
+
+test("SCRUM-225: driver tabs slide without underlines and keep keyboard focus with reduced motion", async ({ page }) => {
+  fixture("drivers-case");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await login(page);
+  await page.getByRole("button", { name: "Anna Test00", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const tabs = dialog.getByRole("tablist", { name: "Profil kierowcy" });
+  const data = tabs.getByRole("tab", { name: "Dane kierowcy" });
+  const cars = tabs.getByRole("tab", { name: /Pojazdy/ });
+  const panel = dialog.getByRole("tabpanel");
+  const thumb = (property: string) => tabs.evaluate((element, key) =>
+    getComputedStyle(element, "::before").getPropertyValue(key), property);
+
+  await expect(dialog).toHaveCSS("animation-name", "ff-dialog");
+  await expect(panel).toHaveCSS("animation-name", "ff-profile-panel");
+  await expect(data).toHaveCSS("box-shadow", "none");
+  await expect(dialog.locator(".driver-profile-fields > div").first()).toHaveCSS("border-bottom-width", "0px");
+  expect(await thumb("transition-property")).toBe("translate");
+  await data.press("ArrowRight");
+  await expect(cars).toBeFocused();
+  await expect(cars).toHaveAttribute("aria-selected", "true");
+  await expect(cars).toHaveCSS("box-shadow", "none");
+  await expect.poll(() => thumb("translate")).toBe("100%");
+  await cars.press("ArrowLeft");
+  await expect(data).toBeFocused();
+  await expect(data).toHaveAttribute("aria-selected", "true");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await data.press("End");
+  await expect(cars).toBeFocused();
+  await expect(dialog).toHaveCSS("animation-name", "none");
+  await expect(panel).toHaveCSS("animation-name", "none");
+  expect(await thumb("transition-duration")).toBe("0s");
+  expect(await thumb("translate")).toBe("100%");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

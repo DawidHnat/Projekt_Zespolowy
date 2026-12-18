@@ -11,7 +11,7 @@ import {
 } from "react";
 import { DriverPhoto, DriverPhotoEditor } from "./DriverPhoto";
 import { formatPhone } from "../model/phone";
-import { X, UserRound, Car } from "lucide-react";
+import { X, UserRound, Car, Mail, Phone } from "lucide-react";
 import { api } from "../../../shared/api/client";
 import type { DriverProfile } from "../../../shared/api/generated/contracts";
 import { trapDialogFocus } from "../../../shared/components/dialog-focus";
@@ -77,7 +77,9 @@ export function DriverDetailsPanel({
     return () => controller.abort();
   }, [panel.id, revision]);
   useEffect(() => {
-    if (mode === "view" && profile) heading.current?.focus();
+    if (mode === "view" && profile && !tabs.current.some(tab => tab === document.activeElement)) {
+      heading.current?.focus();
+    }
   }, [mode, profile?.id]);
   const close = () => {
     if (busy) return;
@@ -122,7 +124,12 @@ export function DriverDetailsPanel({
             {profile?.display_name ||
               (mode === "create" ? "Nowy kierowca" : "Dane kierowcy")}
           </h2>
-          {profile && <p>{profile.identifier || "Identyfikator do uzupełnienia"} · {profile.active ? "Aktywny" : "Nieaktywny"}</p>}</div>
+          {profile && <p className="driver-profile-meta">
+            {profile.identifier || "Identyfikator do uzupełnienia"}
+            <span className="driver-status" data-active={profile.active}>
+              {profile.active ? "Aktywny" : "Nieaktywny"}
+            </span>
+          </p>}</div>
         </div>
         <button
           className="icon-button"
@@ -186,10 +193,7 @@ export function DriverDetailsPanel({
           profile && (
             <>
               <div className="driver-section-heading"><h3>Dane kontaktowe i uprawnienia</h3></div>
-              <p>
-                {profile.active ? "Aktywny" : "Nieaktywny"}
-                {profile.needs_completion ? " · Dane do uzupełnienia" : ""}
-              </p>
+              {profile.needs_completion && <p>Dane do uzupełnienia</p>}
               <dl className="driver-profile-fields">
                 <div>
                   <dt>Imię</dt>
@@ -204,7 +208,7 @@ export function DriverDetailsPanel({
                   <dd>{profile.identifier || "Do uzupełnienia"}</dd>
                 </div>
                 <div>
-                  <dt>Telefon</dt>
+                  <dt><Phone size={14} aria-hidden="true" />Telefon</dt>
                   <dd>
                     {profile.phone ? (
                       <a href={`tel:${profile.phone.replace(/[^+0-9]/g, "")}`}>
@@ -216,7 +220,7 @@ export function DriverDetailsPanel({
                   </dd>
                 </div>
                 <div>
-                  <dt>E-mail</dt>
+                  <dt><Mail size={14} aria-hidden="true" />E-mail</dt>
                   <dd>
                     {profile.email ? (
                       <a href={`mailto:${encodeURIComponent(profile.email)}`}>
@@ -235,7 +239,7 @@ export function DriverDetailsPanel({
                   </dd>
                 </div>
               </dl>
-              <p>
+              <p className="driver-compatibility">
                 Uprawnienia względem bieżących pojazdów:{" "}
                 <strong>
                   {profile.compatibility.status === "compatible"
