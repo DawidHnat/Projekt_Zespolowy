@@ -2,6 +2,9 @@
   --font-sans: "Inter Variable", Inter, system-ui, sans-serif;
   --sidebar-width: 230px;
   --radius-card: 12px;
+  --motion-quick: 140ms;
+  --motion-enter: 240ms;
+  --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   --background: #f3f7fb;
   --sidebar: #fcfdff;
   --surface: #ffffff;
@@ -14,6 +17,8 @@
   --border: #e3ebf3;
   --accent: #1479e8;
   --accent-on: #ffffff;
+  --selection-fill: color-mix(in srgb, var(--text) 92%, var(--accent));
+  --selection-text: var(--surface);
   --accent-soft: color-mix(in srgb, var(--accent) 7%, var(--surface));
   --success: #10725f;
   --warning: #8f570b;

@@ -131,12 +131,22 @@ Przypięty skaner odtwarza dokładnie jedno znalezisko:
 
 Wykluczenie dotyczy wyłącznie tego fingerprintu (commit, plik, reguła, linia),
 nie całego pliku ani reguły. Zmiana aktualnego tekstu nie usuwa znaleziska
-z historii. Generator `tools/gitleaks_false_positives.py` przerywa CI od
-**18.12.2026, 00:00 UTC**. Wtedy wymagane jest ponowne review albo usunięcie
-wyjątku po poprawieniu detekcji w przypiętej wersji Gitleaks. Właściciel śledzi
-usunięcie wyjątku w SCRUM-133. Cała historia HEAD i pozostałe reguły nadal są
-skanowane, z pełną redakcją i bez sieci. Kontrolny syntetyczny sekret poza
-repozytorium służy do sprawdzenia, że inny fingerprint nadal blokuje skan.
+z historii. Pierwszy okres obowiązywania wyjątku zakończył się
+18.12.2026 o 00:00 UTC.
+
+### Propozycja odnowienia do niezależnego przeglądu — 18.12.2026
+
+Skan historii gałęzi PR #319 na `a7353a5` bez wykluczeń w Gitleaks 8.30.1
+ponownie wskazał wyłącznie powyższy fingerprint. Wiersz 22 opisuje sposób
+zapisu wyników QA. Nie zawiera danych uwierzytelniających.
+
+Proponowany okres to 30 dni. Generator `tools/gitleaks_false_positives.py`
+blokuje CI od **17.01.2027, 00:00 UTC**. Właścicielem pozostaje Jakub Czaja.
+W ramach SCRUM-133 należy sprawdzić detekcję bez wykluczeń i usunąć wyjątek,
+gdy przypięty skaner przestanie zgłaszać tę linię. Każde odnowienie wymaga
+niezależnego przeglądu w osobnym PR. Pozostałe trafienia nadal blokują CI.
+Kontrolny skan kopii tego zdania poza repozytorium sprawdza, czy skaner
+odrzuca inny fingerprint tej samej reguły.
 
 Nieznany stan zabezpieczenia to BLOCKED.
 

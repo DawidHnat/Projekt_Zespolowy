@@ -19,7 +19,7 @@ test("imported XLSX history opens its real 2026 period and protects a dirty anno
   const open = history.getByRole("button", { name: "Pokaż ostatni dostępny okres", exact: true });
   await open.click();
   await expect(page.getByRole("list", { name: "Przejazdy w ewidencji", exact: true }).getByRole("listitem")).toHaveCount(2);
-  await expect(page.getByText("Pliki XLSX: 2 przejazdów w 2 dniach.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Pliki XLSX · przejazdy 2 · dni 2.", { exact: false })).toBeVisible();
   await expect(page.getByText("Synthetic file start", { exact: true }).first()).toBeVisible();
   const first = page.locator(".mileage-trip-row").first();
   await first.click();

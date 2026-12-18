@@ -254,6 +254,9 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
                   if (source && drop?.id === entry.id) void move(source, { target_id: entry.id, place: drop.place });
                   else { setDragged(null); setDrop(null); }
                 }}>
+                {drop?.id === entry.id && <span className="ledger-drop-hint">
+                  {drop.place === "before" ? "Wstaw przed" : "Wstaw po"}
+                </span>}
                 <span className="mileage-trip-date">
                   <strong title={day?.weekdayName}>{day ? `${day.weekday} ${day.date.slice(0, 5)}` : entry.day}</strong>
                   <small>{entry.start_time_known ? clock.format(new Date(entry.start_at)) : "brak godziny"}{entry.end_at ? `–${clock.format(new Date(entry.end_at))}` : ""}</small>
@@ -266,6 +269,7 @@ export function LedgerView({ canEdit, purposes, today, onDirty }: {
                   <span>→ {entry.end_label || "Brak miejsca zakończenia"}</span>
                   <small>{[entry.purpose?.trim(), entry.driver?.display_name].filter(Boolean).join(" · ")}</small>
                   <span className="ledger-badges">
+                    {editing === entry.id && <span className="ledger-badge is-editing">{canEdit && !entry.excluded ? "W edycji" : "Podgląd"}</span>}
                     {entry.origin === "manual" && <span className="ledger-badge">Ręczny</span>}
                     {entry.corrected && <span className="ledger-badge">Skorygowany</span>}
                     {entry.excluded && <span className="ledger-badge is-muted" title={entry.excluded.reason ?? ""}>Wyłączony{entry.excluded.reason ? `: ${entry.excluded.reason}` : ""}</span>}

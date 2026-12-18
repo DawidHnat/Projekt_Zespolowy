@@ -3,7 +3,7 @@ import { PermissionButton } from "../../shared/components/PermissionButton";
 import { FeedbackMessage } from "../../shared/components/FeedbackMessage";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront } from "lucide-react";
+import { Users, UserPlus, Search, RefreshCw, LockKeyhole, CarFront, ChevronRight } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import {
   DriverProvider,
@@ -325,14 +325,14 @@ function DriverWorkspace({
           <div className="driver-actions">
             <div role="group" aria-label="Prezentacja kierowców">
               <button
-                className="button button-secondary"
+                className="button segment"
                 aria-pressed={p.effective.view === "list"}
                 onClick={() => p.setView("list")}
               >
                 Lista
               </button>
               <button
-                className="button button-secondary"
+                className="button segment"
                 aria-pressed={p.effective.view === "cards"}
                 onClick={() => p.setView("cards")}
               >
@@ -504,7 +504,7 @@ function DriverWorkspace({
                             disabled={editing}
                             onClick={() => open(person.id, "view")}
                           >
-                            {person.display_name}
+                            {person.display_name} <ChevronRight size={14} aria-hidden="true" />
                           </button>
                           <small>
                             {person.identifier ||

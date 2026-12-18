@@ -7,7 +7,7 @@ from gitleaks_false_positives import ignore_file
 class GitleaksFalsePositiveTests(unittest.TestCase):
     def test_only_one_immutable_finding_is_excluded(self):
         self.assertEqual(
-            ignore_file(date(2026, 11, 18)).splitlines(),
+            ignore_file(date(2026, 12, 18)).splitlines(),
             [
                 (
                     "aee868abdc2979681fa1e113698e1bd4d473ebf0:"
@@ -17,10 +17,10 @@ class GitleaksFalsePositiveTests(unittest.TestCase):
         )
 
     def test_valid_until_expiry(self):
-        self.assertTrue(ignore_file(date(2026, 12, 17)))
+        self.assertTrue(ignore_file(date(2027, 1, 16)))
 
     def test_expiry_and_later_dates_fail_closed(self):
-        for today in (date(2026, 12, 18), date(2027, 1, 1)):
+        for today in (date(2027, 1, 17), date(2027, 1, 18)):
             with self.subTest(today=today), self.assertRaises(ValueError):
                 ignore_file(today)
 

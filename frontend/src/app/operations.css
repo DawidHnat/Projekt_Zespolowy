@@ -1,0 +1,116 @@
+/* Data pages use the application bar as their heading. */
+.topbar h1.topbar-section {
+  margin: 0;
+  color: var(--text);
+  font-size: clamp(16px, 2vw, 21px);
+  letter-spacing: -.035em;
+  font-weight: 680;
+  line-height: 1.15;
+}
+.topbar h1.topbar-section svg { color: var(--muted); flex-shrink: 0; }
+.main-content:is([data-section="service"], [data-section="mileage"], [data-section="fuel-cards"], [data-section="analytics"], [data-section="alerts"]) {
+  --panel-space: clamp(14px, 1.5vw, 22px);
+  padding-top: var(--panel-space);
+  font-variant-numeric: tabular-nums;
+}
+:is(.service-page, .fuel-page, .alerts-page) .widget-header {
+  padding: 14px var(--panel-space);
+  min-height: 0;
+}
+:is(.service-page, .fuel-page, .alerts-page) .widget-header h2 {
+  font-size: 16px;
+  letter-spacing: -.02em;
+}
+:is(.service-controls, .fuel-controls, .deadline-filters, .alert-controls) > label {
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--muted);
+  gap: 6px;
+  min-width: 0;
+}
+:is(.service-page, .fuel-page, .alerts-page, .usage-page, .mileage-page) select:where(:not(.list-page-size select)) {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+  background-position: right 15px center, right 10px center;
+  padding-right: 32px;
+}
+:is(.service-page, .fuel-page, .alerts-page) :is(.service-controls, .fuel-controls, .deadline-filters, .alert-controls) :is(input[type="search"], select),
+.usage-page .usage-results select {
+  min-height: 40px;
+  width: 100%;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 450;
+  color: var(--text);
+}
+:is(.service-controls, .fuel-controls, .deadline-filters, .alert-controls) input::placeholder { color: var(--muted); }
+:is(.service-page, .fuel-page, .alerts-page, .usage-page, .mileage-page) .button-secondary {
+  font-size: 12px;
+  box-shadow: none;
+  border-color: var(--border);
+}
+:is(.service-page, .fuel-page, .alerts-page, .usage-page, .mileage-page) .button-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+:is(.usage-page, .mileage-page, .alerts-page, .fuel-page) .empty-state {
+  height: auto;
+  min-height: 0;
+  padding: 24px 12px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px 12px;
+}
+:is(.usage-page, .mileage-page, .alerts-page, .fuel-page) .empty-state :is(h3, p, .empty-icon) { margin: 0; }
+:is(.usage-page, .mileage-page, .alerts-page, .fuel-page) .empty-state p { max-width: 65ch; }
+@media (max-width: 760px) {
+  .topbar-start:has(h1) { min-width: min-content; }
+  .topbar-actions { min-width: 0; }
+  .topbar .module-search input { text-overflow: ellipsis; }
+  .topbar:has(h1) .global-search-results { width: min(360px, calc(100vw - 76px)); }
+}
+@media (max-width: 460px) {
+  .topbar h1.topbar-section svg { display: none; }
+}
+@media (forced-colors: active) {
+  :is(.service-page, .fuel-page, .alerts-page, .usage-page, .mileage-page) select { appearance: auto; background-image: none; }
+}
+
+/* The period figures form a single summary with common baselines. */
+:is(.mileage-selected-heading, .usage-results) :is(.mileage-stats, .usage-metrics) {
+  display: grid;
+  gap: 12px 0;
+  margin: 0;
+}
+:is(.mileage-selected-heading, .usage-results) :is(.mileage-stats, .usage-metrics) > div {
+  padding: 4px var(--panel-space);
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  border-radius: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+:is(.mileage-selected-heading, .usage-results) dl:is(.mileage-stats, .usage-metrics) > div:first-child {
+  border: 0;
+  padding-left: 0;
+}
+:is(.mileage-selected-heading, .usage-results) :is(.mileage-stats, .usage-metrics) dd {
+  font-size: clamp(20px, 2vw, 26px);
+  letter-spacing: -.035em;
+  margin: 6px 0 0;
+  line-height: 1.15;
+}
+@media (max-width: 1000px) {
+  .mileage-selected-heading dl.mileage-stats > div:nth-child(odd) { border: 0; padding-left: 0; }
+  .mileage-selected-heading .mileage-stats > div { display: grid; grid-template-rows: 1fr auto; }
+}
+@media (max-width: 600px) {
+  .usage-results dl.usage-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .usage-results dl.usage-metrics > div:first-child { grid-column: 1 / -1; }
+  .usage-results dl.usage-metrics > div:nth-child(2) { border: 0; padding-left: 0; }
+}

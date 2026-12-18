@@ -10,6 +10,22 @@
   font-size: 11px;
   color: var(--muted);
 }
+/* Reserve the same space for both states, including on narrow screens. */
+.list-range[data-pending] {
+  display: grid;
+  white-space: nowrap;
+}
+.list-range[data-pending] > span { grid-area: 1 / 1; }
+.list-range[data-pending="false"] .list-progress,
+.list-range[data-pending="true"] > :first-child { visibility: hidden; }
+.list-range[data-pending="true"] > span {
+  /* Do not flash a progress label on fast responses. */
+  transition: visibility 0s var(--motion-enter);
+}
+.list-page-navigation button[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
 .list-page-size,
 .list-page-navigation {
   display: flex;

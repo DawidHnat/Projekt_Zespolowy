@@ -40,7 +40,10 @@ test.beforeEach(async ({ page }) => {
 test("SCRUM-71: manual entry, WEBFLEET correction, exclusion and restore in the monthly view", async ({ page }) => {
   await openMileage(page);
   // The SCRUM-62 period view stays the default.
-  await expect(page.getByRole("tab", { name: "Okres pojazdu", exact: true })).toHaveAttribute("aria-selected", "true");
+  const period = page.getByRole("tab", { name: "Okres pojazdu", exact: true });
+  await expect(period).toHaveAttribute("aria-selected", "true");
+  await expect(period).toHaveCSS("box-shadow", "none");
+  await expect(period).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByText("Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy.")).toBeVisible();
 
   await page.getByRole("tab", { name: "Miesiąc (wszystkie pojazdy)", exact: true }).click();
@@ -242,4 +245,36 @@ test("SCRUM-71: a pending search and an entry moved by someone else keep the ope
   const saved = await (await page.request.get(`/api/v1/trips/${created.id}/entry`)).json();
   expect(saved.purpose).toBe("Mój cel po przeniesieniu");
   expect(saved.day).toBe(previous);
+});
+
+test("SCRUM-225: picker motion runs once per opening and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openMileage(page);
+  const picker = page.getByRole("button", { name: "Pojazd: Wybierz pojazd", exact: true });
+  const options = page.locator(".vehicle-picker-options").first();
+  const search = page.getByRole("searchbox", { name: "Szukaj pojazdu" });
+  await picker.press("Enter");
+  await expect(options).toHaveCSS("animation-name", "ff-dropdown");
+  await options.evaluate(async node => {
+    await Promise.all(node.getAnimations().map(animation => animation.finished));
+    node.addEventListener("animationstart", () => node.setAttribute("data-replayed", "true"));
+  });
+  const filtered = page.waitForResponse("**/fleet/vehicles?q=E2E&*");
+  await search.fill("E2E");
+  await filtered;
+  await expect(options.getByRole("radio", { name: /Pojazd E2E/ }).first()).toBeAttached();
+  await expect(options).not.toHaveAttribute("data-replayed", "true");
+  await search.press("Escape");
+  await expect(picker).toBeFocused();
+  await expect(options).toBeHidden();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await picker.press("Enter");
+  await expect(options).toBeVisible();
+  await expect(options).toHaveCSS("animation-name", "none");
+  await expect(picker.locator("svg").last()).toHaveCSS("transition-duration", "0s");
+  await page.keyboard.press("Escape");
+  await expect(options).toBeHidden();
+  await page.getByRole("tab", { name: /Miesiąc/ }).click();
+  await expect(page.locator(".mileage-filters")).toHaveCSS("animation-name", "none");
 });

@@ -48,6 +48,29 @@ flota liczby 0 bez procentu, a wszystkie statusy niepotwierdzone nie udają
 zerowego wykorzystania. Błąd API zachowuje znany wynik z jawnym opisem cache;
 awaria źródła ma osobne objaśnienie. Nie jest to analityka czasu jazdy za okres.
 
+## Ruch i zmiana strony listy — SCRUM-225
+
+Wspólne reguły w `app/motion.css` działają przy `prefers-reduced-motion: no-preference`.
+Lista wyboru przesuwa się o 7 px w 140 ms (`--motion-quick`). Okna, listy
+i panele zachowują pełne krycie tekstu od pierwszej klatki. Otwarcie okna
+trwa 240 ms (`--motion-enter`). Okno przesuwa się o 16 px i rośnie z 98,5%
+do pełnego rozmiaru. Nagłówek sekcji i zawartość zakładki pojazdu przesuwają
+się o 8 px. Zamknięcie, Escape i zmiana fokusu działają od razu.
+
+W profilu kierowcy podświetlenie przesuwa się między dwiema zakładkami.
+Treść wchodzi z odpowiedniej strony o 14 px. Status jest widoczny przy
+identyfikatorze, a pola kontaktowe łączy wspólne tło. Przy ograniczonym
+ruchu podświetlenie i ikony od razu pokazują stan docelowy.
+Odświeżanie wartości wewnątrz panelu nie uruchamia ponownie animacji.
+W kartotece pojazdu i profilu kierowcy wysokość okna zależy od dostępnego
+miejsca, dzięki czemu zakładki pozostają na miejscu podczas pobierania danych.
+
+W „Ostatnich przejazdach” lista i numer strony odpowiadają ostatniemu wynikowi
+aż do odebrania kolejnego. Przy dłuższym oczekiwaniu w miejscu zakresu pojawia
+się tekst „Pobieranie…”. Strzałki zachowują fokus, a liczbę pozycji można
+zmienić także w trakcie pobierania. Błąd zastępuje listę komunikatem z akcją
+ponowienia. Pomyślna zmiana strony przewija listę do początku.
+
 ## Wspólne tokeny
 
 Źródło: `frontend/src/app/tokens.css`. Używaj zmiennych CSS zamiast
@@ -90,8 +113,7 @@ logowania, opis. Pierwsze pole jest widoczne bez przewijania
 (sprawdzone od 320×400 i 568×320), a na niskich ekranach karta ukrywa ozdobną
 ikonę i powtórzony opis. Kolejność w DOM się nie zmienia, więc Tab prowadzi
 od znaku marki prosto do pól. Treść pozostaje przewijalna przy otwartej
-klawiaturze ekranowej. Odnośnik odzyskiwania hasła używa `--text`
-z podkreśleniem, bo `--accent` na `--surface` nie spełnia kontrastu 4,5:1. Wysoki kontrast pozostawia jednolite
+klawiaturze ekranowej. Przycisk odzyskiwania hasła używa `--text` na tle `--surface-muted`. Wysoki kontrast pozostawia jednolite
 tło i ukrywa ilustrację; grafika nie ma animacji.
 
 ## Komunikaty — SCRUM-174
@@ -159,8 +181,7 @@ i arkusza stylów z osobą pracującą w tych samych plikach.
 Pojedyncze daty wybieramy przez `shared/components/DatePicker.tsx`, oparty
 na jednej zależności `flatpickr` z polską lokalizacją. Nie importuj kolejnych
 motywów ani nie inicjalizuj osobnych instancji w modułach. `TripDayPicker`
-komponuje ten komponent z przyciskami Dzisiaj/Wczoraj na Pulpicie i w oknie
-pojazdu; przyszłe formularze terminów korzystają z tego samego komponentu.
+łączy go z przyciskami Dzisiaj/Wczoraj w zakładce Podróże w oknie pojazdu.
 
 Kontrakt: `value` i `onChange` przekazują datę kalendarzową `YYYY-MM-DD`
 (pusty string oznacza brak), natomiast pole pokazuje `DD.MM.RRRR`.
@@ -560,7 +581,11 @@ obsługę strzałek, Home i End. Nagłówek używa wspólnego `VehiclePhoto` i t
 statusu. Na telefonie ikony są nad etykietami, a kontrolki dnia zawijają się
 bez poziomego przewijania. Zachowuj wspólne kolory motywu, materiał i fokus.
 
-`TripDayPicker` jest wspólny dla kafelka przejazdów i zakładki Podróże.
+Na pulpicie „Ostatnie przejazdy” pokazują po jednym ostatnim przejeździe
+aktywnego pojazdu z historią, niezależnie od daty. Wiersz zawiera pojazd,
+datę, znaną godzinę startu, trasę i dystans. Lista przewija się wewnątrz kafelka.
+Wspólny `ListPagination` pozostaje widoczny pod nią. `TripDayPicker` służy
+do przeglądania wybranego dnia w zakładce Podróże.
 Model `trip-day.ts` obsługuje dni kalendarzowe w Europe/Warsaw, a `useTripDay`
 odświeża wybory Dzisiaj/Wczoraj po polskiej północy i powrocie do karty.
 Podczas niezapisanej edycji celu/opisu dzień pozostaje zatrzymany, również
@@ -597,8 +622,11 @@ powodem zostają w historii zmian; viewer ma widok tylko do odczytu.
 
 Stopka wersji oraz opisy fallbacku mapy używają `--wallpaper-muted`, aby zachować
 kontrast nad jasnym tłem. Panel pojazdu stosuje ten sam token dla opisów nad szkłem.
-Aktywna zakładka ma tekst `--text` i podkreślenie `--accent`; jej czytelność nie
-zależy od wybranego koloru akcentu. Jasny motyw używa ciemniejszych tokenów tekstowych: muted #596b80, success #10725f, warning #8f570b oraz danger #b83e57.
+W ewidencji, karcie pojazdu i profilu kierowcy aktywna zakładka ma pełne tło
+`--selection-fill`, tekst `--selection-text` i większą grubość pisma.
+Do zaznaczania wierszy używamy delikatnego tła i ikony lub etykiety.
+Unikamy kresek pod zakładkami i na brzegu wierszy. Fokus klawiatury
+ma osobny obrys. Jasny motyw używa ciemniejszych tokenów tekstowych: muted #596b80, success #10725f, warning #8f570b oraz danger #b83e57.
 Dialog zawija Tab/Shift+Tab między widocznymi kontrolkami, a Escape zachowuje
 potwierdzenie niezapisanego szkicu i przywraca fokus do otwarcia.
 
@@ -615,7 +643,7 @@ przesunięcie poza okno rozwiązuje sprawę z nową datą, odmowa lub konflikt n
 Odczyt jest prywatny i nie rozwiązuje sprawy. Kafelki Otwarte, Pilne, Po terminie,
 Do zrobienia i Najpilniejsze można ukryć (moduł konta `alerts`); pierścień przełącza
 Pilność/Typ, a liczniki obejmują cały filtrowany zakres, nie stronę. Brak daty w karcie
-jest osobnym, jawnym komunikatem. „Otwórz pojazd” otwiera kartę na zakładce Przegląd.
+jest osobnym, jawnym komunikatem. Kliknięcie nazwy pojazdu otwiera kartę na zakładce Przegląd.
 Nowe sprawy trafiają do kolejki e-mail SCRUM-73 jako `document_expiry`.
 
 ### Alerty dziennego dystansu — SCRUM-32
@@ -624,8 +652,21 @@ Nowe sprawy trafiają do kolejki e-mail SCRUM-73 jako `document_expiry`.
 `placeholder` ani oznaczenia Planowane. `AlertRows` rozróżnia odczyt tekstem,
 nie samym kolorem. Formularz reguły i wybór pojazdu korzystają ze wspólnych
 przycisków, tokenów i ListPagination, także wewnątrz formularza (type=button).
-Istniejący widget `activity` pokazuje liczbę nieprzeczytanych dla konta oraz
-trzy najnowsze alerty. Rejestr i ID układu pozostają zgodne ze starszym zapisem.
+Widget `activity` pokazuje liczbę otwartych spraw OC i badań oraz do dziesięciu
+najpilniejszych terminów. Poniżej pokazuje liczbę nieprzeczytanych alertów
+dystansu i do trzech ostatnich z nich, jeśli istnieją. Link „Wszystkie alerty”
+pozostaje widoczny podczas przewijania. Identyfikatory kafelków się nie zmieniają.
+
+### Układ stron roboczych — SCRUM-224
+
+Serwis, Ewidencja przebiegu, Karty paliwowe, Analityka i Alerty mają jeden
+nagłówek `h1` w górnym pasku. Odstępy, filtry i grupy wskaźników współdzielą
+style z `operations.css`. Na telefonie tytuł zostawia miejsce na wyszukiwarkę,
+a dodatkowe filtry alertów można rozwinąć. W Serwisie wiersz pokazuje obie
+granice wymiany, a szczegóły odczytu i interwału są rozwijane. Ewidencja
+łączy nazwę auta, wskaźniki i pokrycie danych w jednym panelu. W Analityce
+wypełnienie pierścienia obok liczby pokazuje stosunek wybranej miary
+do maksimum w porównywanej grupie. Brak danych pomija pierścień.
 
 SCRUM-52 dodaje liczbę i podgląd wielu kierowców do istniejących kafelków oraz
 tabeli floty. Etykieta „N kierowców” nie wybiera arbitralnej osoby. Pełna

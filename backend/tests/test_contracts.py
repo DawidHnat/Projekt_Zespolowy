@@ -338,6 +338,7 @@ def test_every_implemented_operation_has_a_real_success_response(logged_in, monk
         },
     )
     day = now.astimezone(ZoneInfo("Europe/Warsaw")).date().isoformat()
+    check("GET", "/trips/latest")
     mileage = check(
         "GET",
         "/trips/mileage",

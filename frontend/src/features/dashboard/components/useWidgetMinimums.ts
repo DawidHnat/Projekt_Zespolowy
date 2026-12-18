@@ -17,6 +17,13 @@ function contentHeight(id: WidgetId, body: HTMLElement): number {
       );
     }
   }
+  if (id === "trips" || id === "activity") {
+    // The list scrolls independently. Keep its footer and first row reachable.
+    const fixed = body.querySelector(".list-pagination, .activity-all");
+    const first = body.querySelector("li, .empty-state, .feedback-message");
+    return (fixed?.getBoundingClientRect().height ?? 0) +
+      (first?.getBoundingClientRect().height ?? 0) + (id === "activity" ? 56 : 12);
+  }
   if (id === "vehicles") {
     const head = body.querySelector("thead");
     const row = body.querySelector("tbody tr");
@@ -85,7 +92,7 @@ export function useWidgetMinimums(
     const observeContent = () =>
       root
         .querySelectorAll(
-          ".widget-header, .widget-content-inner, .fleet-filters, .list-pagination, .fleet-notice, .vehicle-card:first-child, .vehicle-table thead, .vehicle-table tbody tr:first-child",
+          ".latest-trips li:first-child, .activity-content li:first-child, .activity-all, .widget-header, .widget-content-inner, .fleet-filters, .list-pagination, .fleet-notice, .vehicle-card:first-child, .vehicle-table thead, .vehicle-table tbody tr:first-child",
         )
         .forEach((element) => observer.observe(element));
     observeContent();

@@ -39,6 +39,15 @@ test("SCRUM-69: card dates raise shared cases; states, reasons, private reads an
   await expect(page.getByRole("heading", { name: /^Alerty\.?$/, level: 1 })).toBeVisible();
   await setDates(page, { inspection_due_on: warsawDay(-2), insurance_due_on: warsawDay(5) });
   await page.reload();
+  if (test.info().project.name === "mobile") {
+    const toggle = page.getByRole("button", { name: "Filtry", exact: true });
+    const kind = page.getByLabel("Typ terminu");
+    await expect(kind).toBeHidden();
+    await toggle.click();
+    await expect(kind).toBeVisible();
+    await toggle.click();
+    await expect(kind).toBeHidden();
+  }
   const list = page.getByRole("list", { name: "Alerty terminów" });
   const inspection = list.getByRole("listitem").filter({ hasText: "Badanie techniczne" });
   const insurance = list.getByRole("listitem").filter({ hasText: "Polisa OC" });
@@ -55,6 +64,7 @@ test("SCRUM-69: card dates raise shared cases; states, reasons, private reads an
   await expect(insurance).toContainText("Do zrobienia");
   await expect(tiles.locator(".deadline-tile-open dd")).toHaveText("2");
   await expect(tiles.locator(".deadline-tile-todo dd")).toHaveText("1");
+  await inspection.getByText("Więcej", { exact: true }).click();
   await inspection.getByRole("button", { name: "Wykonane…" }).click();
   await inspection.getByLabel("Powód obsłużenia bez zmiany terminu").fill("Badanie umówione na jutro");
   await inspection.getByRole("button", { name: "Oznacz jako wykonany" }).click();

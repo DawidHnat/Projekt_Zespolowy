@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CreditCard } from "lucide-react";
+import { CreditCard, Plus, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { api } from "../../../shared/api/client";
 import {
   browserPollingEnvironment,
@@ -261,14 +261,13 @@ export function FuelCardsPage({
   return (
     <div className="fuel-page">
       <WidgetFrame title="Rejestr kart paliwowych" icon={CreditCard}>
-        <p>Przeglądaj karty, kontroluj ich ważność i przypisania do pojazdów.</p>
         <div className="fuel-actions">
           {canEdit && (
             <button
               className="button button-primary"
               onClick={(event) => open(null, "new", event.currentTarget)}
             >
-              Dodaj kartę
+              <Plus size={16} aria-hidden="true" /> Dodaj kartę
             </button>
           )}
           <button
@@ -277,14 +276,14 @@ export function FuelCardsPage({
             disabled={loading}
             onClick={() => setRevision((v) => v + 1)}
           >
-            Odśwież karty
+            <RefreshCw size={15} aria-hidden="true" /> Odśwież karty
           </button>
           <button
             className="button button-secondary"
             disabled={!layout.loaded || layout.busy || layout.editing}
             onClick={layout.begin}
           >
-            Zmień układ kart
+            <SlidersHorizontal size={15} aria-hidden="true" /> Zmień układ kart
           </button>
         </div>
         {layout.error && (
@@ -432,7 +431,7 @@ export function FuelCardsPage({
             <summary>Filtry dodatkowe{activeAdvancedFilters > 0 && ` (${activeAdvancedFilters})`}</summary>
             <div className="fuel-controls">{advancedFilters}</div>
           </details>
-        ) : <div className="fuel-controls">{advancedFilters}</div>}
+        ) : <div className="fuel-controls fuel-advanced">{advancedFilters}</div>}
         {saved && <p role="status">Zapisano kartę paliwową.</p>}
         {loading && <p role="status">Pobieranie kart…</p>}
         {error && (
@@ -482,18 +481,17 @@ export function FuelCardsPage({
                       </p>
                     </div>
                   )}
-                  <p>
-                    Identyfikator: {item.identifier}
-                    {item.archived ? " · Archiwum" : ""}
-                  </p>
-                  <p>
-                    {item.vehicle_name
-                      ? `${item.vehicle_name}${item.license_plate ? ` · ${item.license_plate}` : ""}`
-                      : "Brak przypisania do pojazdu"}
-                  </p>
-                  {item.kind === "vehicle" && !item.vehicle_id && (
-                    <p>Przypisanie pojazdu do uzupełnienia.</p>
-                  )}
+                  <div className="fuel-meta">
+                    <p>
+                      Identyfikator: {item.identifier}
+                      {item.archived ? " · Archiwum" : ""}
+                    </p>
+                    <p>
+                      {item.vehicle_name
+                        ? `${item.vehicle_name}${item.license_plate ? ` · ${item.license_plate}` : ""}`
+                        : "Brak przypisania do pojazdu"}
+                    </p>
+                  </div>
                   <div className="fuel-actions">
                     <button
                       className="button button-secondary"

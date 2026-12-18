@@ -23,6 +23,7 @@ from app.modules.trips.service import (
     calendar_window,
     report_coverage,
     trip_payload,
+    trip_summary,
 )
 
 router = APIRouter(prefix="/api/v1/trips", tags=["trips"])
@@ -146,6 +147,65 @@ def trips(
         "page": page,
         "page_size": page_size,
         "coverage": report_coverage(session, vehicle_id, lower, upper) if vehicle_id else None,
+    }
+
+
+@router.get("/latest", dependencies=[Depends(current_user)])
+def latest_trips(
+    request: Request,
+    session: SessionDep,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 10,
+):
+    """One current mileage entry per active vehicle, regardless of report date."""
+    # Look up the first eligible trip in the vehicle/start index before paginating
+    # the fleet. An excluded or withdrawn latest row must not hide an older one.
+    latest_id = (
+        select(Trip.id)
+        .outerjoin(TripAnnotation, TripAnnotation.trip_id == Trip.id)
+        .where(
+            Trip.vehicle_id == Vehicle.id,
+            Trip.withdrawn_at.is_(None),
+            TripAnnotation.excluded_at.is_(None),
+        )
+        .order_by(Trip.start_at.desc(), Trip.id)
+        .limit(1)
+        .correlate(Vehicle)
+        .scalar_subquery()
+    )
+    fleet = (
+        select(Vehicle.id, latest_id.label("trip_id"))
+        .where(
+            Vehicle.source_account == account_key(request.app.state.settings.webfleet_account),
+            Vehicle.active.is_(True),
+            Vehicle.archived.is_(False),
+        )
+        .subquery()
+    )
+    total = session.scalar(select(func.count(fleet.c.trip_id)))
+    rows = session.execute(
+        select(Trip, TripAnnotation, Vehicle.name, Vehicle.license_plate)
+        .select_from(fleet)
+        .join(Trip, Trip.id == fleet.c.trip_id)
+        .join(Vehicle, Vehicle.id == fleet.c.id)
+        .outerjoin(TripAnnotation, TripAnnotation.trip_id == Trip.id)
+        .order_by(Trip.start_at.desc(), Trip.id)
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    return {
+        "items": [
+            {
+                **trip_summary(trip, annotation),
+                "name": name,
+                "license_plate": plate,
+                "start_time_known": trip.start_time_known,
+            }
+            for trip, annotation, name, plate in rows
+        ],
+        "total": total,
+        "page": page,
+        "page_size": page_size,
     }
 
 

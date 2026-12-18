@@ -606,7 +606,7 @@ def test_corrupt_media_short_os_write_nonblocking_scan_rescan_archive_and_link_l
     tmp_path, monkeypatch
 ):
     import asyncio
-    import time
+    from threading import Event
 
     import httpx
     from sqlalchemy.pool import StaticPool
@@ -795,9 +795,16 @@ def test_corrupt_media_short_os_write_nonblocking_scan_rescan_archive_and_link_l
         )
 
         # Slow scanner does not block concurrent /api/health/ready on the event loop.
+        scan_started = Event()
+        release_scan = Event()
+        scan_finished = Event()
+
         class SlowScanner:
             def scan(self, path, *, mime_type):
-                time.sleep(0.35)
+                scan_started.set()
+                # Bound the wait so a blocking implementation fails instead of hanging.
+                release_scan.wait(timeout=10)
+                scan_finished.set()
                 return ScanVerdict(status="clean", code=None)
 
         app.state.malware_scanner = SlowScanner()
@@ -823,15 +830,18 @@ def test_corrupt_media_short_os_write_nonblocking_scan_rescan_archive_and_link_l
                         content=make_pdf(),
                     )
 
-                async def do_health():
-                    await asyncio.sleep(0.05)
-                    t0 = time.monotonic()
-                    res = await ac.get("/api/health/ready")
-                    return res.status_code, time.monotonic() - t0
-
-                up_res, (hc_status, hc_elapsed) = await asyncio.gather(do_upload(), do_health())
+                upload = asyncio.create_task(do_upload())
+                try:
+                    assert await asyncio.to_thread(scan_started.wait, 10)
+                    res = await asyncio.wait_for(ac.get("/api/health/ready"), timeout=10)
+                    assert res.status_code == 200
+                    # Readiness must complete while the scanner is still waiting.
+                    assert not scan_finished.is_set()
+                    assert not upload.done()
+                finally:
+                    release_scan.set()
+                    up_res = await upload
                 assert up_res.status_code == 201
-                assert hc_status == 200 and hc_elapsed < 0.25
 
         asyncio.run(_concurrent_probe())
         app.state.malware_scanner = SyntheticMalwareScanner()

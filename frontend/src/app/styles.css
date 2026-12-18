@@ -360,6 +360,19 @@ svg {
   font-weight: 600;
   white-space: nowrap;
 }
+/* Shared selection treatment for tabs and display switches in both themes. */
+:is(.ledger-mode, .vehicle-details-tabs) button[role="tab"][aria-selected="true"],
+.driver-actions button.segment[aria-pressed="true"] {
+  background: var(--selection-fill);
+  color: var(--selection-text);
+  font-weight: 650;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  [role="tab"][aria-selected="true"], .segment[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+}
 .button-primary {
   background: var(--accent);
   color: var(--accent-on);

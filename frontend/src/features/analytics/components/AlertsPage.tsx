@@ -35,8 +35,8 @@ export function AlertsPage() {
       {alerts.data && <>
         {alerts.data.items.length ? <AlertRows items={alerts.data.items} saving={alerts.saving} onReceipt={item => void alerts.receipt(item)} /> :
           <EmptyState icon={Bell} title="Brak alertów w tym widoku" description="Zmień stan odczytu lub sprawdź reguły. Alert pojawi się po odebraniu pomiarów przekraczających próg." />}
-        <ListPagination label="Alerty" page={page} pageSize={pageSize} total={alerts.data.total} loading={alerts.loading || !!alerts.saving}
-          onPage={setPage} onPageSize={size => { setSize(size); setPage(1); }} />
+        {alerts.data.total > 0 && <ListPagination label="Alerty" page={page} pageSize={pageSize} total={alerts.data.total} loading={alerts.loading || !!alerts.saving}
+          onPage={setPage} onPageSize={size => { setSize(size); setPage(1); }} />}
       </>}
     </WidgetFrame>
     <RulesPanel onChanged={alerts.refresh} />
