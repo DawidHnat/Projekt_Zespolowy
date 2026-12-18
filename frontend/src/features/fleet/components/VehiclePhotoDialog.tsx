@@ -1,3 +1,4 @@
+import { Dialog } from "../../../shared/components/Dialog";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useRef } from "react";
 import { Camera, X, Trash2 } from "lucide-react";
@@ -31,7 +32,7 @@ export function VehiclePhotoDialog({
     // Load once per opened vehicle; the functions come from the same provider.
   }, [vehicleId]); 
   return (
-    <dialog
+    <Dialog
       ref={ref}
       className="widget-settings-dialog"
       aria-labelledby="vehicle-photo-title"
@@ -116,6 +117,6 @@ export function VehiclePhotoDialog({
           </footer>
         </>
       )}
-    </dialog>
+    </Dialog>
   );
 }

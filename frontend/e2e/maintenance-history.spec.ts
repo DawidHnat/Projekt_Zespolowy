@@ -93,6 +93,11 @@ test("SCRUM-92: entries with costs per currency, a document, correction and arch
   await expect(summary).toContainText(/900,00\s?zł/);
   await expect(summary).toContainText(/120,00\s?€/);
 
+  const monthly = summary.getByRole("table", { name: "Koszty według miesięcy" });
+  await expect(monthly).toBeHidden();
+  await summary.locator("summary").click();
+  await expect(monthly).toBeVisible();
+  await tyres.locator("summary").click();
   // An invoice from the shared private store.
   await tyres.getByLabel(/^Dodaj fakturę lub dokument do wpisu/).setInputFiles({
     name: "faktura-opony.pdf", mimeType: "application/pdf", buffer: realPdf(),
@@ -109,6 +114,7 @@ test("SCRUM-92: entries with costs per currency, a document, correction and arch
 
   // Archive needs a reason, leaves the sums and can be restored.
   const wash = list.getByRole("listitem").filter({ hasText: "Myjnia testowa" });
+  await wash.locator("summary").click();
   await wash.getByRole("button", { name: "Archiwizuj", exact: true }).click();
   const archive = history.getByRole("form", { name: "Archiwizacja wpisu" });
   await archive.getByLabel("Powód archiwizacji").fill("Duplikat faktury");
@@ -117,6 +123,7 @@ test("SCRUM-92: entries with costs per currency, a document, correction and arch
   await expect(summary).not.toContainText("€");
   await history.getByLabel("Pokaż archiwum").check();
   const archived = list.getByRole("listitem").filter({ hasText: "Myjnia testowa" });
+  await archived.locator("summary").click();
   await expect(archived).toContainText("W archiwum: Duplikat faktury");
   await archived.getByRole("button", { name: "Przywróć", exact: true }).click();
   await expect(history.getByText("Wpis przywrócono.")).toBeVisible();

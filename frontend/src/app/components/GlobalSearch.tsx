@@ -120,7 +120,7 @@ export function GlobalSearch({
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          placeholder="Szukaj pojazdu, kierowcy…"
+          placeholder="Szukaj pojazdu, kierowcy lub karty…"
           aria-label="Wyszukiwanie globalne"
         />
       </label>

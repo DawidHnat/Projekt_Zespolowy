@@ -157,3 +157,34 @@ test("review: refresh failure preserves the current list and a save restores foc
   await expect(page.getByLabel("Szukaj pojazdu", { exact: true })).toBeFocused();
   await expect(page.locator(".service-list")).toContainText("15 000 km");
 });
+
+test("SCRUM-222: the service header stays visible and a pending write blocks dismissal", async ({ page }) => {
+  await login(page);
+  await page.getByRole("button", { name: "Ustaw interwał", exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 420 });
+  const dialog = page.getByRole("dialog");
+  const close = dialog.getByRole("button", { name: "Zamknij okno" });
+  await dialog.getByLabel("Interwał kilometrów", { exact: true }).fill("15000");
+  await dialog.evaluate(element => { element.scrollTop = element.scrollHeight; });
+  expect(await dialog.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect(close).toBeInViewport({ ratio: 1 });
+
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/maintenance/oil/*/interval", async route => {
+    await gate;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  await dialog.getByRole("button", { name: "Zapisz serwis" }).click();
+  try {
+    await expect(close).toBeDisabled();
+    await page.mouse.click(3, 80);
+    await expect(dialog).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(close).toBeEnabled();
+  await close.click();
+  await expect(dialog).toBeHidden();
+});

@@ -80,3 +80,50 @@ def test_global_search_groups_vehicles_and_drivers_with_bounds(logged_in):
 def test_global_search_requires_authentication(application):
     _, client = application
     assert client.get("/api/v1/search?q=GD").status_code == 401
+
+
+def test_card_search_is_scoped_masked_and_bounded(logged_in):
+    from uuid import UUID, uuid4
+
+    from app.modules.fuel_cards.models import FuelCard
+
+    app, client = logged_in
+
+    def add(name, ending="0012", archived=False):
+        result = client.post(
+            "/api/v1/fuel-cards",
+            headers={"Origin": "http://127.0.0.1:5173"},
+            json={
+                "request_id": str(uuid4()),
+                "identifier": "private-ref-" + uuid4().hex,
+                "operator": "MOL",
+                "last_four": ending,
+                "name": name,
+                "archived": archived,
+            },
+        )
+        assert result.status_code == 201
+        return result.json()["id"]
+
+    first, second = add("Flota A"), add("Flota B")
+    no_number = add("Flota 10%_test", None)
+    add("Flota archiwum", archived=True)
+    foreign = add("Flota obca")
+    with app.state.sessions() as session:
+        session.get(FuelCard, UUID(foreign)).source_account = account_key("another-source")
+        session.commit()
+
+    def find(q, limit=5):
+        response = client.get("/api/v1/search", params={"q": q, "limit": limit})
+        assert response.status_code == 200 and response.json()["cards_available"]
+        return response.json()["cards"]
+
+    assert find("fLoTa a") == [
+        {"id": first, "label": "Flota A", "operator": "MOL", "last4": "0012"}
+    ]
+    assert [row["id"] for row in find("0012")] == [first, second]
+    assert find("0012", 1) == find("Flota A")
+    assert find("%_") == [
+        {"id": no_number, "label": "Flota 10%_test", "operator": "MOL", "last4": None}
+    ]
+    assert find("private-ref") == []

@@ -3,13 +3,14 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from sqlalchemy import inspect, or_, select, text
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_session
 from app.core.models import Driver, Vehicle
 from app.modules.auth.service import current_user
 from app.modules.fleet.sync import account_key
+from app.modules.fuel_cards.models import FuelCard
 
 router = APIRouter(prefix="/api/v1/search", tags=["search"])
 SessionDep = Annotated[Session, Depends(get_session)]
@@ -19,30 +20,25 @@ def _escape_like(term: str) -> str:
     return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def _search_cards_if_available(
-    session: Session, source: str, pattern: str, limit: int
-) -> tuple[list[dict], bool]:
-    # SCRUM-43 fuel cards table may not yet be present on all branches.
-    # Never search or return PIN or full card numbers — only name/label and last4.
-    bind = session.get_bind()
-    if bind is None or not inspect(bind).has_table("fuel_cards"):
-        return [], False
-    columns = {col["name"] for col in inspect(bind).get_columns("fuel_cards")}
-    if not {"id", "label", "last4", "source_account"}.issubset(columns):
-        return [], False
+def _search_cards(session: Session, source: str, pattern: str, limit: int) -> list[dict]:
+    # Only public display fields. The register's search_text also includes the identifier.
     rows = session.execute(
-        text(
-            "SELECT id, label, last4 FROM fuel_cards "
-            "WHERE source_account = :source "
-            "AND (LOWER(label) LIKE :pattern ESCAPE '\\' OR last4 LIKE :pattern ESCAPE '\\') "
-            "ORDER BY label ASC, id ASC LIMIT :limit"
-        ),
-        {"source": source, "pattern": pattern, "limit": limit},
-    ).all()
-    return (
-        [{"id": str(row[0]), "label": row[1], "last4": row[2]} for row in rows],
-        True,
+        select(FuelCard.id, FuelCard.name, FuelCard.operator, FuelCard.last_four)
+        .where(
+            FuelCard.source_account == source,
+            FuelCard.archived.is_(False),
+            or_(
+                FuelCard.name.ilike(pattern, escape="\\"),
+                FuelCard.last_four.like(pattern, escape="\\"),
+            ),
+        )
+        .order_by(FuelCard.name, FuelCard.operator, FuelCard.id)
+        .limit(limit)
     )
+    return [
+        {"id": str(row.id), "label": row.name, "operator": row.operator, "last4": row.last_four}
+        for row in rows
+    ]
 
 
 @router.get("", dependencies=[Depends(current_user)])
@@ -54,7 +50,7 @@ def global_search(
 ):
     cleaned = " ".join(q.strip().split())
     if not cleaned:
-        return {"query": "", "vehicles": [], "drivers": [], "cards": [], "cards_available": False}
+        return {"query": "", "vehicles": [], "drivers": [], "cards": [], "cards_available": True}
 
     source = account_key(request.app.state.settings.webfleet_account)
     pattern = f"%{_escape_like(cleaned.casefold())}%"
@@ -87,7 +83,7 @@ def global_search(
         .limit(limit)
     ).all()
 
-    cards, cards_available = _search_cards_if_available(session, source, pattern, limit)
+    cards = _search_cards(session, source, pattern, limit)
 
     return {
         "query": cleaned,
@@ -109,5 +105,5 @@ def global_search(
             for d in drivers
         ],
         "cards": cards,
-        "cards_available": cards_available,
+        "cards_available": True,
     }

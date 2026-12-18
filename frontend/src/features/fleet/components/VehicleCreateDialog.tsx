@@ -1,3 +1,4 @@
+import { Dialog } from "../../../shared/components/Dialog";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
@@ -221,7 +222,7 @@ export function VehicleCreateDialog({
       <summary>{title}<span>Opcjonalnie</span></summary><div className="vehicle-form-grid">{children}</div>
     </details>;
   return (
-    <dialog ref={dialogRef} className="widget-settings-dialog vehicle-create-dialog" aria-labelledby={`${id}-title`}
+    <Dialog ref={dialogRef} className="widget-settings-dialog vehicle-create-dialog" aria-labelledby={`${id}-title`}
       onKeyDown={trapDialogFocus} onCancel={event => { event.preventDefault(); requestClose(); }}>
       {open && <>
         <header className="panel-header">
@@ -284,6 +285,6 @@ export function VehicleCreateDialog({
           </footer>
         </form>
       </>}
-    </dialog>
+    </Dialog>
   );
 }

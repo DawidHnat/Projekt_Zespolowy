@@ -82,6 +82,7 @@ test("etap07: the archived card shows its scan, ended assignment and audit trail
 
   await dialog.getByRole("tab", { name: "Przegląd", exact: true }).click();
   await expect(dialog.getByText("Pojazd jest w archiwum. Dokumenty są tylko do odczytu.")).toBeVisible();
+  await dialog.locator("summary").filter({ hasText: "Następne badanie" }).click();
   const scans = dialog.getByRole("list", { name: "Skany: Badanie techniczne", exact: true });
   await expect(scans).toContainText("badanie-syntetyczne.png");
   await expect(dialog.getByText("31.03.2027")).toBeVisible();
@@ -120,6 +121,7 @@ test("etap07: the archived card shows its scan, ended assignment and audit trail
   await viewer.getByRole("button", { name: "Szczegóły: Pojazd E2E", exact: true }).click();
   const viewerDialog = viewer.getByRole("dialog", { name: "Pojazd E2E" });
   await viewerDialog.getByRole("tab", { name: "Przegląd", exact: true }).click();
+  await viewerDialog.locator("summary").filter({ hasText: "Następne badanie" }).click();
   await expect(viewerDialog.getByRole("list", { name: "Skany: Badanie techniczne", exact: true })).toContainText("badanie-syntetyczne.png");
   await expect(viewerDialog.getByRole("button", { name: "Edytuj terminy", exact: true })).toHaveCount(0);
   await viewerDialog.getByRole("tab", { name: "Kierowca", exact: true }).click();
