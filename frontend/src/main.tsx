@@ -29,6 +29,7 @@ import "./shared/components/error-text.css";
 import "./app/build-version.css";
 import "./app/account-preferences.css";
 import "./shared/components/feedback-message.css";
+import "./app/motion.css";
 
 function AppErrorFallback() {
   return (

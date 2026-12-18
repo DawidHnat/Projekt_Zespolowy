@@ -48,6 +48,25 @@ flota liczby 0 bez procentu, a wszystkie statusy niepotwierdzone nie udają
 zerowego wykorzystania. Błąd API zachowuje znany wynik z jawnym opisem cache;
 awaria źródła ma osobne objaśnienie. Nie jest to analityka czasu jazdy za okres.
 
+## Ruch i zmiana strony listy — SCRUM-225
+
+Wspólne reguły w `app/motion.css` działają przy `prefers-reduced-motion: no-preference`.
+Pojawienie się listy wyboru lub treści zakładki trwa 140 ms (`--motion-quick`).
+Okna, listy i panele zachowują pełny kontrast tekstu od pierwszej klatki.
+Przy wejściu panel przesuwa się o 2 px, a lista wyboru o 4 px.
+Otwarcie okna trwa 180 ms (`--motion-enter`) i przesuwa je o 6 px. Zamknięcie,
+Escape i zmiana fokusu działają od razu. Tekst i tło wybranej zakładki zmieniają
+się razem. Strzałka listy wskazuje jej stan również przy ograniczonym ruchu.
+Odświeżanie wartości wewnątrz panelu nie uruchamia ponownie animacji.
+W kartotece pojazdu i profilu kierowcy wysokość okna zależy od dostępnego
+miejsca, dzięki czemu zakładki pozostają na miejscu podczas pobierania danych.
+
+W „Ostatnich przejazdach” lista i numer strony odpowiadają ostatniemu wynikowi
+aż do odebrania kolejnego. Przy dłuższym oczekiwaniu w miejscu zakresu pojawia
+się tekst „Pobieranie…”. Strzałki zachowują fokus, a liczbę pozycji można
+zmienić także w trakcie pobierania. Błąd zastępuje listę komunikatem z akcją
+ponowienia. Pomyślna zmiana strony przewija listę do początku.
+
 ## Wspólne tokeny
 
 Źródło: `frontend/src/app/tokens.css`. Używaj zmiennych CSS zamiast
