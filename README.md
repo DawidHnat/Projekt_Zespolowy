@@ -189,7 +189,11 @@ pasujące pojazdy z GPS.
 Kliknięcie pojazdu na mapie pokazuje mały podgląd; przycisk Szczegóły otwiera
 panel z zakładkami Pojazd, Kierowca, Przegląd i Podróże.
 Zakładka Podróże pokazuje zapisany zakres zdarzeń i postoje od pięciu minut.
-Kafelek Ostatnie przejazdy ma wybór dnia i listę zapisanych przejazdów floty.
+Na pulpicie „Ostatnie przejazdy” pokazują po jednym najnowszym przejeździe
+każdego aktywnego pojazdu z historią. Lista obejmuje wszystkie daty, od
+najnowszego startu, z wyborem strony i liczby pojazdów na stronie.
+„Alerty i aktywność” pokazują najpierw otwarte terminy OC i badań technicznych.
+Kliknięcie terminu otwiera zakładkę Przegląd w karcie pojazdu.
 Ewidencja przebiegu pokazuje cel oraz sumę za zakres dat wybranego pojazdu.
 Przejazd przez północ jest liczony w okresie jego rozpoczęcia w Europe/Warsaw.
 Widok podaje pokrycie raportami i ułatwia uzupełnienie brakującego celu.
@@ -199,8 +203,8 @@ Ma też API reguł dziennego dystansu i trwałych alertów z ochroną przed dupl
 zakładka Analityka porównuje dystans, liczbę przejazdów i dni z przejazdem
 dla wybranego okresu i pojazdów. Pokazuje pokrycie zapisanej historii.
 Widok Alerty umożliwia tworzenie, zmianę i wyłączanie reguł dla floty lub pojazdu,
-a także listowanie i trwały odczyt per konto (SCRUM-32). Terminy, wspólny stan
-obsługi i e-mail są kolejnymi przyrostami SCRUM-69/73.
+a także listowanie i trwały odczyt per konto (SCRUM-32). Stan obsługi terminu OC
+lub badania jest wspólny dla zespołu. Odczyt dotyczy tylko danego konta.
 Sekcja Kierowcy ma listę/kafelki, ręczne formularze i historię wielu przypisań
 (SCRUM-53). Kontakt i kategorie pochodzą z API, a układ jest lokalny dla konta;
 ocena zgodności kategorii należy do SCRUM-70. Kierowcy nigdy nie są importowani

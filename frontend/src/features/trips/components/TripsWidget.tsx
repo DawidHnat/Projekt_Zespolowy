@@ -1,53 +1,78 @@
-import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
-import { Route } from "lucide-react";
+import { ArrowRight, Route } from "lucide-react";
 import { api } from "../../../shared/api/client";
-import { WidgetFrame } from "../../../shared/components/WidgetFrame";
-import { EmptyState } from "../../../shared/components/EmptyState";
-import { TripDayPicker } from "./TripDayPicker";
-import { useTripDay } from "../model/useTripDay";
-import { tripDayLabel } from "../model/trip-day";
-import { tripListPath, tripTime, type TripList } from "../model/annotations";
-import { ErrorText } from "../../../shared/components/ErrorText";
 import { withErrorReference } from "../../../shared/api/error-reference";
+import type { LatestTripList } from "../../../shared/api/generated/contracts";
+import { EmptyState } from "../../../shared/components/EmptyState";
+import { ErrorText } from "../../../shared/components/ErrorText";
+import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
+import { ListPagination } from "../../../shared/components/ListPagination";
+import { pageWindow } from "../../../shared/components/pagination-model";
+import { WidgetFrame } from "../../../shared/components/WidgetFrame";
+import { vehicleLabel } from "../../fleet/model/vehicle-label";
+import { formatDistance, rowDay } from "../model/mileage-row";
+
+const clock = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", timeStyle: "short" });
 
 export function TripsWidget() {
-  const day = useTripDay();
-  const [data, setData] = useState<TripList | null>(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const [data, setData] = useState<LatestTripList | null>(null);
   const [failed, setFailed] = useState("");
   const [retry, setRetry] = useState(0);
-  const selectedDay = day.value;
+  const pending = data !== null && (page !== data.page || size !== data.page_size);
 
   useEffect(() => {
     const controller = new AbortController();
-    setData(null);
     setFailed("");
-    api<TripList>(tripListPath(null, selectedDay, 1, 5), { signal: controller.signal })
-      .then(result => { if (!controller.signal.aborted) setData(result); })
-      .catch(err => { if (!controller.signal.aborted) setFailed(withErrorReference("Nie można pobrać przejazdów.", err)); });
+    api<LatestTripList>(`/trips/latest?page=${page}&page_size=${size}`, { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return;
+        const current = pageWindow(page, size, result.total).page;
+        if (page !== current) setPage(current);
+        else setData(result);
+      })
+      .catch(err => {
+        if (controller.signal.aborted) return;
+        setData(null);
+        setFailed(withErrorReference("Nie można pobrać przejazdów.", err));
+      });
     return () => controller.abort();
-  }, [selectedDay, retry]);
+  }, [page, size, retry]);
 
   return (
-    <WidgetFrame title="Ostatnie przejazdy" icon={Route} className="trips-widget"
-      badge={tripDayLabel(day.value, day.today)}>
-      <div className="trips-day-view">
-        <TripDayPicker value={day.value} today={day.today} onChange={day.select} label="Dzień ostatnich przejazdów" />
-        {failed ? (
-          <FeedbackMessage tone="error">
-            <p><ErrorText message={failed} /></p>
-            <button className="button button-secondary" onClick={() => setRetry(value => value + 1)}>Spróbuj ponownie</button>
-          </FeedbackMessage>
-        ) : !data ? <FeedbackMessage tone="info">Pobieranie przejazdów…</FeedbackMessage> : data.items.length ? (
-          <ul className="trip-stop-list" aria-label="Ostatnie zapisane przejazdy">
-            {data.items.map(trip => <li key={trip.id}>
-              <strong>{trip.vehicle_name ?? "Pojazd"} · {tripTime(trip.start_at)}</strong>
-              <span>{trip.start_address || "Brak adresu"} → {trip.end_address || "Brak adresu"}</span>
-              {trip.withdrawn_at && <small>Wycofany z raportu źródła</small>}
-            </li>)}
+    <WidgetFrame title="Ostatnie przejazdy" icon={Route} className="trips-widget" badge="Po jednym na pojazd">
+      {failed ? (
+        <FeedbackMessage tone="error">
+          <p><ErrorText message={failed} /></p>
+          <button className="button button-secondary" onClick={() => setRetry(value => value + 1)}>Spróbuj ponownie</button>
+        </FeedbackMessage>
+      ) : !data ? <FeedbackMessage tone="info">Pobieranie przejazdów…</FeedbackMessage> : <>
+        {data.items.length ? (
+          <ul key={`${data.page}-${data.page_size}`} className="latest-trips"
+            aria-label="Ostatnie zapisane przejazdy" aria-busy={pending} tabIndex={0}>
+            {data.items.map(trip => {
+              const vehicle = vehicleLabel(trip);
+              return <li key={trip.vehicle_id}>
+                <span className="latest-vehicle"><strong>{vehicle.primary}</strong><small>{vehicle.secondary}</small></span>
+                <time dateTime={trip.start_at}>
+                  {rowDay(trip.start_at)?.date}
+                  {trip.start_time_known && <small>{clock.format(new Date(trip.start_at))}</small>}
+                </time>
+                <span className="latest-route">
+                  <span>{trip.start_address || "Brak adresu początkowego"}</span>
+                  <ArrowRight size={15} aria-label="do" />
+                  <span>{trip.end_address || "Brak adresu końcowego"}</span>
+                </span>
+                <strong className="latest-distance">{formatDistance(trip.distance_km)}</strong>
+              </li>;
+            })}
           </ul>
-        ) : <EmptyState icon={Route} title="Brak zapisanych przejazdów" description="Wybierz inny dzień." />}
-      </div>
+        ) : <EmptyState icon={Route} title="Brak tras do wyświetlenia" description="Aktywne pojazdy nie mają jeszcze zapisanych przejazdów." />}
+        <ListPagination label="Ostatnie przejazdy" loading={pending} requestedPageSize={size}
+          page={data.page} pageSize={data.page_size} total={data.total}
+          onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />
+      </>}
     </WidgetFrame>
   );
 }

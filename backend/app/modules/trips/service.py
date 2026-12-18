@@ -117,7 +117,7 @@ def annotation_payload(annotation, author, trip_driver=None):
     }
 
 
-def trip_payload(trip, annotation, author, trip_driver=None, vehicle_name=None):
+def trip_summary(trip, annotation):
     start = aware(trip.start_at)
     end = aware(trip.end_at) if trip.end_at else None
     corrected = annotation.distance_km if annotation is not None else None
@@ -131,9 +131,15 @@ def trip_payload(trip, annotation, author, trip_driver=None, vehicle_name=None):
         # the raw WEBFLEET trip itself is never changed.
         "distance_km": float(distance) if distance is not None else None,
         "duration_seconds": int((end - start).total_seconds()) if end else None,
-        "vehicle_name": vehicle_name,
         "start_address": (annotation.start_label if annotation else None) or trip.start_address,
         "end_address": (annotation.end_label if annotation else None) or trip.end_address,
+    }
+
+
+def trip_payload(trip, annotation, author, trip_driver=None, vehicle_name=None):
+    return {
+        **trip_summary(trip, annotation),
+        "vehicle_name": vehicle_name,
         "driver_id": str(trip.driver_id) if trip.driver_id else None,
         "withdrawn_at": aware(trip.withdrawn_at).isoformat() if trip.withdrawn_at else None,
         "annotation": annotation_payload(annotation, author, trip_driver),

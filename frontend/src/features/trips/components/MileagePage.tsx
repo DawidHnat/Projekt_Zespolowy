@@ -1,6 +1,6 @@
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
 import { useEffect, useState } from "react";
-import { Route, Car, Gauge, FilePenLine, CircleHelp, ChevronRight, RefreshCw } from "lucide-react";
+import { Route, Car, CalendarDays, Gauge, FilePenLine, CircleHelp, CircleCheck, ChevronRight, RefreshCw } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { api, ApiError } from "../../../shared/api/client";
 import type { MileagePeriod } from "../../../shared/api/generated/contracts";
@@ -56,8 +56,11 @@ export function MileagePage() {
   return <div className="mileage-page">
     <div role="tablist" aria-label="Widok ewidencji" className="ledger-mode">
       {modes.map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={mode === value}
-        className={`button ${mode === value ? "button-primary" : "button-secondary"}`}
-        disabled={viewDirty && mode !== value} onClick={() => setMode(value)}>{label}</button>)}
+        className="button segment"
+        disabled={viewDirty && mode !== value} onClick={() => setMode(value)}>
+        {value === "period" ? <Car size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}
+        {label}
+      </button>)}
     </div>
     {viewDirty && <p className="mileage-help">Zapisz albo anuluj edycję wpisu przed zmianą widoku.</p>}
     {mode === "period" ? <PeriodView canEdit={canEdit} purposes={purposes} onDirty={setViewDirty} />
@@ -132,17 +135,7 @@ function PeriodView({ canEdit, purposes, onDirty }: {
   ] : [];
 
   return <>
-    {canEdit && <TripFileImport key={user?.id} disabled={dirty} onImported={() => { setFileRevision(value => value + 1); setRecheck(value => value + 1); }} />}
-    <TripFileHistory key={fileRevision} disabled={dirty} onSelect={value => {
-      resetView(); setVehicle({ id: value.id, name: value.name });
-      setFrom(value.from); setThrough(value.through);
-    }} />
     <section className="widget mileage-filters" aria-label="Filtry ewidencji">
-      <header className="mileage-section-heading">
-        <div><h2><Route size={19} aria-hidden="true" /> Ewidencja pojazdu</h2>
-          <p>Wybierz pojazd i okres, aby przejrzeć przejazdy i uzupełnić ich cele.</p></div>
-        <span className="mileage-tag">Raport pomocniczy</span>
-      </header>
       <div className="mileage-filter-row">
         <VehiclePicker selected={vehicle} disabled={dirty} compact
           onSelect={next => { resetView(); setVehicle(next); }} />
@@ -162,10 +155,14 @@ function PeriodView({ canEdit, purposes, onDirty }: {
       {rangeError && <FeedbackMessage tone="error" className="form-error">{rangeError}</FeedbackMessage>}
     </section>
 
+    {canEdit && <TripFileImport key={user?.id} disabled={dirty} onImported={() => { setFileRevision(value => value + 1); setRecheck(value => value + 1); }} />}
+    <TripFileHistory key={fileRevision} disabled={dirty} onSelect={value => {
+      resetView(); setVehicle({ id: value.id, name: value.name });
+      setFrom(value.from); setThrough(value.through);
+    }} />
     {!vehicle && <section className="widget mileage-intro">
       <EmptyState icon={Car} title="Zacznij od wyboru pojazdu"
         description="Wybierz pojazd, aby obliczyć kilometry i sprawdzić wpisy." />
-      <p>Przejazdy pozostają zapisane w historii. Tutaj uzupełniasz ich cel i opis.</p>
     </section>}
     {loading && !rangeError && <FeedbackMessage tone="info" className="workspace-message mileage-feedback">Pobieranie ewidencji…</FeedbackMessage>}
     {error && <FeedbackMessage tone="error" className="widget mileage-feedback"><p><ErrorText message={error} /></p>
@@ -174,21 +171,21 @@ function PeriodView({ canEdit, purposes, onDirty }: {
       </button>
     </FeedbackMessage>}
     {data && <section aria-label="Podsumowanie ewidencji" className="mileage-results" aria-busy={loading}>
-      <div className="widget mileage-section-heading mileage-selected-heading">
-        <div><span className="eyebrow">WYBRANY POJAZD</span><h2>{vehicle?.name}</h2></div>
-        <span className="mileage-tag">{canEdit ? "Cele i opisy do edycji" : "Tylko odczyt"}</span>
+      <div className="widget mileage-selected-heading">
+        <header className="mileage-section-heading">
+          <h2>{vehicle?.name}</h2>
+          <span className="mileage-tag">{canEdit ? "Cele i opisy do edycji" : "Tylko odczyt"}</span>
+        </header>
+        <dl className="mileage-stats">{stats.map(({ label, value, hint, icon: Icon }) => <div key={label}>
+          <dt title={hint}><Icon size={16} aria-hidden="true" />{label}</dt><dd>{value}</dd>
+        </div>)}</dl>
+        <div className="mileage-coverage"><CircleHelp size={16} aria-hidden="true" />
+          <TripCoverageNote coverage={data.coverage} />
+        </div>
       </div>
-      <dl className="mileage-stats">{stats.map(({ label, value, hint, icon: Icon }) => <div className="widget" key={label}>
-        <dt><Icon size={17} aria-hidden="true" /><span>{label}<small>{hint}</small></span></dt><dd>{value}</dd>
-      </div>)}</dl>
-      <div className="mileage-coverage"><CircleHelp size={18} aria-hidden="true" /><div>
-        <TripCoverageNote coverage={data.coverage} />
-        <p>Okres do 93 dni. Przejazd jest liczony według dnia rozpoczęcia; braków źródła nie zastępujemy zerami.</p>
-      </div></div>
       <div className={`mileage-content${edited ? " mileage-has-editor" : ""}`}>
         <section className="widget mileage-log" aria-label="Zapisane przejazdy">
-          <header className="mileage-log-header"><div><h3>Przejazdy w okresie</h3>
-            <p>{canEdit ? "Wybierz wpis, aby uzupełnić cel i opis." : "Wybierz wpis, aby zobaczyć cel i opis."}</p></div>
+          <header className="mileage-log-header"><h3>Przejazdy w okresie</h3>
             {data.total > 0 && <span className="mileage-tag">{data.total} {({ one: "wpis", few: "wpisy", many: "wpisów", other: "wpisu" } as Record<string, string>)[new Intl.PluralRules("pl").select(data.total)]}</span>}
           </header>
           {!data.total && <EmptyState icon={Route}
@@ -200,9 +197,12 @@ function PeriodView({ canEdit, purposes, onDirty }: {
                 disabled={dirty && selected !== trip.id} onClick={() => setSelected(trip.id)}>
                 <TripRowDate start={trip.start_at} />
                 <span className="mileage-trip-route"><strong>{trip.start_address || "Brak miejsca rozpoczęcia"}</strong>
-                  <span>→ {trip.end_address || "Brak miejsca zakończenia"}</span>
-                  <TripRowGaps purpose={trip.annotation.purpose} driver={trip.annotation.driver?.display_name ?? trip.driver_id} /></span>
-                <strong className={`mileage-trip-distance${trip.distance_km === null ? " mileage-missing" : ""}`}>{formatDistance(trip.distance_km)}</strong>
+                  <span>→ {trip.end_address || "Brak miejsca zakończenia"}</span></span>
+                <TripRowGaps purpose={trip.annotation.purpose} driver={trip.annotation.driver?.display_name ?? trip.driver_id} />
+                <strong className={`mileage-trip-distance${trip.distance_km === null ? " mileage-missing" : ""}`}>
+                  {selected === trip.id && <CircleCheck size={15} aria-hidden="true" />}
+                  {formatDistance(trip.distance_km)}
+                </strong>
                 <ChevronRight size={17} aria-hidden="true" />
               </button>
             </li>)}

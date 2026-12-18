@@ -1,0 +1,59 @@
+/* The disclosure state is visible even with motion disabled. */
+.vehicle-picker-compact details[open] > summary > svg:last-child {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ff-fade {
+    from { opacity: 0; }
+  }
+  /* Keep text opaque even when a panel opens inside an entering dialog. */
+  @keyframes ff-dialog {
+    from { translate: 0 6px; }
+  }
+  @keyframes ff-dropdown {
+    from { translate: 0 -4px; }
+  }
+  @keyframes ff-reveal {
+    from { translate: 0 2px; }
+  }
+
+  /* Only the opening is animated. Native close and focus return are immediate. */
+  dialog[open] {
+    animation: ff-dialog var(--motion-enter) var(--motion-ease);
+  }
+  dialog[open]::backdrop,
+  .sidebar-backdrop {
+    animation: ff-fade var(--motion-enter) ease-out;
+  }
+  .global-search-results,
+  .vehicle-picker-compact details[open] > .vehicle-picker-options {
+    animation: ff-dropdown var(--motion-quick) var(--motion-ease);
+  }
+  .vehicle-picker-compact summary > svg:last-child,
+  .deadline-more summary::after {
+    transition: transform var(--motion-enter) var(--motion-ease);
+  }
+
+  /* Switch the contrasting text and fill together. Only the icon changes size. */
+  :is(.ledger-mode, .vehicle-details-tabs, .driver-profile-tabs) [role="tab"] {
+    transition-property: box-shadow;
+  }
+  :is(.ledger-mode, .vehicle-details-tabs, .driver-profile-tabs) [role="tab"] > svg {
+    transition: scale var(--motion-enter) var(--motion-ease);
+  }
+  :is(.ledger-mode, .vehicle-details-tabs, .driver-profile-tabs) [aria-selected="false"] > svg {
+    scale: 0.9;
+  }
+
+  /* Animate stable containers, never individual rows or incoming live values. */
+  .vehicle-details-content:not([hidden]),
+  .driver-panel-content > [role="tabpanel"]:not([hidden]),
+  .mileage-filters,
+  .ff-calendar.open,
+  .latest-trips,
+  :is(.service-details, .usage-definitions, .deadline-guide, .deadline-customize,
+      .deadline-more, .fuel-filter-details, .trip-import)[open] > :not(summary) {
+    animation: ff-reveal var(--motion-quick) var(--motion-ease);
+  }
+}

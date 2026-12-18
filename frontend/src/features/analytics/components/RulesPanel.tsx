@@ -98,8 +98,8 @@ export function RulesPanel({ onChanged }: { onChanged: () => void }) {
         {rule.vehicle_id ? <button className="alert-vehicle" onClick={() => fleet.inspect(rule.vehicle_id!)}>{rule.vehicle_name || "Przypisany pojazd"}{rule.license_plate ? ` · ${rule.license_plate}` : ""}</button> : <span>Cała flota</span>}
         {canEdit && <button className="button button-secondary" disabled={busy || !!editing} onClick={e => edit(rule, e.currentTarget)}>Edytuj regułę</button>}
       </li>)}</ul>
-      <ListPagination label="Reguły alertów" page={page} pageSize={pageSize} total={data.total} loading={loading || busy || !!editing}
-        onPage={setPage} onPageSize={size => { setSize(size); setPage(1); }} />
+      {data.total > 0 && <ListPagination label="Reguły alertów" page={page} pageSize={pageSize} total={data.total} loading={loading || busy || !!editing}
+        onPage={setPage} onPageSize={size => { setSize(size); setPage(1); }} />}
     </>}
     {editing && <form className="rule-form" aria-label={editing === "new" ? "Nowa reguła dystansu" : "Edycja reguły dystansu"}
       onSubmit={e => { e.preventDefault(); void save(); }}>

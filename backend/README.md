@@ -14,6 +14,13 @@ PATCH `/api/v1/trips/{id}/annotation` zapisuje wyłącznie ręczne pola.
 Import historii ze źródła pozostaje w SCRUM-24. Szczegóły kontraktu i scenariusze
 odbioru: [model danych](../docs/DATA_MODEL.md) i [QA SCRUM-26](../docs/qa/SCRUM-26.md).
 
+GET `/api/v1/trips/latest` (SCRUM-224) zwraca po jednym przejeździe aktywnego
+pojazdu z bieżącej floty. Pomija pojazdy z archiwum i bez historii, wycofane
+przejazdy i wpisy wykluczone z ewidencji. Uwzględnia korekty adresów i dystansu.
+Wybiera największe `start_at`, przy remisie najmniejsze `id`. Sortowanie listy
+jest takie samo. `page` liczymy od 1, `page_size` wynosi domyślnie 10 (1–100),
+`total` liczy pojazdy z takim przejazdem. Endpoint czyta wyłącznie lokalną bazę.
+
 ## Uruchomienie z czystego checkoutu
 
 W katalogu głównym repozytorium:

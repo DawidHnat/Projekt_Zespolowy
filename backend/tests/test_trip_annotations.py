@@ -426,3 +426,71 @@ def test_postgres_two_editors_cannot_silently_overwrite_each_other(initial_versi
             assert annotation.version == initial_version + 1
             assert annotation.purpose in {"Edytor 0", "Edytor 1"}
             assert aware(annotation.updated_at) > START
+
+
+def test_latest_trips_selects_before_pagination_and_keeps_corrections(logged_in):
+    app, client = logged_in
+    source = account_key(app.state.settings.webfleet_account)
+    with app.state.sessions() as session:
+        user = session.scalar(select(User))
+        car, first = add_trip(session, source)
+        car.license_plate = "TEST01"
+        _, tied = add_trip(session, source, vehicle=car)
+        winner = min(first.id, tied.id)
+        session.add(
+            TripAnnotation(
+                trip_id=winner,
+                version=2,
+                updated_by=user.id,
+                updated_at=START,
+                start_label="Magazyn",
+                distance_km=Decimal("3.500"),
+            )
+        )
+        for i in [1, 2]:
+            _, newer = add_trip(
+                session, source, vehicle=car, start=START + timedelta(days=i), end=None
+            )
+            if i == 1:
+                newer.withdrawn_at = START
+            else:
+                session.add(
+                    TripAnnotation(
+                        trip_id=newer.id,
+                        excluded_at=START,
+                        version=2,
+                        updated_by=user.id,
+                        updated_at=START,
+                    )
+                )
+        _, old = add_trip(session, source, start=START - timedelta(days=500), end=None)
+        old.start_time_known = False
+        old.distance_km = None
+        add_trip(session, "other")
+        inactive, _ = add_trip(session, source)
+        inactive.active = False
+        archived, _ = add_trip(session, source)
+        archived.archived = True
+        archived.archived_at = START
+        session.add(Vehicle(source_account=source, external_uid=uuid4().hex, name="Bez tras"))
+        old_id = str(old.id)
+        session.commit()
+    path = "/api/v1/trips/latest"
+    first_page = client.get(path, params={"page_size": 1}).json()
+    assert first_page["total"] == 2
+    (latest,) = first_page["items"]
+    assert latest["id"] == str(winner)
+    assert latest["license_plate"] == "TEST01"
+    assert latest["start_address"] == "Magazyn"
+    assert latest["distance_km"] == 3.5
+    (second,) = client.get(path, params={"page": 2, "page_size": 1}).json()["items"]
+    assert second["id"] == old_id
+    assert second["start_time_known"] is False
+    assert second["distance_km"] is None
+    assert client.get(path, params={"page": 3, "page_size": 1}).json()["items"] == []
+    assert client.get(path, params={"page_size": 101}).status_code == 422
+
+
+def test_latest_trips_require_session(application):
+    _, client = application
+    assert client.get("/api/v1/trips/latest").status_code == 401

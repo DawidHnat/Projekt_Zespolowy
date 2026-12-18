@@ -21,12 +21,15 @@ import "./app/vehicle-details.css";
 import "./app/map-preview.css";
 import "./app/trips.css";
 import "./app/alerts.css";
+import "./app/dashboard-lists.css";
+import "./app/operations.css";
 import "./app/drivers.css";
 import "./shared/components/list-pagination.css";
 import "./shared/components/error-text.css";
 import "./app/build-version.css";
 import "./app/account-preferences.css";
 import "./shared/components/feedback-message.css";
+import "./app/motion.css";
 
 function AppErrorFallback() {
   return (

@@ -5,7 +5,7 @@ import "./fuel-preview.css";
 // Only the explicitly selected display fields reach the DOM. No API calls or CRUD.
 export function FuelCardPreview(props: FuelPreviewProps) {
   const display = cardDisplay(props);
-  return <section className="fuel-preview" aria-label={`Podgląd: ${display.name}`}>
+  return <section className="fuel-preview" data-state={display.expired ? "expired" : props.status} aria-label={`Podgląd: ${display.name}`}>
     <div className="fuel-preview-top"><CreditCard size={24} aria-hidden="true" /><strong>{display.operator}</strong></div>
     <h3>{display.name}</h3>
     <p className="fuel-preview-number" aria-label={`Numer karty: ${display.number}`}>{display.number}</p>

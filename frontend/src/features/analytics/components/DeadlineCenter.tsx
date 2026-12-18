@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import { CalendarClock, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { CalendarClock, Mail, MailOpen, RefreshCw, SlidersHorizontal } from "lucide-react";
 import type { DeadlineCase } from "../../../shared/api/generated/contracts";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { EmptyState } from "../../../shared/components/EmptyState";
@@ -9,6 +9,7 @@ import { ListPagination } from "../../../shared/components/ListPagination";
 import { WidgetFrame } from "../../../shared/components/WidgetFrame";
 import { useAuth } from "../../auth/AuthProvider";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
+import { vehicleLabel } from "../../fleet/model/vehicle-label";
 import { useFleet } from "../../fleet/model/FleetProvider";
 import {
   KIND_LABELS, STATE_LABELS, TILES, TILE_LABELS, URGENCY_LABELS,
@@ -25,6 +26,7 @@ export function DeadlineCenter() {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "editor";
   const fleet = useFleet();
+  const [moreFilters, setMoreFilters] = useState(false);
   const [filters, setFilters] = useState<DeadlineFilters>(DEFAULT_FILTERS);
   const [vehicle, setVehicle] = useState<{ id: string; name: string } | null>(null);
   const [pending, setPending] = useState<Pending>(null);
@@ -37,6 +39,7 @@ export function DeadlineCenter() {
   // Closing the last case of a later page must not leave an empty page behind.
   const emptyPage = !!data && data.items.length === 0 && filters.page > 1;
   useEffect(() => { if (emptyPage) setFilters(current => ({ ...current, page: 1 })); }, [emptyPage]);
+  const extraCount = [filters.kind, filters.urgency, filters.vehicleId, filters.sort !== DEFAULT_FILTERS.sort].filter(Boolean).length;
   const visibleTiles = TILES.filter(tile => !prefs.value.hiddenTiles.includes(tile));
 
   const startPending = (item: DeadlineCase, action: "done" | "closed" | "date") => {
@@ -62,13 +65,6 @@ export function DeadlineCenter() {
   };
 
   return <WidgetFrame title="Terminy OC i badań technicznych" icon={CalendarClock} className="deadline-center">
-    <p className="alert-note">
-      Wspólna kolejka zespołu. Pilne: badanie do {data?.thresholds.inspection_urgent_days ?? 7} dni,
-      OC do {data?.thresholds.insurance_urgent_days ?? 14} dni; ostrzeżenie od {data?.thresholds.soon_days ?? 30} dni
-      przed terminem. Odczyt zapisuje się tylko dla Ciebie i nie rozwiązuje sprawy.
-      Kafelki liczą otwarte alerty w wybranych filtrach (pojazd, typ, pilność, odczyt), na wszystkich stronach.
-    </p>
-
     <div className="deadline-overview">
       <dl className="deadline-tiles" aria-label="Podsumowanie alertów terminów">
         {visibleTiles.map(tile => <div key={tile} className={`deadline-tile deadline-tile-${tile}`}>
@@ -98,6 +94,16 @@ export function DeadlineCenter() {
       </figure>}
     </div>
 
+    <div className="deadline-options">
+    <details className="deadline-guide">
+      <summary>Jak ustalamy pilność</summary>
+      <p className="alert-note">
+        Ostrzegamy {data?.thresholds.soon_days ?? 30} dni przed terminem. Badanie jest pilne od {data?.thresholds.inspection_urgent_days ?? 7} dni
+        przed terminem, a OC od {data?.thresholds.insurance_urgent_days ?? 14} dni.
+        Podsumowanie obejmuje otwarte sprawy ze wszystkich stron dla wybranych filtrów.
+        Odczyt dotyczy Twojego konta. Sprawa pozostaje otwarta dla zespołu.
+      </p>
+    </details>
     <details className="deadline-customize">
       <summary><SlidersHorizontal size={15} aria-hidden="true" /> Dostosuj kafelki</summary>
       <fieldset>
@@ -115,11 +121,12 @@ export function DeadlineCenter() {
       </fieldset>
       {prefs.error && <FeedbackMessage tone="error"><ErrorText message={prefs.error} /></FeedbackMessage>}
     </details>
+    </div>
 
     {data && (data.missing_dates.inspection > 0 || data.missing_dates.insurance > 0) &&
       <FeedbackMessage tone="warning" announce={false}>
         Bez terminu badania: {data.missing_dates.inspection} poj., bez terminu OC: {data.missing_dates.insurance} poj.
-        Brak daty to brak danych, nie ważny dokument — uzupełnij go w kartotece pojazdu.
+        Uzupełnij brakujące daty w kartotekach pojazdów.
       </FeedbackMessage>}
 
     <div className="deadline-filters">
@@ -127,10 +134,15 @@ export function DeadlineCenter() {
         placeholder="Nazwa lub rejestracja" onChange={event => set({ q: event.target.value })} /></label>
       <label>Stan<select aria-label="Stan alertu terminu" value={filters.state}
         onChange={event => set({ state: event.target.value as DeadlineFilters["state"] })}>
-        <option value="active">Otwarte (aktywne i do zrobienia)</option>
+        <option value="active">Otwarte</option>
         <option value="open">Aktywne</option><option value="todo">Do zrobienia</option>
         <option value="done">Wykonane</option><option value="closed">Zamknięte</option><option value="all">Wszystkie</option>
       </select></label>
+      <button type="button" className="button button-secondary deadline-toggle" aria-expanded={moreFilters}
+        onClick={() => setMoreFilters(value => !value)}>
+        <SlidersHorizontal size={15} aria-hidden="true" />
+        Filtry{extraCount > 0 && ` (${extraCount})`}
+      </button>
       <label>Typ<select aria-label="Typ terminu" value={filters.kind}
         onChange={event => set({ kind: event.target.value as DeadlineFilters["kind"] })}>
         <option value="">Wszystkie typy</option><option value="inspection">Badanie techniczne</option><option value="insurance">Polisa OC</option>
@@ -171,10 +183,15 @@ export function DeadlineCenter() {
         {data.items.map(item => {
           const busy = deadlines.busy.endsWith(item.id);
           const open = pending?.id === item.id;
+          const label = vehicleLabel(item.vehicle);
+          const readLabel = item.read_at ? "Oznacz jako nieprzeczytany" : "Oznacz jako przeczytany";
           return <li key={item.id} className={`deadline-item deadline-${item.urgency}${item.read_at ? "" : " deadline-unread"}`}>
             <div className="deadline-main">
-              <strong>{item.vehicle.name}{item.vehicle.license_plate ? ` · ${item.vehicle.license_plate}` : ""}</strong>
-              <span>{KIND_LABELS[item.kind]} · {displayDay(item.due_on)} · {dueText(item.days_left)}</span>
+              <button type="button" className="deadline-vehicle" onClick={() => fleet.inspect(item.vehicle.id, "service")}
+                aria-label={`Otwórz pojazd: ${label.primary} ${label.secondary}`}>
+                {label.primary}{label.secondary && ` · ${label.secondary}`}
+              </button>
+              <span>{KIND_LABELS[item.kind]} · {displayDay(item.due_on)} · <b>{dueText(item.days_left)}</b></span>
               <span className="deadline-badges">
                 <span className={`deadline-badge deadline-badge-${item.urgency}`}>{URGENCY_LABELS[item.urgency]}</span>
                 <span className="deadline-badge">{STATE_LABELS[item.state]}</span>
@@ -185,11 +202,9 @@ export function DeadlineCenter() {
               {item.updated_by && <small>Ostatnia zmiana: {item.updated_by}</small>}
             </div>
             <div className="deadline-actions" role="group" aria-label={`Akcje: ${item.vehicle.name}, ${KIND_LABELS[item.kind]}`}>
-              <button type="button" className="button button-secondary" onClick={() => fleet.inspect(item.vehicle.id, "service")}>
-                Otwórz pojazd
-              </button>
-              <button type="button" className="button button-secondary" disabled={busy} onClick={() => void deadlines.toggleRead(item)}>
-                {item.read_at ? "Oznacz jako nieprzeczytany" : "Oznacz jako przeczytany"}
+              <button type="button" className="button button-secondary" title={readLabel} aria-label={readLabel}
+                disabled={busy} onClick={() => void deadlines.toggleRead(item)}>
+                {item.read_at ? <MailOpen size={16} aria-hidden="true" /> : <Mail size={16} aria-hidden="true" />}
               </button>
               {canEdit && (item.state === "open" || item.state === "todo") && <>
                 {!item.vehicle.archived && <button type="button" className="button button-secondary" disabled={busy}
@@ -198,10 +213,13 @@ export function DeadlineCenter() {
                   onClick={() => void deadlines.changeState(item, item.state === "open" ? "todo" : "open")}>
                   {item.state === "open" ? "Do zrobienia" : "Przywróć do aktywnych"}
                 </button>
-                <button type="button" className="button button-secondary" disabled={busy}
-                  onClick={() => startPending(item, "done")}>Wykonane…</button>
-                <button type="button" className="button button-secondary" disabled={busy}
-                  onClick={() => startPending(item, "closed")}>Zamknij…</button>
+                <details className="deadline-more">
+                  <summary className="button button-secondary">Więcej</summary>
+                  <button type="button" className="button button-secondary" disabled={busy}
+                    onClick={() => startPending(item, "done")}>Wykonane…</button>
+                  <button type="button" className="button button-secondary" disabled={busy}
+                    onClick={() => startPending(item, "closed")}>Zamknij…</button>
+                </details>
               </>}
               {canEdit && (item.state === "done" || item.state === "closed") && item.resolution !== "date_changed" &&
                 <button type="button" className="button button-secondary" disabled={busy}
