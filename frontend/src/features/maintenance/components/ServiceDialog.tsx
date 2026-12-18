@@ -1,3 +1,4 @@
+import { Dialog, DialogHeader } from "../../../shared/components/Dialog";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../../../shared/api/client";
 import { withErrorReference } from "../../../shared/api/error-reference";
@@ -68,8 +69,9 @@ export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilServi
     } finally { write.current = null; if (!controller.signal.aborted) setBusy(false); }
   };
   const title = mode === "interval" ? "Ustaw interwał" : mode === "change" ? "Potwierdź wymianę oleju" : "Historia wymian oleju";
-  return <dialog ref={dialog} className="service-dialog" aria-labelledby="service-dialog-title" onKeyDown={trapDialogFocus} onCancel={event => { if (busy) event.preventDefault(); else onClose(); }}>
-    <h2 id="service-dialog-title">{title}</h2><p>{item.name}{item.license_plate ? ` · ${item.license_plate}` : ""}</p>
+  return <Dialog ref={dialog} className="service-dialog" aria-labelledby="service-dialog-title" onKeyDown={trapDialogFocus} onCancel={event => { if (busy) event.preventDefault(); else onClose(); }}>
+    <DialogHeader id="service-dialog-title" title={title} disabled={busy} onClose={onClose} />
+    <p>{item.name}{item.license_plate ? ` · ${item.license_plate}` : ""}</p>
     {error && <p role="alert"><ErrorText message={error} /></p>}
     {mode === "history" ? <>
       {!history && !error && <p role="status">Pobieranie historii…</p>}
@@ -95,5 +97,5 @@ export function ServiceDialog({ item, mode, onClose, onSaved }: { item: OilServi
       {conflict && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void reload()}>Odczytaj aktualny stan i zachowaj szkic</button>}
       <div className="service-actions"><button className="button button-primary" type="submit" disabled={busy || conflict}>{busy ? "Zapisywanie…" : "Zapisz serwis"}</button><button type="button" className="button button-secondary" disabled={busy} onClick={onClose}>Anuluj</button></div>
     </form>}
-  </dialog>;
+  </Dialog>;
 }

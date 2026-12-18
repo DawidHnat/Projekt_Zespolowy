@@ -23,7 +23,13 @@ import { FuelCardPreview } from "./FuelCardPreview";
 import { FuelCardDialog } from "./FuelCardDialog";
 import "./fuel-register.css";
 
-export function FuelCardsPage() {
+export function FuelCardsPage({
+  requestedCardId,
+  onCardRequestHandled,
+}: {
+  requestedCardId: string | null;
+  onCardRequestHandled: () => void;
+}) {
   const { user } = useAuth();
   const canEdit = user?.role === "admin" || user?.role === "editor";
   const layout = useFuelLayout(user?.id);
@@ -53,6 +59,13 @@ export function FuelCardsPage() {
   } | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const refresh = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!requestedCardId) return;
+    opener.current = null;
+    setSaved(false);
+    setDialog({ identity: requestedCardId, mode: "detail" });
+    onCardRequestHandled();
+  }, [requestedCardId, onCardRequestHandled]);
   useEffect(() => {
     const query = search.trim();
     if (query === q) return;

@@ -800,6 +800,14 @@ między stronami. Zmiany zapisują się automatycznie na koncie. Pozostałe sort
 zachowują własny porządek. Podczas edycji rozmiarów zmiana kolejności jest wyłączona.
 Błąd lub konflikt zapisu jest widoczny przez wspólny `AccountPreferenceNotice`.
 
+## Wyniki wyszukiwania kart — SCRUM-223
+
+Wyszukiwarka w nagłówku pokazuje nazwę karty, operatora i zamaskowaną
+końcówkę lub informację o jej braku. Przy identycznych opisach dodaje
+skrót ID rekordu. Kliknięcie i Enter otwierają istniejące okno szczegółów
+w rejestrze, także dla karty spoza aktualnej strony listy. Wynik wyszukiwania
+nie zawiera PIN-u ani identyfikatora wpisanego przez użytkownika.
+
 ## Rejestr kart paliwowych — SCRUM-193
 
 Osobna sekcja nawigacji używa `WidgetFrame`, `ListPagination`, `DatePicker`
@@ -869,3 +877,17 @@ nad listą. Pozostałe filtry są w natywnym `details` z etykietą „Filtry dod
 i licznikiem aktywnych ustawień; zwinięcie nie resetuje filtrów. Panel używa
 `--surface`, `--border` i `--radius-card`. Historia przypisań nie pokazuje
 poprzedniej strony po nieudanym odczycie kolejnej.
+
+## Zamykanie okien i przegląd pojazdu — SCRUM-222
+
+Wspólny komponent `Dialog` używa natywnego okna modalnego. Nagłówek
+z przyciskiem zamknięcia pozostaje widoczny podczas przewijania.
+Kliknięcie lub stuknięcie rozpoczęte i zakończone na tle przechodzi
+przez obsługę Escape, łącznie z blokadami zapisu i ochroną szkicu.
+Przeciągnięcie z wnętrza okna i kliknięcie jego marginesu pozostawiają je otwarte.
+
+Na karcie pojazdu przewija się treść aktywnej zakładki. W „Przeglądzie”
+terminy badania i OC oraz liczby skanów są widoczne od razu. Każdy termin
+rozwija osobną listę plików. Podsumowanie kosztów pozostaje widoczne przy
+zwinięciu miesięcy. Każdy wpis serwisowy ma rozwijane szczegóły z dokumentami
+i dostępnymi dla danej roli działaniami.
