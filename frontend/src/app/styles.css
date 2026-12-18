@@ -361,7 +361,7 @@ svg {
   white-space: nowrap;
 }
 /* Shared selection treatment for tabs and display switches in both themes. */
-:is(.ledger-mode, .vehicle-details-tabs, .driver-profile-tabs) button[role="tab"][aria-selected="true"],
+:is(.ledger-mode, .vehicle-details-tabs) button[role="tab"][aria-selected="true"],
 .driver-actions button.segment[aria-pressed="true"] {
   background: var(--selection-fill);
   color: var(--selection-text);

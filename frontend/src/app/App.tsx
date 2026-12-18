@@ -253,7 +253,7 @@ export function App() {
                 />
               </label>
             ) : compactHeading ? (
-              <h1 className="topbar-section">
+              <h1 key={section} className="topbar-section">
                 <SectionIcon size={20} aria-hidden="true" />
                 {current.title}
               </h1>
@@ -323,7 +323,7 @@ export function App() {
           {!compactHeading && <div
             className={`page-heading ${section === "vehicles" ? "vehicles-page-heading" : ""}`}
           >
-            <div className="page-heading-copy">
+            <div key={section} className="page-heading-copy">
               <span className="eyebrow">
                 FLEET-FLOW / {current.title.toLocaleUpperCase("pl")}
               </span>

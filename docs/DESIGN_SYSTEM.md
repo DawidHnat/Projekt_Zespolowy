@@ -51,12 +51,16 @@ awaria źródła ma osobne objaśnienie. Nie jest to analityka czasu jazdy za ok
 ## Ruch i zmiana strony listy — SCRUM-225
 
 Wspólne reguły w `app/motion.css` działają przy `prefers-reduced-motion: no-preference`.
-Pojawienie się listy wyboru lub treści zakładki trwa 140 ms (`--motion-quick`).
-Okna, listy i panele zachowują pełny kontrast tekstu od pierwszej klatki.
-Przy wejściu panel przesuwa się o 2 px, a lista wyboru o 4 px.
-Otwarcie okna trwa 180 ms (`--motion-enter`) i przesuwa je o 6 px. Zamknięcie,
-Escape i zmiana fokusu działają od razu. Tekst i tło wybranej zakładki zmieniają
-się razem. Strzałka listy wskazuje jej stan również przy ograniczonym ruchu.
+Lista wyboru przesuwa się o 7 px w 140 ms (`--motion-quick`). Okna, listy
+i panele zachowują pełne krycie tekstu od pierwszej klatki. Otwarcie okna
+trwa 240 ms (`--motion-enter`). Okno przesuwa się o 16 px i rośnie z 98,5%
+do pełnego rozmiaru. Nagłówek sekcji i zawartość zakładki pojazdu przesuwają
+się o 8 px. Zamknięcie, Escape i zmiana fokusu działają od razu.
+
+W profilu kierowcy podświetlenie przesuwa się między dwiema zakładkami.
+Treść wchodzi z odpowiedniej strony o 14 px. Status jest widoczny przy
+identyfikatorze, a pola kontaktowe łączy wspólne tło. Przy ograniczonym
+ruchu podświetlenie i ikony od razu pokazują stan docelowy.
 Odświeżanie wartości wewnątrz panelu nie uruchamia ponownie animacji.
 W kartotece pojazdu i profilu kierowcy wysokość okna zależy od dostępnego
 miejsca, dzięki czemu zakładki pozostają na miejscu podczas pobierania danych.

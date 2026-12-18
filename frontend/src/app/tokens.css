@@ -3,7 +3,7 @@
   --sidebar-width: 230px;
   --radius-card: 12px;
   --motion-quick: 140ms;
-  --motion-enter: 180ms;
+  --motion-enter: 240ms;
   --motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
   --background: #f3f7fb;
   --sidebar: #fcfdff;

@@ -9,13 +9,20 @@
   }
   /* Keep text opaque even when a panel opens inside an entering dialog. */
   @keyframes ff-dialog {
-    from { translate: 0 6px; }
+    from { translate: 0 16px; scale: 0.985; }
   }
   @keyframes ff-dropdown {
-    from { translate: 0 -4px; }
+    from { translate: 0 -7px; }
   }
   @keyframes ff-reveal {
-    from { translate: 0 2px; }
+    from { translate: 0 8px; }
+  }
+  @keyframes ff-choose {
+    from { scale: 0.82; }
+    60% { scale: 1.1; }
+  }
+  @keyframes ff-profile-panel {
+    from { translate: var(--panel-entry) 0; }
   }
 
   /* Only the opening is animated. Native close and focus return are immediate. */
@@ -46,14 +53,29 @@
     scale: 0.9;
   }
 
+  .nav-item.active > svg {
+    animation: ff-choose var(--motion-enter) var(--motion-ease);
+  }
+  .driver-profile-tabs::before {
+    transition: translate var(--motion-enter) var(--motion-ease);
+  }
+  .driver-panel-content > [role="tabpanel"]:not([hidden]) {
+    --panel-entry: -14px;
+    animation: ff-profile-panel var(--motion-enter) var(--motion-ease);
+  }
+  .driver-details-dialog[data-mode="assignments"] [role="tabpanel"]:not([hidden]) {
+    --panel-entry: 14px;
+  }
+
   /* Animate stable containers, never individual rows or incoming live values. */
+  .page-heading-copy,
+  h1.topbar-section,
   .vehicle-details-content:not([hidden]),
-  .driver-panel-content > [role="tabpanel"]:not([hidden]),
   .mileage-filters,
   .ff-calendar.open,
   .latest-trips,
   :is(.service-details, .usage-definitions, .deadline-guide, .deadline-customize,
       .deadline-more, .fuel-filter-details, .trip-import)[open] > :not(summary) {
-    animation: ff-reveal var(--motion-quick) var(--motion-ease);
+    animation: ff-reveal var(--motion-enter) var(--motion-ease);
   }
 }
