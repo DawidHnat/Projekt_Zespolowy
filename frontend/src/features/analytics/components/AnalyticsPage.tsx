@@ -9,6 +9,7 @@ import { VehiclePicker } from "../../fleet/components/VehiclePicker";
 import { previousDay, warsawDay } from "../../trips/model/trip-day";
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { withErrorReference } from "../../../shared/api/error-reference";
+import { FleetReportSection } from "./FleetReportSection";
 
 type Selection = { id: string; name: string };
 type Sort = "name" | "distance_km" | "trip_count" | "active_days";
@@ -153,5 +154,7 @@ export function AnalyticsPage() {
         </details>
       </section>
     )}
+
+    <FleetReportSection />
   </div>;
 }
