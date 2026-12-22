@@ -1,4 +1,7 @@
+import email.policy
+import json
 from datetime import UTC, datetime, timedelta
+from email.parser import BytesParser
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -13,7 +16,7 @@ from app.core.models import Vehicle
 from app.modules.auth.models import User
 from app.modules.auth.service import administrator, aware, check_origin, current_user, editor
 from app.modules.fleet.sync import account_key
-from app.modules.fuel_cards import vault
+from app.modules.fuel_cards import purchase_import, purchase_parser, vault
 from app.modules.fuel_cards.models import CardAssignment, CardAudit, FuelCard, FuelPurchase
 from app.modules.fuel_cards.schemas import CardCreate, CardUpdate, PinWrite, Versioned
 from app.modules.fuel_cards.service import (
@@ -342,3 +345,152 @@ def reveal_pin(card_id: UUID, request: Request, session: SessionDep, user: UserD
     audit(session, card, user, "pin_revealed")
     session.commit()
     return {"pin": value}
+
+
+_CONFLICT_IMPORT_CODES = {
+    "UNRESOLVED_IMPORT",
+    "PREVIEW_CHANGED",
+    "MAPPING_CARD_MISMATCH",
+    "MAPPING_OUTSIDE_SOURCE",
+    "UNKNOWN_MAPPING_GROUP",
+}
+
+
+def _parse_mapping_form(raw: str | None) -> dict[str, str | None]:
+    if not raw or not raw.strip():
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise ApiError(422, "INVALID_MAPPING", "Nieprawidłowy format mapowania JSON") from exc
+    if not isinstance(parsed, dict):
+        raise ApiError(422, "INVALID_MAPPING", "Mapowanie musi być obiektem JSON")
+    out: dict[str, str | None] = {}
+    for key, value in parsed.items():
+        if not isinstance(key, str) or (value is not None and not isinstance(value, str)):
+            raise ApiError(422, "INVALID_MAPPING", "Nieprawidłowe wartości w mapowaniu")
+        out[key] = value
+    return out
+
+
+def _raise_import_error(exc: ValueError) -> None:
+    code = str(exc) or "IMPORT_ERROR"
+    if code == "EDITOR_REQUIRED":
+        raise ApiError(403, code, "Wymagane uprawnienia edytora lub administratora") from exc
+    if code in _CONFLICT_IMPORT_CODES:
+        raise ApiError(409, code, f"Konflikt importu: {code}") from exc
+    raise ApiError(422, code, f"Błąd walidacji importu: {code}") from exc
+
+
+def _preview_row_payload(row: dict) -> dict:
+    return {
+        "row": row["row"],
+        "group": row["group"],
+        "occurred_at": row["occurred_at"].isoformat(),
+        "plate": row["plate"],
+        "last_four": row["last_four"],
+        "facts": row["facts"],
+    }
+
+
+_MAX_IMPORT_FIELD_BYTES = 65_536
+
+
+def _parse_bool_field(raw: str | None) -> bool:
+    if not raw:
+        return False
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+async def _read_import_multipart(request: Request) -> tuple[bytes, dict[str, str]]:
+    content_type = request.headers.get("content-type", "")
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if media_type != "multipart/form-data":
+        raise ApiError(422, "VALIDATION_ERROR", "Wymagane żądanie multipart/form-data")
+    stream_cap = purchase_parser.LIMIT + _MAX_IMPORT_FIELD_BYTES + 32_768
+    chunks: list[bytes] = []
+    total = 0
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > stream_cap:
+            raise ApiError(422, "IMPORT_LIMIT", "Plik przekracza dozwolony limit 5 MB")
+        chunks.append(chunk)
+    raw_body = b"".join(chunks)
+    if not raw_body:
+        raise ApiError(422, "IMPORT_LIMIT", "Przesłany plik jest pusty")
+    header_bytes = f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode(
+        "latin-1", errors="ignore"
+    )
+    msg = BytesParser(policy=email.policy.HTTP).parsebytes(header_bytes + raw_body)
+    if not msg.is_multipart():
+        raise ApiError(422, "VALIDATION_ERROR", "Niepoprawne żądanie multipart")
+    fields: dict[str, str] = {}
+    file_payload: bytes | None = None
+    for part in msg.iter_parts():
+        if part.get_content_disposition() != "form-data":
+            continue
+        field_name = part.get_param("name", header="content-disposition")
+        part_filename = part.get_filename()
+        payload = part.get_payload(decode=True) or b""
+        if part_filename is not None or field_name == "file":
+            if file_payload is not None:
+                raise ApiError(422, "VALIDATION_ERROR", "Prześlij pojedynczy plik w żądaniu")
+            file_payload = payload
+        elif isinstance(field_name, str) and len(payload) <= _MAX_IMPORT_FIELD_BYTES:
+            fields[field_name] = payload.decode("utf-8", errors="replace").strip()
+    if file_payload is None or len(file_payload) == 0:
+        raise ApiError(422, "IMPORT_LIMIT", "Brak pliku w żądaniu")
+    if len(file_payload) > purchase_parser.LIMIT:
+        raise ApiError(422, "IMPORT_LIMIT", "Plik przekracza dozwolony limit 5 MB")
+    return file_payload, fields
+
+
+@router.post("/purchases/import/preview", dependencies=[Depends(check_origin)])
+async def preview_fuel_purchases_import(
+    request: Request,
+    session: SessionDep,
+    _: EditorDep,
+):
+    content, fields = await _read_import_multipart(request)
+    operator = fields.get("operator", "").upper()
+    if operator not in {"MOL", "ORLEN"}:
+        raise ApiError(422, "INVALID_OPERATOR", "Obsługiwani operatorzy to MOL oraz ORLEN")
+    orlen_pln_gross = _parse_bool_field(fields.get("orlen_pln_gross"))
+    parsed_mapping = _parse_mapping_form(fields.get("mapping"))
+    try:
+        rows = purchase_parser.parse(content, operator, orlen_pln_gross=orlen_pln_gross)
+        result = purchase_import.plan(session, source(request), rows, parsed_mapping)
+    except ValueError as exc:
+        _raise_import_error(exc)
+    return {
+        "operator": operator,
+        "summary": result["summary"],
+        "groups": result["groups"],
+        "plan_sha256": result["plan_sha256"],
+        "preview_rows": [_preview_row_payload(r) for r in rows[:50]],
+    }
+
+
+@router.post("/purchases/import/commit", status_code=201, dependencies=[Depends(check_origin)])
+async def commit_fuel_purchases_import(
+    request: Request,
+    session: SessionDep,
+    user: EditorDep,
+):
+    content, fields = await _read_import_multipart(request)
+    operator = fields.get("operator", "").upper()
+    if operator not in {"MOL", "ORLEN"}:
+        raise ApiError(422, "INVALID_OPERATOR", "Obsługiwani operatorzy to MOL oraz ORLEN")
+    expected_plan_sha256 = fields.get("expected_plan_sha256", "")
+    orlen_pln_gross = _parse_bool_field(fields.get("orlen_pln_gross"))
+    parsed_mapping = _parse_mapping_form(fields.get("mapping"))
+    try:
+        rows = purchase_parser.parse(content, operator, orlen_pln_gross=orlen_pln_gross)
+        summary = purchase_import.commit(
+            session, source(request), rows, parsed_mapping, user, expected_plan_sha256
+        )
+    except ValueError as exc:
+        session.rollback()
+        _raise_import_error(exc)
+    session.commit()
+    return {"operator": operator, "summary": summary}
