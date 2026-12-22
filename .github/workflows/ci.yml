@@ -211,7 +211,10 @@ jobs:
           "$RUNNER_TEMP/app-env/bin/python" -m pip install -r .github/security/requirements-bootstrap.txt
           "$RUNNER_TEMP/app-env/bin/python" -m pip install -r backend/requirements-dev.txt
           python -m pip install -r .github/security/requirements.txt
-          pip-audit --path "$RUNNER_TEMP/app-env/lib/python3.13/site-packages"
+          # Temporary exception: CVE-2026-137940 affects Pillow <= 13.1.0 (13.0.0 is latest on PyPI)
+          # and only impacts ImageMath division/modulo on crafted TIFFs; Fleet-Flow does not use
+          # ImageMath and rejects TIFF uploads. Remove once a patched Pillow release is published.
+          pip-audit --path "$RUNNER_TEMP/app-env/lib/python3.13/site-packages" --ignore-vuln CVE-2026-137940
       - run: npm ci --ignore-scripts && npm audit --audit-level=high
         working-directory: frontend
 
