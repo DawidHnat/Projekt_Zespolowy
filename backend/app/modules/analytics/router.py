@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import Response
 from sqlalchemy import and_, delete, func, select
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,12 @@ from app.modules.analytics.deadlines import (
     sync_source_cases,
 )
 from app.modules.analytics.models import Alert, AlertReceipt, Rule
+from app.modules.analytics.reports import (
+    ReportSort,
+    SortOrder,
+    build_fleet_report,
+    export_fleet_report_csv,
+)
 from app.modules.analytics.schemas import ReceiptBody, RuleCreate, RuleUpdate
 from app.modules.analytics.service import (
     evaluate_distance_rules,
@@ -269,3 +276,66 @@ def deadline_receipt(
     result = set_receipt(session, source_key(request), case_id, body.read, user, now_utc())
     session.commit()
     return result
+
+
+@router.get("/reports/fleet")
+def fleet_report(
+    request: Request,
+    session: SessionDep,
+    _: UserDep,
+    from_day: date,
+    through: date,
+    vehicle_id: UUID | None = None,
+    driver_id: UUID | None = None,
+    sort: ReportSort = "distance_km",
+    order: SortOrder = "desc",
+    page: Page = 1,
+    page_size: PageSize = 25,
+):
+    """SCRUM-50: Filterable, sortable and paginated fleet report over persisted history."""
+    return build_fleet_report(
+        session,
+        source_key(request),
+        from_day,
+        through,
+        vehicle_id=vehicle_id,
+        driver_id=driver_id,
+        sort=sort,
+        order=order,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/reports/fleet/export.csv")
+def fleet_report_export_csv(
+    request: Request,
+    session: SessionDep,
+    _: UserDep,
+    from_day: date,
+    through: date,
+    vehicle_id: UUID | None = None,
+    driver_id: UUID | None = None,
+    sort: ReportSort = "distance_km",
+    order: SortOrder = "desc",
+):
+    """SCRUM-50: Export full filtered fleet report as UTF-8 BOM CSV with formula protection."""
+    payload = export_fleet_report_csv(
+        session,
+        source_key(request),
+        from_day,
+        through,
+        vehicle_id=vehicle_id,
+        driver_id=driver_id,
+        sort=sort,
+        order=order,
+    )
+    filename = f"raport-floty-{from_day.isoformat()}_{through.isoformat()}.csv"
+    return Response(
+        content=payload,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+        },
+    )
