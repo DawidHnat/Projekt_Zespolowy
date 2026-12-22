@@ -77,7 +77,7 @@ export function FleetReportSection() {
   });
 
   return (
-    <section aria-label="Raport floty i eksport CSV" className="usage-results widget">
+    <section aria-label="Raport floty i eksport CSV" className="fleet-report-section widget">
       <header className="usage-heading">
         <h2>Raport floty (zakres dat i eksport CSV)</h2>
         <a
