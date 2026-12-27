@@ -163,3 +163,23 @@ reguł oraz dowód czerwonego wymaganego checka na kontrolnym niescalanym PR.
 Finalny odbiór wymaga także niezależnego review/QA, zielonego CI na bieżącym SHA,
 dowodów każdej klasy negatywnej i odbioru zmiany bazy obrazu. Późniejsze 107/108
 muszą wejść w tę samą wymaganą kontrolę; ten PR nie udaje ich implementacji.
+
+## SCRUM-228 — poprawka Pillow, 27.12.2026
+
+W PR #328 i #329 audyt zgłosił [CVE-2026-137940](https://github.com/python-pillow/Pillow/security/advisories/GHSA-rr9w-vmjp-9cg9)
+w Pillow 13.0.0. Do czasu publikacji 13.1.0 w PyPI przypinamy
+[commit autorów Pillow](https://github.com/python-pillow/Pillow/commit/f13ad25bfce3c3d21ab02f1a22d624ca88a5f6e9)
+zawierający [poprawkę](https://github.com/python-pillow/Pillow/pull/10641).
+Pip weryfikuje sumę SHA-256 archiwum przed kompilacją. Narzędzia kompilacji
+są usuwane z obrazu. CI sprawdza JPEG, PNG i WebP w gotowym obrazie.
+
+PyPI nie ma wpisu dla wersji 13.1.0.dev0 i raportuje ją jako pominiętą.
+Dlatego po dotychczasowym audycie uruchamiamy także pip-audit dla całego
+środowiska z bazą OSV w trybie ścisłym. Audyt operuje na numerach wersji.
+Poprawkę w konkretnej rewizji potwierdza [historia upstream](https://github.com/python-pillow/Pillow/compare/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08...f13ad25bfce3c3d21ab02f1a22d624ca88a5f6e9).
+Nie wykluczamy żadnego CVE.
+
+Po publikacji stabilnej wersji z kołami dla obsługiwanych platform należy
+przypiąć ją w `backend/requirements.txt`, usunąć tymczasowe zależności
+kompilacji z obrazu i workflow, zaktualizować instrukcję instalacji
+i powtórzyć audyty oraz testy przesyłania obrazów.

@@ -8,7 +8,8 @@ psycopg[binary]==3.3.9
 alembic==1.20.1
 pwdlib[argon2]==0.4.2
 email-validator==2.4.0
-pillow==13.0.0
+# SCRUM-228: upstream fix for CVE-2026-137940 until 13.1.0 is on PyPI.
+pillow @ https://github.com/python-pillow/Pillow/archive/f13ad25bfce3c3d21ab02f1a22d624ca88a5f6e9.tar.gz#sha256=6be03b0f71c5ade0d8c8781fc6ce5ab961f448bcf12795e82aeb029be2de5608
 pypdf==7.3.0
 openpyxl==3.1.5
 xlrd==2.0.2
