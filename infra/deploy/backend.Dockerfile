@@ -4,7 +4,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app/backend
 COPY backend/requirements.txt ./requirements.txt
 RUN apk upgrade --no-cache \
+    && apk add --no-cache libjpeg-turbo zlib libwebp libwebpdemux libwebpmux \
+    && apk add --no-cache --virtual .pillow-build build-base libjpeg-turbo-dev zlib-dev libwebp-dev \
     && pip install --no-cache-dir -r requirements.txt \
+    && apk del .pillow-build \
     && python -m pip uninstall -y pip \
     && adduser -D -u 10001 app
 COPY backend/ ./
