@@ -1,6 +1,6 @@
 import { Dialog } from "../../../shared/components/Dialog";
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { api, ApiError } from "../../../shared/api/client";
 import { DriverPicker } from "../../drivers/components/DriverPicker";
@@ -80,12 +80,10 @@ export function VehicleCreateDialog({
     leasing: ["leasing_company", "leasing_contract_no", "leasing_end_on"],
     technical: ["gross_weight_kg", "passenger_seats", "vehicle_length_m", "required_category_override", "tows_heavy_trailer"],
   };
+  const pendingFocus = useRef<string | null>(null);
   const revealErrors = (errors: Record<string, string>) => {
+    pendingFocus.current = Object.keys(errors)[0] ?? null;
     setExpanded(current => ({ ...current, ...Object.fromEntries(Object.entries(groups).filter(([, keys]) => keys.some(key => errors[key])).map(([key]) => [key, true])) }));
-    requestAnimationFrame(() => {
-      const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? document.getElementById(`${id}-${Object.keys(errors)[0]}`);
-      target?.focus();
-    });
   };
   const [draft, setDraft] = useState<ManualDraft>(emptyDraft);
   const [driverName, setDriverName] = useState("");
@@ -93,6 +91,16 @@ export function VehicleCreateDialog({
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [sourceConflict, setSourceConflict] = useState(false);
+
+  // Once per failed submit, after sections expand and before the user can focus another field.
+  useLayoutEffect(() => {
+    const key = pendingFocus.current;
+    pendingFocus.current = null;
+    if (!key || !open) return;
+    const target = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      ?? document.getElementById(`${id}-${key}`);
+    target?.focus();
+  }, [fieldErrors, id, open]);
 
   const dirty = Object.entries(draft).some(([key, v]) =>
     key === "tows_heavy_trailer" ? Boolean(v) : String(v).trim().length > 0,

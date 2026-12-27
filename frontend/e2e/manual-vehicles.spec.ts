@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
+import { pauseBrowserClock } from "./fixtures/browser-clock";
 
 function resetDatabase() {
   execFileSync(process.env.E2E_PYTHON || "python3", ["tests/e2e_server.py", "reset-case"], {
@@ -29,16 +30,26 @@ test("SCRUM-85: editor adds manual vehicle without WEBFLEET GPS, validates field
   const dialog = page.getByRole("dialog", { name: "Dodaj pojazd bez lokalizatora" });
   await expect(dialog).toBeVisible();
 
-  // Trigger inline field validation errors.
+  // Delay the next frame to expose a late validation focus stealing the next fill.
+  await pauseBrowserClock(page);
   await dialog.getByRole("button", { name: "Utwórz pojazd" }).click();
   await expect(dialog.getByText("Podaj nazwę pojazdu.")).toBeVisible();
   await expect(dialog.getByText("Podaj numer rejestracyjny.")).toBeVisible();
 
-  await dialog.getByLabel("Nazwa pojazdu").fill("Toyota Corolla Ręczna");
+  const name = dialog.getByLabel("Nazwa pojazdu", { exact: true });
+  const fuel = dialog.getByLabel("Paliwo", { exact: true });
+  await expect(name).toBeFocused();
+  await name.fill("Toyota Corolla Ręczna");
   await dialog.getByLabel("Numer rejestracyjny").fill("GD 850MN");
   await dialog.getByLabel("Marka").fill("Toyota");
   await dialog.getByLabel("Model").fill("Corolla");
-  await dialog.getByLabel("Paliwo").fill("hybryda");
+  await fuel.focus();
+  await page.clock.runFor(32);
+  await expect(fuel).toBeFocused();
+  await page.clock.resume();
+  await fuel.fill("hybryda");
+  await expect(name).toHaveValue("Toyota Corolla Ręczna");
+  await expect(fuel).toHaveValue("hybryda");
   await dialog.locator("summary").filter({ hasText: "Leasing" }).click();
   await dialog.locator("summary").filter({ hasText: "Terminy i przebieg" }).click();
   await dialog.locator("summary").filter({ hasText: "Parametry i prawo jazdy" }).click();
@@ -63,11 +74,11 @@ test("SCRUM-85: editor adds manual vehicle without WEBFLEET GPS, validates field
   await dialog.getByRole("button", { name: "Utwórz pojazd" }).click();
 
   // Details dialog opens automatically with saved manual card data and no fake GPS.
-  const details = page.getByRole("dialog", { name: "Toyota Corolla Ręczna" });
+  const details = page.getByRole("dialog", { name: "Toyota Corolla Ręczna", exact: true });
   await expect(details).toBeVisible();
   await expect(details.getByText("Ręczny (bez lokalizatora WEBFLEET)")).toBeVisible();
   await expect(details.getByText("EFL Leasing")).toBeVisible();
-  await expect(details.getByText("hybryda")).toBeVisible();
+  await expect(details.getByText("hybryda", { exact: true })).toBeVisible();
   await details.getByRole("button", { name: "Zamknij szczegóły pojazdu" }).click();
 
   // Reopen from tile to verify persistence and absence of fake GPS.
