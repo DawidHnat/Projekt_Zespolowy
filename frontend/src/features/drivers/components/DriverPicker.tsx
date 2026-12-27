@@ -12,7 +12,8 @@ export type DriverSelection = { id: string; name: string; inactive?: boolean };
  * Searchable, paged choice of an active driver. The current selection stays visible even
  * when the person is inactive or on another page; it changes only on an explicit choice.
  */
-export function DriverPicker({ label, selected, onSelect, disabled, emptyLabel = "Brak kierowcy" }: {
+export function DriverPicker({ label, selected, onSelect, disabled, emptyLabel = "Brak kierowcy", initiallyOpen = false }: {
+  initiallyOpen?: boolean;
   label: string;
   selected: DriverSelection | null;
   onSelect: (value: DriverSelection | null) => void;
@@ -51,6 +52,12 @@ export function DriverPicker({ label, selected, onSelect, disabled, emptyLabel =
     }, 250);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [open, q, page, pageSize, revision]);
+
+  useEffect(() => {
+    if (!initiallyOpen || !disclosure.current) return;
+    disclosure.current.open = true;
+    disclosure.current.querySelector<HTMLInputElement>("input[type=search]")?.focus();
+  }, [initiallyOpen]);
 
   const close = () => {
     if (!disclosure.current) return;

@@ -65,10 +65,10 @@ test("mileage shows the persisted period sum and recalculates missing purposes a
     await expect(summary.locator(".mileage-stats").getByText("12,345 km", { exact: true })).toBeVisible();
     const missing = summary.locator("dl > div").filter({ hasText: /^Brak celu/ }).locator("dd");
     await expect(missing).toHaveText("1");
-    const entry = summary.getByRole("list", { name: "Przejazdy w ewidencji" }).getByRole("button");
-    await entry.click();
+    const entry = summary.getByRole("list", { name: "Przejazdy w ewidencji" }).getByRole("listitem");
+    await entry.getByRole("button", { name: /^Edytuj: Cel przejazdu/ }).click();
     await summary.getByLabel(/Cel przejazdu/).fill("Ewidencja E2E");
-    await summary.getByRole("button", { name: "Zapisz cel i opis" }).click();
+    await summary.getByRole("button", { name: "Zapisz zmiany" }).click();
     await expect(missing).toHaveText("0");
     await expect(entry).toContainText("Ewidencja E2E");
     await expect(summary.locator(".mileage-stats").getByText("12,345 km", { exact: true })).toBeVisible();
