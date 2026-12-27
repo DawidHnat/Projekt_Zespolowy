@@ -65,6 +65,7 @@ def test_usage_metrics_are_scoped_by_vehicle_and_local_start_day(logged_in):
     assert b["distance_km"] == 1.001 and b["active_days"] == 1 and b["trip_count"] == 1
     assert unknown["distance_km"] is None and unknown["active_days"] is None
     assert data["summary"] == {
+        "fuel": None,
         "distance_km": 13.007,
         "trip_count": 4,
         "active_days": 2,

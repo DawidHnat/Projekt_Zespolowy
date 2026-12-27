@@ -17,6 +17,7 @@ export function VehiclePicker({
   searchLabel = "Szukaj pojazdu",
   paginationLabel = "Wybór pojazdu",
   compact = false,
+  showPlate = false,
 }: {
   selected: Selection | null;
   onSelect: (value: Selection) => void;
@@ -25,6 +26,7 @@ export function VehiclePicker({
   searchLabel?: string;
   paginationLabel?: string;
   compact?: boolean;
+  showPlate?: boolean;
 }) {
   const group = useId();
   const disclosure = useRef<HTMLDetailsElement>(null);
@@ -115,7 +117,8 @@ export function VehiclePicker({
                     name={group}
                     checked={selected?.id === vehicle.id}
                     onChange={() => {
-                      onSelect({ id: vehicle.id, name: vehicleLabel(vehicle).primary });
+                      const { primary, secondary } = vehicleLabel(vehicle);
+                      onSelect({ id: vehicle.id, name: showPlate && secondary ? `${primary} · ${secondary}` : primary });
                       if (disclosure.current) {
                         disclosure.current.open = false;
                         disclosure.current.querySelector("summary")?.focus();
@@ -157,6 +160,7 @@ export function VehiclePicker({
     <legend>{legend}</legend>
     {compact ? <details ref={disclosure} onKeyDown={event => {
       if (event.key === "Escape" && disclosure.current?.open) {
+        event.preventDefault();
         event.stopPropagation();
         disclosure.current.open = false;
         disclosure.current.querySelector("summary")?.focus();

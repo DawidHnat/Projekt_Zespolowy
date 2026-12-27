@@ -142,6 +142,7 @@ def list_cards(
     profile,
     page,
     page_size,
+    include_order=False,
 ):
     query = base_query(source)
     if q:
@@ -199,7 +200,18 @@ def list_cards(
     rows = session.execute(
         query.order_by(*order, FuelCard.id).offset((page - 1) * page_size).limit(page_size)
     )
+    # The editor needs the slots outside this page/filter too. One extra ID
+    # signals that the preference limit would be exceeded.
+    order_ids = []
+    if include_order:
+        order_ids = session.scalars(
+            select(FuelCard.id)
+            .where(FuelCard.source_account == source)
+            .order_by(*order, FuelCard.id)
+            .limit(1001)
+        ).all()
     return {
+        "order_ids": [str(uid) for uid in order_ids],
         "items": [card_payload(*row) for row in rows],
         "total": total,
         "page": page,

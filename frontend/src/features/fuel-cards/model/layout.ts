@@ -51,3 +51,21 @@ export function validFuelLayout(value: unknown): value is FuelLayout {
     );
   });
 }
+
+// Replace only the slots on this page so hidden cards keep their positions.
+export function moveFuelCard(
+  order: string[],
+  visible: string[],
+  from: string,
+  to: string,
+) {
+  const ids = [...visible];
+  const start = ids.indexOf(from);
+  const end = ids.indexOf(to);
+  if (start < 0 || end < 0 || start === end) return order;
+  ids.splice(start, 1);
+  ids.splice(end, 0, from);
+  const slots = new Set(visible);
+  let index = 0;
+  return order.map((id) => (slots.has(id) ? ids[index++] : id));
+}

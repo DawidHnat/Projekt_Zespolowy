@@ -6,6 +6,7 @@ from sqlalchemy import case, func, select
 
 from app.core.errors import ApiError
 from app.core.models import Vehicle
+from app.modules.fuel_cards.models import CardAssignment, FuelCard, FuelPurchase
 from app.modules.trips.models import Trip
 from app.modules.trips.service import WARSAW, calendar_window, polish_day, report_coverages
 
@@ -27,6 +28,65 @@ def totals(rows, *, complete):
         "trip_count": trip_count if rows or complete else None,
         "active_days": len({row.day for row in rows}) if rows or complete else None,
         "missing_distance": trip_count - known_distances,
+    }
+
+
+def fuel_purchases(session, source, ids, lower, upper):
+    # Assignments are half-open. Neither today's vehicle nor today's card kind
+    # can tell us who held the card when a historical purchase took place.
+    rows = session.execute(
+        select(
+            CardAssignment.vehicle_id,
+            FuelPurchase.card_id,
+            FuelPurchase.occurred_at,
+            FuelPurchase.facts,
+        )
+        .join_from(FuelPurchase, FuelCard, FuelPurchase.card_id == FuelCard.id)
+        .join(CardAssignment, CardAssignment.card_id == FuelCard.id)
+        .where(
+            FuelCard.source_account == source,
+            FuelPurchase.source_account == source,
+            CardAssignment.vehicle_id.in_(ids),
+            FuelPurchase.occurred_at >= lower,
+            FuelPurchase.occurred_at < upper,
+            FuelPurchase.occurred_at >= CardAssignment.started_at,
+            CardAssignment.ended_at.is_(None)
+            | (FuelPurchase.occurred_at < CardAssignment.ended_at),
+        )
+    )
+    purchases = defaultdict(list)
+    for row in rows:
+        if row.facts["category"] == "fuel" and row.facts["unit"] == "L":
+            purchases[row.vehicle_id].append(row)
+    return purchases
+
+
+def fuel_totals(rows):
+    if not rows:
+        return None
+    stops = set()
+    litres = Decimal()
+    expenses = defaultdict(Decimal)
+    corrections = 0
+    for row in rows:
+        facts = row.facts
+        quantity = Decimal(facts["quantity"])
+        amount = Decimal(facts["amount"])
+        if quantity < 0 or amount < 0:
+            corrections += 1
+        elif quantity > 0:
+            # One receipt can have several fuel lines. The importer keeps no receipt ID.
+            stops.add((row.card_id, row.occurred_at))
+        litres += quantity
+        expenses[facts["currency"], facts["amount_basis"]] += amount
+    return {
+        "refuelings": len(stops),
+        "litres": str(litres),
+        "corrections": corrections,
+        "expenses": [
+            {"currency": currency, "basis": basis, "amount": str(value)}
+            for (currency, basis), value in sorted(expenses.items())
+        ],
     }
 
 
@@ -68,11 +128,13 @@ def period_usage(session, source, vehicle_ids, from_day, through):
     ).all()
     for row in rows:
         by_vehicle[row.vehicle_id].append(row)
+    purchases = fuel_purchases(session, source, ids, lower, upper)
     items = [
         {
             "vehicle_id": str(uid),
             "name": vehicles[uid],
             "coverage": coverage[uid],
+            "fuel": fuel_totals(purchases[uid]),
             **totals(by_vehicle[uid], complete=coverage[uid]["state"] == "complete"),
         }
         for uid in ids
@@ -84,6 +146,7 @@ def period_usage(session, source, vehicle_ids, from_day, through):
         "day_basis": "trip_start_day",
         "items": items,
         "summary": {
+            "fuel": fuel_totals([row for group in purchases.values() for row in group]),
             **totals(rows, complete=complete),
             "coverage_complete": complete and all(item["missing_distance"] == 0 for item in items),
         },

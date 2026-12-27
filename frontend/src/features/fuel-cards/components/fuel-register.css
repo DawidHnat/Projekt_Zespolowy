@@ -3,7 +3,7 @@
   container-type: inline-size;
 }
 .fuel-page .widget-content-inner > .fuel-actions { margin-block: 16px; }
-.fuel-page .widget-content-inner > .fuel-actions > :last-child { margin-left: auto; }
+.fuel-page .widget-content-inner > .fuel-actions > .layout-editor-controls { margin-left: auto; }
 .fuel-page .fuel-advanced {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
@@ -31,11 +31,10 @@
 .fuel-register-list > li > .fuel-actions { margin: 0; }
 @container (max-width: 780px) {
   .fuel-register-list > li { grid-template-columns: 1fr; }
-  .fuel-page .widget-content-inner > .fuel-actions > :last-child { margin-left: 0; }
+  .fuel-page .widget-content-inner > .fuel-actions > .layout-editor-controls { margin-left: 0; }
 }
 .fuel-actions,
-.fuel-controls,
-.fuel-layout-editor {
+.fuel-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -43,10 +42,10 @@
   margin-block: 12px;
 }
 .fuel-controls label,
-.fuel-form label,
+.fuel-fields > label,
+.fuel-attributes > :is(label, div),
 .fuel-pin label,
-.fuel-layout-editor label,
-.fuel-card-controls label {
+.fuel-options label {
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -62,7 +61,8 @@
 .fuel-filter-details > summary { cursor: pointer; font-weight: 600; }
 .fuel-filter-details > .fuel-controls { margin-bottom: 0; }
 .fuel-page :is(input, select),
-.fuel-dialog :is(input, select) {
+.fuel-dialog :is(input:not([type="checkbox"], [type="radio"]), select),
+.fuel-options select {
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -79,6 +79,15 @@
   list-style: none;
   padding: 0;
 }
+@container (max-width: 1060px) {
+  .fuel-register-tiles { grid-template-columns: repeat(min(3, var(--fuel-columns)), minmax(0, 1fr)); }
+}
+@container (max-width: 790px) {
+  .fuel-register-tiles { grid-template-columns: repeat(min(2, var(--fuel-columns)), minmax(0, 1fr)); }
+}
+@container (max-width: 350px) {
+  .fuel-register-tiles { grid-template-columns: 1fr; }
+}
 .fuel-register-list {
   grid-template-columns: 1fr;
 }
@@ -90,42 +99,154 @@
   background: var(--surface);
   overflow-wrap: anywhere;
 }
-.fuel-register-tiles > li[data-size="large"] {
-  grid-column: span var(--fuel-large-span);
+.fuel-register > li[data-size="small"] { padding: 10px 12px; gap: 7px; }
+.fuel-register > li[data-size="small"] .fuel-preview { gap: 5px; padding-bottom: 7px; }
+.fuel-register > li[data-size="small"] h3 { font-size: 14px; }
+.fuel-register > li[data-size="large"] { padding: 22px; gap: 18px; }
+.fuel-register > li[data-size="large"] h3 { font-size: 19px; }
+.fuel-register > li[data-size="large"] .fuel-meta { font-size: 14px; }
+.fuel-register .fuel-actions { position: relative; }
+.fuel-register .fuel-actions[data-editing="true"] > :not(.fuel-drag-handle) { visibility: hidden; }
+.fuel-register .fuel-drag-handle {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: min(100%, 148px);
+  padding-inline: 5px;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  color: var(--text);
+  border: 1px dashed var(--accent);
+  background: var(--accent-soft);
 }
-.fuel-register-tiles > li[data-size="small"] .fuel-preview {
-  padding: 12px;
+.fuel-register > li[data-movable="true"] { cursor: grab; user-select: none; }
+.fuel-register > li.fuel-dragging {
+  position: relative;
+  z-index: 3;
+  pointer-events: none;
+  opacity: .8;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--text) 20%, transparent);
 }
-.fuel-register-tiles > li[data-size="small"] .fuel-preview-number {
-  font-size: 15px;
+.fuel-register .fuel-drag-handle:active { cursor: grabbing; }
+.fuel-register .fuel-drop-target { outline: 2px solid var(--accent); background: var(--surface-hover); }
+.fuel-page .widget-content-inner > .fuel-actions { align-items: center; }
+.fuel-options .dialog-header { margin-inline: 24px; }
+.fuel-options .widget-settings-content { display: grid; gap: 16px; }
+.fuel-options-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.fuel-options p, .fuel-detail p, .fuel-fields p { margin: 0; }
+.fuel-position { position: absolute; clip-path: inset(50%); height: 1px; width: 1px; overflow: hidden; }
+.fuel-confirmation {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 8;
+  margin: 0;
+  border: 1px solid var(--success);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 12px;
+  padding: 12px 16px;
 }
 .fuel-dialog {
-  width: min(700px, calc(100vw - 24px));
+  width: min(748px, calc(100vw - 24px));
+  height: min(662px, calc(100dvh - 24px));
   max-height: calc(100dvh - 24px);
-  overflow: auto;
-  padding: 24px;
+  padding: 0 22px;
   color: var(--text);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-card);
+  overflow-wrap: anywhere;
 }
-.fuel-dialog::backdrop {
-  background: color-mix(in srgb, var(--text) 48%, transparent);
+.fuel-dialog[open] { display: flex; flex-direction: column; }
+.fuel-dialog::backdrop { background: #07152566; backdrop-filter: blur(4px); }
+.fuel-dialog > .dialog-header { margin: 0; flex: none; }
+.fuel-detail, .fuel-fields { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 5px; }
+.fuel-detail h3, .fuel-fields h3 { font-size: 15px; margin: 0; letter-spacing: -.02em; }
+.fuel-identity, .fuel-current {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
 }
-.fuel-dialog h2 {
-  margin-top: 0;
+.fuel-identity-top { display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.fuel-identity-top span { font-size: 12px; font-weight: 600; margin-left: auto; color: var(--muted); }
+.fuel-identity-top [data-state="active"] { color: var(--success); }
+.fuel-identity-top :is([data-state="expired"], [data-state="blocked"]) { color: var(--danger); }
+.fuel-identity h3 { font-size: 19px; margin-block: 10px 14px; }
+.fuel-identity dl { display: grid; margin: 0; gap: 12px; grid-template-columns: 1.4fr 1fr 1fr; }
+.fuel-identity dl > :last-child { grid-column: span 2; }
+.fuel-identity dt, .fuel-detail section > p, .fuel-detail summary, .fuel-help, .fuel-check small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
-.fuel-form {
+.fuel-identity dd { margin: 3px 0 0; font-size: 13px; font-weight: 600; }
+.fuel-detail > section > h3 { margin-bottom: 6px; }
+.fuel-detail ol { margin-block: 6px; padding-left: 18px; }
+.fuel-detail ol li { padding-block: 5px; }
+.fuel-detail ol p { color: var(--muted); font-size: 12px; }
+.fuel-detail details { margin-top: 16px; }
+.fuel-detail summary { cursor: pointer; }
+.fuel-help { display: flex; align-items: center; gap: 6px; }
+.fuel-help svg { flex: none; }
+.fuel-form { display: flex; flex-direction: column; min-height: 0; flex: 1; position: relative; }
+.fuel-fields {
   display: grid;
+  align-content: start;
+  flex: 1;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px 16px;
 }
-.fuel-form > :is(p, fieldset, div, button, .fuel-check) {
-  grid-column: 1 / -1;
+.fuel-fields > :is(p, h3, div, .fuel-check) { grid-column: 1 / -1; }
+.fuel-fields > h3:not(:first-child) { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 3px; }
+.fuel-attributes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+.fuel-fields > label, .fuel-attributes > *, .fuel-options label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
 }
-.fuel-check {
-  display: flex !important;
-  align-items: center;
+.fuel-fields :is(input:not([type="checkbox"], [type="radio"]), select), .fuel-options select {
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 40px;
+  width: 100%;
+  background-color: var(--surface-muted);
+}
+.fuel-attributes .date-picker-trigger { min-height: 40px; }
+.fuel-fields .fuel-check { display: flex; align-items: center; color: var(--text); gap: 8px; }
+.fuel-check input { flex: none; accent-color: var(--accent); }
+.fuel-check small { margin-left: 5px; font-weight: 400; }
+.fuel-assignment { display: flex; gap: 10px; align-items: flex-end; }
+.fuel-assignment fieldset { flex: 1; }
+.fuel-assignment .vehicle-picker-compact details { position: static; }
+.fuel-assignment .vehicle-picker-options {
+  position: absolute;
+  inset: auto 5px 70px;
+  width: auto;
+  height: min(374px, calc(100% - 78px));
+  overflow: auto;
+  padding: 12px;
+}
+@media (min-width: 601px) and (min-height: 690px) {
+  .fuel-assignment .vehicle-picker-options { bottom: 268px; height: 320px; }
+  .fuel-form .fuel-assignment .vehicle-picker-options ul { max-height: 156px; }
+}
+.fuel-assignment .vehicle-picker-options ul { max-height: min(215px, 30dvh); }
+.fuel-assignment .vehicle-picker-options li label { display: flex; }
+.fuel-form .fuel-form-footer {
+  flex: none;
+  margin: 0;
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--border);
+  justify-content: flex-end;
+  gap: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fuel-page :is(.layout-editor-controls[role="group"], .fuel-drag-handle),
+  .fuel-page dialog[open], .fuel-dialog[open], .fuel-dialog .vehicle-picker-compact details[open] > .vehicle-picker-options {
+    animation: ff-fade var(--motion-quick) ease-out;
+  }
 }
 .fuel-pin {
   margin-block: 20px;
@@ -148,24 +269,32 @@
   padding: 12px;
   border-radius: 12px;
 }
-.fuel-card-controls {
-  display: grid;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
 @media (max-width: 600px) {
-  .fuel-page .widget-content-inner,
-  .fuel-dialog {
-    padding: 12px;
-  }
+  .fuel-page .widget-content-inner, .fuel-dialog { padding-inline: 12px; }
+  .fuel-page .widget-content-inner > .fuel-actions { gap: 6px; }
+  .fuel-page .layout-editor-controls .button { padding-inline: 8px; }
+  .fuel-page .fuel-actions > .button, .fuel-detail .fuel-actions > .button { padding-inline: 8px; font-size: 11px; }
+  .fuel-options .dialog-header { margin-inline: 14px; }
+  .fuel-detail .fuel-actions { gap: 6px; }
+  .fuel-identity dl { grid-template-columns: 1fr 1fr; }
+  .fuel-identity dl > :first-child, .fuel-identity dl > :nth-child(4) { grid-column: span 2; }
+  .fuel-fields, .fuel-attributes { gap: 9px; }
+  .fuel-fields { padding-block: 10px; }
+  .fuel-fields > h3:not(:first-child) { padding-top: 8px; }
+  .fuel-fields .fuel-help { font-size: 11px; }
+  .fuel-dialog > .dialog-header { padding-block: 8px; }
+  .fuel-form .fuel-form-footer { padding-block: 8px; }
+  .fuel-fields > label:nth-of-type(-n+2), .fuel-attributes > div { grid-column: 1 / -1; }
+  .fuel-attributes { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .fuel-fields label { align-content: end; }
+  .fuel-assignment .button { padding-inline: 8px; font-size: 11px; }
+  .fuel-check small { display: block; margin: 0; }
+  .fuel-dialog { height: calc(100dvh - 24px); }
   .fuel-controls > label {
     flex: 1 1 100%;
   }
-  .fuel-form {
-    grid-template-columns: 1fr;
-  }
+
 }
-.fuel-purchases { margin-block: 20px; padding-block: 16px; border-block: 1px solid var(--border); display: grid; gap: 12px; }
+.fuel-purchases { margin-block: 16px; padding-block: 14px; border-block: 1px solid var(--border); display: grid; gap: 4px; }
 .fuel-purchase-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .fuel-purchase-list li { padding: 14px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; display: grid; gap: 6px; overflow-wrap: anywhere; }

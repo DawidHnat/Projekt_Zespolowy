@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { CreditCard, Plus, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { CreditCard, Plus, RefreshCw } from "lucide-react";
 import { api } from "../../../shared/api/client";
 import {
   browserPollingEnvironment,
   startPolling,
 } from "../../../shared/api/polling";
 import type {
-  FuelCard,
   FuelCardList,
   FuelOperators,
 } from "../../../shared/api/generated/contracts";
@@ -18,7 +17,9 @@ import { useAuth } from "../../auth/AuthProvider";
 import { useFuelLayout } from "../model/useFuelLayout";
 import { fuelDay, fuelError } from "../model/messages";
 import { kindLabels, statusLabels } from "../model/card-display";
-import type { FuelSize } from "../model/layout";
+import { moveFuelCard } from "../model/layout";
+import { FuelLayoutEditor } from "./FuelLayoutEditor";
+import { FuelCardRow } from "./FuelCardRow";
 import { FuelCardPreview } from "./FuelCardPreview";
 import { FuelCardDialog } from "./FuelCardDialog";
 import "./fuel-register.css";
@@ -41,7 +42,9 @@ export function FuelCardsPage({
   const [assigned, setAssigned] = useState("");
   const [archived, setArchived] = useState("false");
   const [expired, setExpired] = useState("");
-  const [sort, setSort] = useState("newest");
+  const [selectedSort, setSort] = useState<string | null>(null);
+  const sort = selectedSort ?? (layout.savedOrder.length ? "custom" : "newest");
+  const [position, setPosition] = useState("");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(25);
   const [data, setData] = useState<FuelCardList | null>(null);
@@ -53,6 +56,14 @@ export function FuelCardsPage({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!saved) return;
+    const timeout = setTimeout(() => setSaved(false), 3000);
+    return () => clearTimeout(timeout);
+  }, [saved]);
+  useEffect(() => {
+    if (!layout.editing) setPosition("");
+  }, [layout.editing]);
   const [dialog, setDialog] = useState<{
     identity: string | null;
     mode: "new" | "edit" | "detail";
@@ -80,11 +91,12 @@ export function FuelCardsPage({
       const target = opener.current?.isConnected
         ? opener.current
         : refresh.current;
-      target?.focus();
+      target?.focus({ preventScroll: true });
     }
   }, [dialog]);
+  const layoutReady = layout.loaded || !!layout.error;
   useEffect(() => {
-    setData(null);
+    if (!layoutReady) return;
     setError(null);
     const polling = startPolling(
       async (signal) => {
@@ -96,6 +108,7 @@ export function FuelCardsPage({
           page: String(page),
           page_size: String(size),
           profile: layout.profile,
+          include_order: String(layout.editing),
         });
         for (const [key, value] of Object.entries({
           status,
@@ -117,10 +130,12 @@ export function FuelCardsPage({
             if (page > 1 && !cards.items.length) setPage(1);
           }
         } catch (err) {
-          if (!signal.aborted)
+          if (!signal.aborted) {
+            setData(null);
             setError(
               fuelError(err, "Nie pobrano kart paliwowych. Ponów odczyt."),
             );
+          }
           throw err;
         } finally {
           if (!signal.aborted) setLoading(false);
@@ -142,6 +157,8 @@ export function FuelCardsPage({
     page,
     size,
     layout.profile,
+    layout.editing,
+    layoutReady,
     revision,
   ]);
   const open = (
@@ -155,109 +172,120 @@ export function FuelCardsPage({
   };
   const config = layout.config;
   const items = data ? [...data.items] : [];
-  if (layout.editing && config.order.length)
-    items.sort((a, b) => {
-      const ia = config.order.indexOf(a.id),
-        ib = config.order.indexOf(b.id);
-      return (ia < 0 ? 1001 : ia) - (ib < 0 ? 1001 : ib);
-    });
-  const move = (item: FuelCard, direction: number) => {
-    const ids = [...config.order];
-    for (const row of items) if (!ids.includes(row.id)) ids.push(row.id);
-    const index = ids.indexOf(item.id),
-      target = index + direction;
-    if (target < 0 || target >= ids.length) return;
-    [ids[index], ids[target]] = [ids[target], ids[index]];
-    layout.change({ ...config, order: ids.slice(0, 1000) });
+  const moved = layout.orderChanged && config.order.length > 0;
+  if (moved) {
+    const rank = new Map(config.order.map((id, index) => [id, index]));
+    items.sort((a, b) => (rank.get(a.id) ?? 1000) - (rank.get(b.id) ?? 1000));
+  }
+  const visible = items.map((item) => item.id);
+  const order = moved ? config.order : (data?.order_ids ?? []);
+  const move = (from: string, to: string) => {
+    const next = moveFuelCard(order, visible, from, to);
+    layout.change({ ...config, order: next });
+    setPosition(
+      `Karta na pozycji ${visible.indexOf(to) + 1} z ${visible.length} na stronie.`,
+    );
+  };
+  const saveLayout = async () => {
+    if (await layout.save()) {
+      if (layout.orderChanged) setSort(moved ? "custom" : "newest");
+      if (moved && data) setData({ ...data, items });
+    }
   };
   const filter = (setter: (value: string) => void, value: string) => {
     setter(value);
     setPage(1);
   };
   const activeAdvancedFilters = [
-    operator, kind, assigned, expired,
+    operator,
+    kind,
+    assigned,
+    expired,
     archived !== "false" ? archived : "",
     sort !== "newest" ? sort : "",
   ].filter(Boolean).length;
-  const advancedFilters = <>
-    <label>
-      Operator
-      <select
-        aria-label="Operator"
-        value={operator}
-        onChange={(event) => filter(setOperator, event.target.value)}
-      >
-        <option value="">Wszyscy</option>
-        {operators.items.map((value) => (
-          <option key={value}>{value}</option>
-        ))}
-      </select>
-    </label>
-    <label>
-      Rodzaj
-      <select
-        aria-label="Rodzaj"
-        value={kind}
-        onChange={(event) => filter(setKind, event.target.value)}
-      >
-        <option value="">Wszystkie</option>
-        {Object.entries(kindLabels).map(([id, name]) => (
-          <option key={id} value={id}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
-    <label>
-      Przypisanie
-      <select
-        aria-label="Przypisanie"
-        value={assigned}
-        onChange={(event) => filter(setAssigned, event.target.value)}
-      >
-        <option value="">Wszystkie</option>
-        <option value="true">Przypisane do pojazdu</option>
-        <option value="false">Nieprzypisane do pojazdu</option>
-      </select>
-    </label>
-    <label>
-      Archiwum
-      <select
-        aria-label="Archiwum"
-        value={archived}
-        onChange={(event) => filter(setArchived, event.target.value)}
-      >
-        <option value="false">Bieżące</option>
-        <option value="true">Archiwalne</option>
-      </select>
-    </label>
-    <label>
-      Ważność
-      <select
-        aria-label="Ważność"
-        value={expired}
-        onChange={(event) => filter(setExpired, event.target.value)}
-      >
-        <option value="">Wszystkie</option>
-        <option value="true">Wygasłe</option>
-        <option value="false">Niewygasłe lub bez daty</option>
-      </select>
-    </label>
-    <label>
-      Sortowanie kart
-      <select
-        aria-label="Sortowanie kart"
-        value={sort}
-        onChange={(event) => filter(setSort, event.target.value)}
-      >
-        <option value="newest">Najnowsze</option>
-        <option value="oldest">Najstarsze</option>
-        <option value="expiry-asc">Najbliższa ważność</option>
-        <option value="expiry-desc">Najdalsza ważność</option>
-        <option value="custom">Własna kolejność</option>
-      </select>
-    </label>
-  </>;
+  const advancedFilters = (
+    <>
+      <label>
+        Operator
+        <select
+          aria-label="Operator"
+          value={operator}
+          onChange={(event) => filter(setOperator, event.target.value)}
+        >
+          <option value="">Wszyscy</option>
+          {operators.items.map((value) => (
+            <option key={value}>{value}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Rodzaj
+        <select
+          aria-label="Rodzaj"
+          value={kind}
+          onChange={(event) => filter(setKind, event.target.value)}
+        >
+          <option value="">Wszystkie</option>
+          {Object.entries(kindLabels).map(([id, name]) => (
+            <option key={id} value={id}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Przypisanie
+        <select
+          aria-label="Przypisanie"
+          value={assigned}
+          onChange={(event) => filter(setAssigned, event.target.value)}
+        >
+          <option value="">Wszystkie</option>
+          <option value="true">Przypisane do pojazdu</option>
+          <option value="false">Nieprzypisane do pojazdu</option>
+        </select>
+      </label>
+      <label>
+        Archiwum
+        <select
+          aria-label="Archiwum"
+          value={archived}
+          onChange={(event) => filter(setArchived, event.target.value)}
+        >
+          <option value="false">Bieżące</option>
+          <option value="true">Archiwalne</option>
+        </select>
+      </label>
+      <label>
+        Ważność
+        <select
+          aria-label="Ważność"
+          value={expired}
+          onChange={(event) => filter(setExpired, event.target.value)}
+        >
+          <option value="">Wszystkie</option>
+          <option value="true">Wygasłe</option>
+          <option value="false">Niewygasłe lub bez daty</option>
+        </select>
+      </label>
+      <label>
+        Sortowanie kart
+        <select
+          aria-label="Sortowanie kart"
+          disabled={moved}
+          value={sort}
+          onChange={(event) => filter(setSort, event.target.value)}
+        >
+          <option value="newest">Najnowsze</option>
+          <option value="oldest">Najstarsze</option>
+          <option value="expiry-asc">Najbliższa ważność</option>
+          <option value="expiry-desc">Najdalsza ważność</option>
+          <option value="custom">Własna kolejność</option>
+        </select>
+      </label>
+    </>
+  );
   return (
     <div className="fuel-page">
       <WidgetFrame title="Rejestr kart paliwowych" icon={CreditCard}>
@@ -278,13 +306,7 @@ export function FuelCardsPage({
           >
             <RefreshCw size={15} aria-hidden="true" /> Odśwież karty
           </button>
-          <button
-            className="button button-secondary"
-            disabled={!layout.loaded || layout.busy || layout.editing}
-            onClick={layout.begin}
-          >
-            <SlidersHorizontal size={15} aria-hidden="true" /> Zmień układ kart
-          </button>
+          <FuelLayoutEditor layout={layout} onSave={() => void saveLayout()} />
         </div>
         {layout.error && (
           <p role="alert">
@@ -300,105 +322,6 @@ export function FuelCardsPage({
                 : "Ponów odczyt układu"}
             </button>
           </p>
-        )}
-        {layout.editing && (
-          <fieldset className="fuel-layout-editor">
-            <legend>
-              Układ kart —{" "}
-              {layout.profile === "desktop" ? "komputer" : "telefon"}
-            </legend>
-            <label>
-              Widok kart
-              <select
-                aria-label="Widok kart"
-                value={config.view}
-                disabled={layout.busy}
-                onChange={(event) =>
-                  layout.change({
-                    ...config,
-                    view: event.target.value as "list" | "tiles",
-                  })
-                }
-              >
-                <option value="list">Lista</option>
-                <option value="tiles">Kafelki</option>
-              </select>
-            </label>
-            <label>
-              Kolumny kart
-              <select
-                aria-label="Kolumny kart"
-                value={config.columns}
-                disabled={layout.busy}
-                onChange={(event) =>
-                  layout.change({
-                    ...config,
-                    columns: Number(event.target.value),
-                  })
-                }
-              >
-                {Array.from(
-                  { length: layout.profile === "desktop" ? 4 : 2 },
-                  (_, i) => (
-                    <option key={i + 1}>{i + 1}</option>
-                  ),
-                )}
-              </select>
-            </label>
-            <label>
-              Domyślny rozmiar kart
-              <select
-                aria-label="Domyślny rozmiar kart"
-                value={config.defaultSize}
-                disabled={layout.busy}
-                onChange={(event) =>
-                  layout.change({
-                    ...config,
-                    defaultSize: event.target.value as FuelSize,
-                  })
-                }
-              >
-                <option value="small">Mały</option>
-                <option value="medium">Średni</option>
-                <option value="large">Duży</option>
-              </select>
-            </label>
-            <div className="fuel-actions">
-              <button
-                className="button button-primary"
-                disabled={layout.busy || layout.conflict}
-                onClick={() =>
-                  void layout.save().then((saved) => {
-                    if (saved) {
-                      setSort("custom");
-                      setPage(1);
-                      setRevision((v) => v + 1);
-                    }
-                  })
-                }
-              >
-                Zapisz układ kart
-              </button>
-              <button
-                className="button button-secondary"
-                disabled={layout.busy}
-                onClick={layout.cancel}
-              >
-                Anuluj układ kart
-              </button>
-              <button
-                className="button button-secondary"
-                disabled={layout.busy}
-                onClick={layout.reset}
-              >
-                Resetuj układ kart
-              </button>
-            </div>
-            <p>
-              Kolejność i rozmiar zmienisz poniżej klawiaturą. Reset dotyczy
-              bieżącego profilu; zapis nie zmienia Pulpitu ani Pojazdów.
-            </p>
-          </fieldset>
         )}
         <div className="fuel-controls fuel-primary-controls">
           <label>
@@ -428,12 +351,31 @@ export function FuelCardsPage({
         </div>
         {layout.profile === "compact" ? (
           <details className="fuel-filter-details">
-            <summary>Filtry dodatkowe{activeAdvancedFilters > 0 && ` (${activeAdvancedFilters})`}</summary>
+            <summary>
+              Filtry dodatkowe
+              {activeAdvancedFilters > 0 && ` (${activeAdvancedFilters})`}
+            </summary>
             <div className="fuel-controls">{advancedFilters}</div>
           </details>
-        ) : <div className="fuel-controls fuel-advanced">{advancedFilters}</div>}
-        {saved && <p role="status">Zapisano kartę paliwową.</p>}
-        {loading && <p role="status">Pobieranie kart…</p>}
+        ) : (
+          <div className="fuel-controls fuel-advanced">{advancedFilters}</div>
+        )}
+        {saved && (
+          <p className="fuel-confirmation" role="status">
+            Zapisano kartę paliwową.
+          </p>
+        )}
+        {loading && !data && <p role="status">Pobieranie kart…</p>}
+        {layout.editing && (
+          <span className="fuel-position" role="status">
+            {position}
+          </span>
+        )}
+        {layout.editing && order.length > 1000 && (
+          <p role="alert">
+            Ręczna kolejność jest dostępna dla rejestrów do 1000 kart.
+          </p>
+        )}
         {error && (
           <p role="alert">
             <ErrorText message={error} />
@@ -446,15 +388,47 @@ export function FuelCardsPage({
               style={
                 {
                   "--fuel-columns": config.columns,
-                  "--fuel-large-span": Math.min(2, config.columns),
                 } as CSSProperties
               }
               aria-label="Karty paliwowe"
             >
               {items.map((item) => (
-                <li
+                <FuelCardRow
                   key={item.id}
-                  data-size={config.sizes[item.id] ?? config.defaultSize}
+                  id={item.id}
+                  name={item.identifier}
+                  size={config.defaultSize}
+                  editing={layout.editing}
+                  visible={visible}
+                  onMove={move}
+                  disabled={
+                    layout.busy ||
+                    loading ||
+                    order.length > 1000 ||
+                    !order.includes(item.id)
+                  }
+                  actions={
+                    <>
+                      <button
+                        className="button button-secondary"
+                        onClick={(event) =>
+                          open(item.id, "detail", event.currentTarget)
+                        }
+                      >
+                        Szczegóły karty
+                      </button>
+                      {canEdit && (
+                        <button
+                          className="button button-secondary"
+                          onClick={(event) =>
+                            open(item.id, "edit", event.currentTarget)
+                          }
+                        >
+                          Edytuj kartę
+                        </button>
+                      )}
+                    </>
+                  }
                 >
                   {config.view === "tiles" ? (
                     <FuelCardPreview
@@ -492,66 +466,7 @@ export function FuelCardsPage({
                         : "Brak przypisania do pojazdu"}
                     </p>
                   </div>
-                  <div className="fuel-actions">
-                    <button
-                      className="button button-secondary"
-                      onClick={(event) =>
-                        open(item.id, "detail", event.currentTarget)
-                      }
-                    >
-                      Szczegóły karty
-                    </button>
-                    {canEdit && (
-                      <button
-                        className="button button-secondary"
-                        onClick={(event) =>
-                          open(item.id, "edit", event.currentTarget)
-                        }
-                      >
-                        Edytuj kartę
-                      </button>
-                    )}
-                  </div>
-                  {layout.editing && (
-                    <div className="fuel-card-controls">
-                      <label>
-                        Rozmiar: {item.identifier}
-                        <select
-                          aria-label={`Rozmiar: ${item.identifier}`}
-                          value={config.sizes[item.id] ?? config.defaultSize}
-                          disabled={layout.busy}
-                          onChange={(event) =>
-                            layout.change({
-                              ...config,
-                              sizes: {
-                                ...config.sizes,
-                                [item.id]: event.target.value as FuelSize,
-                              },
-                            })
-                          }
-                        >
-                          <option value="small">Mały</option>
-                          <option value="medium">Średni</option>
-                          <option value="large">Duży</option>
-                        </select>
-                      </label>
-                      <button
-                        className="button button-secondary"
-                        disabled={layout.busy}
-                        onClick={() => move(item, -1)}
-                      >
-                        Przesuń wcześniej: {item.identifier}
-                      </button>
-                      <button
-                        className="button button-secondary"
-                        disabled={layout.busy}
-                        onClick={() => move(item, 1)}
-                      >
-                        Przesuń później: {item.identifier}
-                      </button>
-                    </div>
-                  )}
-                </li>
+                </FuelCardRow>
               ))}
             </ul>
           ) : (
@@ -564,8 +479,9 @@ export function FuelCardsPage({
         {data && (
           <ListPagination
             label="Karty paliwowe"
-            page={page}
-            pageSize={size}
+            page={data.page}
+            pageSize={data.page_size}
+            requestedPageSize={size}
             total={data.total}
             loading={loading}
             onPage={setPage}

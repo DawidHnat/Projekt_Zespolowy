@@ -2420,7 +2420,19 @@
             "distance_km": 25.5,
             "trip_count": 1,
             "active_days": 1,
-            "missing_distance": 0
+            "missing_distance": 0,
+            "fuel": {
+              "refuelings": 1,
+              "litres": "20.25",
+              "corrections": 0,
+              "expenses": [
+                {
+                  "currency": "PLN",
+                  "basis": "gross",
+                  "amount": "123.50"
+                }
+              ]
+            }
           }
         ],
         "summary": {
@@ -2428,11 +2440,23 @@
           "trip_count": 1,
           "active_days": 1,
           "missing_distance": 0,
-          "coverage_complete": true
+          "coverage_complete": true,
+          "fuel": {
+            "refuelings": 1,
+            "litres": "20.25",
+            "corrections": 0,
+            "expenses": [
+              {
+                "currency": "PLN",
+                "basis": "gross",
+                "amount": "123.50"
+              }
+            ]
+          }
         }
       },
       "implementation_status": "implemented",
-      "implementation_note": "SCRUM-29: selected vehicles, counts by local start day and report coverage.",
+      "implementation_note": "SCRUM-29: selected vehicles, counts by local start day and report coverage. SCRUM-227. Fuel uses Warsaw purchase dates and historical assignments. Positive fuel lines with the same card and timestamp count once. Signed litres and source amounts include corrections, separated by currency and amount basis. Null means no matching fuel purchases.",
       "response_schema": {
         "$ref": "#/$defs/UsagePeriod"
       },
@@ -3358,7 +3382,8 @@
       },
       "response_schema": {
         "$ref": "#/$defs/FuelCardList"
-      }
+      },
+      "implementation_note": "SCRUM-227. include_order=true returns order_ids in the selected sort across filters and pages for this source. The 1001st ID signals that the 1000-card preference limit has been exceeded."
     },
     {
       "method": "GET",
@@ -6072,6 +6097,57 @@
       ],
       "additionalProperties": true
     },
+    "FuelExpense": {
+      "type": "object",
+      "properties": {
+        "currency": {
+          "type": "string"
+        },
+        "basis": {
+          "type": "string",
+          "enum": [
+            "gross",
+            "source_unspecified"
+          ]
+        },
+        "amount": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "currency",
+        "basis",
+        "amount"
+      ]
+    },
+    "FuelUsage": {
+      "type": "object",
+      "properties": {
+        "refuelings": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "litres": {
+          "type": "string"
+        },
+        "corrections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "expenses": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FuelExpense"
+          }
+        }
+      },
+      "required": [
+        "refuelings",
+        "litres",
+        "corrections",
+        "expenses"
+      ]
+    },
     "VehicleUsage": {
       "type": "object",
       "properties": {
@@ -6121,6 +6197,16 @@
         "missing_distance": {
           "type": "integer",
           "minimum": 0
+        },
+        "fuel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FuelUsage"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -6130,7 +6216,8 @@
         "distance_km",
         "trip_count",
         "active_days",
-        "missing_distance"
+        "missing_distance",
+        "fuel"
       ]
     },
     "UsageSummary": {
@@ -6175,6 +6262,16 @@
         },
         "coverage_complete": {
           "type": "boolean"
+        },
+        "fuel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FuelUsage"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -6182,7 +6279,8 @@
         "trip_count",
         "active_days",
         "missing_distance",
-        "coverage_complete"
+        "coverage_complete",
+        "fuel"
       ]
     },
     "UsagePeriod": {
@@ -8386,6 +8484,13 @@
         "page_size": {
           "type": "integer",
           "minimum": 1
+        },
+        "order_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       }
     },
