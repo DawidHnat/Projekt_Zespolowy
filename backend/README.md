@@ -23,6 +23,14 @@ jest takie samo. `page` liczymy od 1, `page_size` wynosi domyślnie 10 (1–100)
 
 ## Uruchomienie z czystego checkoutu
 
+Do czasu publikacji Pillow 13.1.0 instalujemy [wersję źródłową z poprawką
+CVE-2026-137940](https://github.com/python-pillow/Pillow/pull/10641).
+Na Linuxie potrzebne są kompilator C, nagłówki Pythona i biblioteki JPEG, zlib
+oraz WebP. Na Ubuntu z systemowym Pythonem zainstaluj je poleceniem
+`sudo apt-get install build-essential python3-dev libjpeg-dev zlib1g-dev libwebp-dev`.
+Na macOS użyj narzędzi Xcode Command Line Tools i `brew install jpeg-turbo webp`.
+Na Windows można skorzystać z Ubuntu w WSL.
+
 W katalogu głównym repozytorium:
 
 ```bash
