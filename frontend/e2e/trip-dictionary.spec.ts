@@ -136,6 +136,7 @@ test("SCRUM-90: editor manages dictionary, picks purpose or custom text, and arc
 
   // Also verify custom text entry works and saves
   await editor.getByLabel("Cel przejazdu").fill("Własny cel niestandardowy");
-  await editor.getByRole("button", { name: "Zapisz cel i opis" }).click();
-  await expect(editor.getByRole("status")).toContainText("Cel i opis zostały zapisane.");
+  await editor.getByRole("button", { name: "Zapisz zmiany" }).click();
+  await expect(page.locator(".mileage-trip-row").getByRole("status")).toContainText("Zapisano zmiany");
+  await expect(page.locator(".mileage-trip-row")).toContainText("Własny cel niestandardowy");
 });

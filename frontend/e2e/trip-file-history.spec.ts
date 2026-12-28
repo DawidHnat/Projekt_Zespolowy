@@ -22,12 +22,12 @@ test("imported XLSX history opens its real 2026 period and protects a dirty anno
   await expect(page.getByText("Pliki XLSX · przejazdy 2 · dni 2.", { exact: false })).toBeVisible();
   await expect(page.getByText("Synthetic file start", { exact: true }).first()).toBeVisible();
   const first = page.locator(".mileage-trip-row").first();
-  await first.click();
+  await first.getByRole("button", { name: /^Edytuj: Cel przejazdu/ }).click();
   const purpose = page.getByRole("textbox", { name: /Cel przejazdu/ });
   await purpose.fill("Synthetic imported purpose");
   await expect(open).toBeDisabled();
   await expect(history.getByRole("combobox")).toBeDisabled();
-  await page.getByRole("button", { name: "Zapisz cel i opis", exact: true }).click();
+  await page.getByRole("button", { name: "Zapisz zmiany", exact: true }).click();
   await expect(open).toBeEnabled();
   const check = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(check.violations).toEqual([]);

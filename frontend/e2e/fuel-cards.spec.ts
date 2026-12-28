@@ -107,9 +107,16 @@ test("fuel registry creates assigned card with last-four text, expiry and durabl
   await dialog
     .getByLabel("Ostatnie cztery cyfry", { exact: true })
     .fill("0012");
-  await dialog
-    .getByRole("radio", { name: "Pojazd E2E · TEST E2E", exact: true })
-    .check();
+  const picker = dialog.getByRole("button", { name: "Pojazd karty: Wybierz pojazd" });
+  await picker.click();
+  const search = dialog.getByRole("searchbox", { name: "Szukaj pojazdu" });
+  await search.fill("Pojazd E2E");
+  await search.press("Escape");
+  await expect(search).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await picker.click();
+  await dialog.getByRole("radio", { name: /Pojazd E2E/ }).check();
+  await expect(dialog.getByRole("button", { name: /Pojazd karty: .*TEST E2E/ })).toBeVisible();
   await dialog.getByRole("button", { name: /^Data ważności karty:/ }).click();
   await dialog.locator(".flatpickr-day.today").focus();
   await page.keyboard.press("ArrowLeft");
@@ -217,37 +224,47 @@ test("fuel personal layout persists per account and profile, cancel and reset do
   await seed(page, "SYN-LAYOUT-B");
   await page.reload();
   const originalClass = await rows(page).getAttribute("class");
+  const options = page.getByRole("button", { name: "Opcje kafelków" });
+  const done = page.getByRole("button", { name: "Gotowe", exact: true });
+  const first = rows(page).getByRole("listitem").first();
+  const originalPosition = await first.boundingBox();
   await page
-    .getByRole("button", { name: "Zmień układ kart", exact: true })
+    .getByRole("button", { name: "Edytuj układ", exact: true })
     .click();
+  await expect(page.getByRole("button", { name: "Przenieś: SYN-LAYOUT-A" })).toBeEnabled();
+  expect(await first.boundingBox()).toEqual(originalPosition);
+  await options.click();
   await page
-    .getByLabel("Widok kart", { exact: true })
+    .getByRole("combobox", { name: "Widok kart", exact: true })
     .selectOption(originalClass!.includes("tiles") ? "list" : "tiles");
+  await done.click();
   await page
-    .getByRole("button", { name: "Anuluj układ kart", exact: true })
+    .getByRole("button", { name: "Anuluj", exact: true })
     .click();
   await expect(rows(page)).toHaveClass(originalClass!);
   await page
-    .getByRole("button", { name: "Zmień układ kart", exact: true })
+    .getByRole("button", { name: "Edytuj układ", exact: true })
     .click();
-  await page.getByLabel("Widok kart", { exact: true }).selectOption("tiles");
+  await options.click();
+  await page.getByRole("combobox", { name: "Widok kart", exact: true }).selectOption("tiles");
   await page
-    .getByLabel("Kolumny kart", { exact: true })
+    .getByRole("combobox", { name: "Kolumny kart", exact: true })
     .selectOption(test.info().project.name === "mobile" ? "2" : "4");
+  await page.getByRole("combobox", { name: "Rozmiar wszystkich kart", exact: true }).selectOption("large");
+  await done.click();
+  const handle = page.getByRole("button", { name: "Przenieś: SYN-LAYOUT-A" });
+  const target = page.getByRole("button", { name: "Przenieś: SYN-LAYOUT-B" });
+  await handle.press("ArrowLeft");
+  await expect(first).toContainText("SYN-LAYOUT-A");
+  await handle.press("ArrowRight");
+  await expect(first).toContainText("SYN-LAYOUT-B");
+  await handle.dragTo(target);
+  await expect(first).toContainText("SYN-LAYOUT-A");
   await page
-    .getByLabel("Rozmiar: SYN-LAYOUT-A", { exact: true })
-    .selectOption("large");
-  const earlier = page.getByRole("button", {
-    name: "Przesuń wcześniej: SYN-LAYOUT-A",
-    exact: true,
-  });
-  await earlier.focus();
-  await page.keyboard.press("Enter");
-  await page
-    .getByRole("button", { name: "Zapisz układ kart", exact: true })
+    .getByRole("button", { name: "Zapisz układ", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Zmień układ kart", exact: true }),
+    page.getByRole("button", { name: "Edytuj układ", exact: true }),
   ).toBeEnabled();
   await page.reload();
   const pref = await (
@@ -256,7 +273,10 @@ test("fuel personal layout persists per account and profile, cancel and reset do
   const profile = test.info().project.name === "mobile" ? "compact" : "desktop";
   const other = profile === "compact" ? "desktop" : "compact";
   expect(pref.value[profile].view).toBe("tiles");
-  expect(Object.values(pref.value[profile].sizes)).toContain("large");
+  expect(pref.value[profile].defaultSize).toBe("large");
+  expect(pref.value[profile].sizes).toEqual({});
+  await expect(first).toContainText("SYN-LAYOUT-A");
+  await expect(rows(page).locator('li[data-size="large"]')).toHaveCount(2);
   expect(Object.keys(pref.value[other].sizes)).toHaveLength(0);
   if (test.info().project.name === "mobile")
     await page.setViewportSize({ width: 320, height: 844 });
@@ -268,24 +288,28 @@ test("fuel personal layout persists per account and profile, cancel and reset do
   if (test.info().project.name === "mobile")
     await page.setViewportSize({ width: 390, height: 844 });
   await page
-    .getByRole("button", { name: "Zmień układ kart", exact: true })
+    .getByRole("button", { name: "Edytuj układ", exact: true })
     .click();
   await page
-    .getByRole("button", { name: "Resetuj układ kart", exact: true })
+    .getByRole("button", { name: "Przywróć układ tego widoku", exact: true })
     .click();
+  await options.click();
   await expect(
-    page.getByLabel("Domyślny rozmiar kart", { exact: true }),
+    page.getByRole("combobox", { name: "Rozmiar wszystkich kart", exact: true }),
   ).toHaveValue("medium");
+  await done.click();
   await page
-    .getByRole("button", { name: "Anuluj układ kart", exact: true })
+    .getByRole("button", { name: "Anuluj", exact: true })
     .click();
   expect(
     await (await page.request.get("/api/v1/preferences/fuel-cards")).json(),
   ).toEqual(pref);
   await page
-    .getByRole("button", { name: "Zmień układ kart", exact: true })
+    .getByRole("button", { name: "Edytuj układ", exact: true })
     .click();
-  await page.getByLabel("Kolumny kart", { exact: true }).selectOption("1");
+  await options.click();
+  await page.getByRole("combobox", { name: "Kolumny kart", exact: true }).selectOption("1");
+  await done.click();
   const latest = structuredClone(pref.value);
   latest[other].defaultSize = "small";
   expect(
@@ -297,7 +321,7 @@ test("fuel personal layout persists per account and profile, cancel and reset do
     ).status(),
   ).toBe(200);
   await page
-    .getByRole("button", { name: "Zapisz układ kart", exact: true })
+    .getByRole("button", { name: "Zapisz układ", exact: true })
     .click();
   await expect(page.getByRole("alert")).toContainText("Szkic pozostał");
   await page
@@ -307,13 +331,13 @@ test("fuel personal layout persists per account and profile, cancel and reset do
     })
     .click();
   await expect(
-    page.getByRole("button", { name: "Zapisz układ kart", exact: true }),
+    page.getByRole("button", { name: "Zapisz układ", exact: true }),
   ).toBeEnabled();
   await page
-    .getByRole("button", { name: "Zapisz układ kart", exact: true })
+    .getByRole("button", { name: "Zapisz układ", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "Zmień układ kart", exact: true }),
+    page.getByRole("button", { name: "Edytuj układ", exact: true }),
   ).toBeEnabled();
   const merged = await (
     await page.request.get("/api/v1/preferences/fuel-cards")
@@ -333,6 +357,35 @@ test("fuel personal layout persists per account and profile, cancel and reset do
   await expect(
     rows(page).getByRole("button", { name: "Edytuj kartę", exact: true }),
   ).toHaveCount(0);
+});
+
+test("reordering page two keeps the first page and hidden cards in place", async ({ page }) => {
+  await login(page);
+  const ids = [];
+  for (let i = 0; i < 13; i++) {
+    ids.unshift(await seed(page, `SYN-ORDER-${i}`, { operator: i === 1 ? "ORLEN" : "MOL" }));
+  }
+  await page.reload();
+  await expect(rows(page).getByRole("listitem")).toHaveCount(13);
+  await openAdvancedFilters(page);
+  await page.getByLabel("Operator", { exact: true }).selectOption("MOL");
+  await expect(rows(page).getByRole("listitem")).toHaveCount(12);
+  await page.getByLabel("Elementów na stronę: Karty paliwowe", { exact: true }).selectOption("10");
+  await page.getByRole("button", { name: "Następna strona: Karty paliwowe" }).click();
+  const first = rows(page).getByRole("listitem").first();
+  await expect(first).toContainText("SYN-ORDER-2");
+  await page.getByRole("button", { name: "Edytuj układ", exact: true }).click();
+  const handle = page.getByRole("button", { name: "Przenieś: SYN-ORDER-0", exact: true });
+  await expect(handle).toBeEnabled();
+  await handle.press("ArrowUp");
+  await expect(first).toContainText("SYN-ORDER-0");
+  await page.getByRole("button", { name: "Zapisz układ", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edytuj układ", exact: true })).toBeVisible();
+  const profile = test.info().project.name === "mobile" ? "compact" : "desktop";
+  const result = await page.request.get(`${base}?profile=${profile}&sort=custom`);
+  [ids[10], ids[12]] = [ids[12], ids[10]];
+  expect((await result.json()).items.map((card: {id: string}) => card.id)).toEqual(ids);
+  await expect(first).toContainText("SYN-ORDER-0");
 });
 
 test("fuel search debounce preserves page until the normalized query changes", async ({

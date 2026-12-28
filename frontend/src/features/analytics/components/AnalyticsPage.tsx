@@ -1,9 +1,9 @@
 import { FeedbackMessage } from "../../../shared/components/FeedbackMessage";
-import { BarChart3, Route, CalendarDays, Gauge } from "lucide-react";
+import { BarChart3, Route, CalendarDays, Gauge, Fuel, Droplets, Wallet } from "lucide-react";
 import { EmptyState } from "../../../shared/components/EmptyState";
 import { useEffect, useState } from "react";
 import { api } from "../../../shared/api/client";
-import type { UsagePeriod, VehicleUsage } from "../../../shared/api/generated/contracts";
+import type { UsagePeriod, VehicleUsage, FuelUsage } from "../../../shared/api/generated/contracts";
 import { DatePicker } from "../../../shared/components/DatePicker";
 import { VehiclePicker } from "../../fleet/components/VehiclePicker";
 import { previousDay, warsawDay } from "../../trips/model/trip-day";
@@ -16,6 +16,18 @@ const limit = 10;
 const format = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 3 });
 const display = (value: number | null, unit = "") =>
   value === null ? "Brak danych" : `${format.format(value)}${unit}`;
+
+const money = new Intl.NumberFormat("pl-PL", { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+
+function FuelExpenses({ fuel }: { fuel: FuelUsage | null }) {
+  if (!fuel) return <>Brak danych</>;
+  return <span className="usage-expenses">
+    {fuel.expenses.map(({ currency, basis, amount }) =>
+      <span key={currency + basis}>
+        {money.format(Number(amount))} {currency} <small>{basis === "gross" ? "brutto" : "podstawa nieznana"}</small>
+      </span>)}
+  </span>;
+}
 
 function sortedUsage(items: VehicleUsage[], sort: Sort) {
   return [...items].sort((left, right) => {
@@ -108,18 +120,34 @@ export function AnalyticsPage() {
           <div><dt><Route size={17} aria-hidden="true" /> Zapisane przejazdy</dt><dd>{display(data.summary.trip_count)}</dd></div>
           <div><dt><CalendarDays size={17} aria-hidden="true" /> Dni z przejazdem</dt><dd>{display(data.summary.active_days)}</dd></div>
         </dl>
-        {!data.summary.coverage_complete && <p>Pokrycie lub dystans części przejazdów są niepełne.</p>}
-        <label>Sortowanie <select aria-label="Sortuj porównanie" value={sort}
+        <dl className="usage-metrics usage-fuel">
+          <div><dt><Fuel size={17} aria-hidden="true" /> Tankowania</dt>
+            <dd>{display(data.summary.fuel?.refuelings ?? null)}</dd></div>
+          <div><dt><Droplets size={17} aria-hidden="true" /> Zakupione paliwo</dt>
+            <dd>{data.summary.fuel ? display(Number(data.summary.fuel.litres), " l") : "Brak danych"}</dd></div>
+          <div><dt><Wallet size={17} aria-hidden="true" /> Wydatki na paliwo</dt>
+            <dd><FuelExpenses fuel={data.summary.fuel} /></dd></div>
+        </dl>
+        <div className="usage-comparison">
+          <div>
+            {!data.summary.coverage_complete && <p>Pokrycie lub dystans części przejazdów są niepełne.</p>}
+            {data.summary.fuel ? <p>Zakupy z raportów kart przypisanych w chwili tankowania.
+              {data.summary.fuel.corrections > 0 && ` Uwzględnione korekty: ${data.summary.fuel.corrections}.`}</p>
+              : <p>Brak zakupów paliwa przypisanych do wybranych pojazdów w tym okresie.</p>}
+          </div>
+          <label>Sortowanie <select aria-label="Sortuj porównanie" value={sort}
           onChange={event => setSort(event.target.value as Sort)}>
           <option value="distance_km">Dystans</option>
           <option value="trip_count">Przejazdy</option>
           <option value="active_days">Dni z przejazdem</option>
           <option value="name">Nazwa</option>
-        </select></label>
+          </select></label>
+        </div>
         <div className="usage-table-wrap" role="region" tabIndex={0} aria-label="Tabela wykorzystania">
           <table>
             <thead><tr><th scope="col">Pojazd</th><th scope="col">Dystans</th><th scope="col">Przejazdy</th>
-              <th scope="col">Dni z przejazdem</th><th scope="col">Raporty według dnia zakończenia</th></tr></thead>
+              <th scope="col">Dni z przejazdem</th><th scope="col">Tankowania</th>
+              <th scope="col">Paliwo</th><th scope="col">Wydatki na paliwo</th><th scope="col">Raporty</th></tr></thead>
             <tbody>{sortedUsage(data.items, sort).map(item => <tr key={item.vehicle_id}>
               <th scope="row">{item.name}</th>
               {(["distance_km", "trip_count", "active_days"] as const).map(key =>
@@ -129,6 +157,11 @@ export function AnalyticsPage() {
                       style={{ background: `conic-gradient(var(--accent) ${100 * item[key] / maximum}%, var(--border) 0)` }} />}
                   {display(item[key], key === "distance_km" ? " km" : "")}
                 </td>)}
+              <td data-label="Tankowania">{display(item.fuel?.refuelings ?? null)}</td>
+              <td data-label="Paliwo">{item.fuel ? display(Number(item.fuel.litres), " l") : "Brak danych"}</td>
+              <td data-label="Wydatki na paliwo"><FuelExpenses fuel={item.fuel} />
+                {!!item.fuel?.corrections && <small className="usage-corrections">Korekty: {item.fuel.corrections}</small>}
+              </td>
               <td data-label="Raporty według dnia zakończenia">{item.coverage.state === "unavailable" ? "Brak raportów"
                 : `${item.coverage.covered_days.length} z ${item.coverage.requested_days} dni`}
                 {item.coverage.failed_days.length > 0 && ` · błędy: ${item.coverage.failed_days.length}`}
@@ -148,7 +181,11 @@ export function AnalyticsPage() {
               co najmniej jeden przejazd.</dd></div>
             <div><dt>Raporty</dt><dd>Dni, za które pobrano raport WEBFLEET (według dnia zakończenia przejazdu).
               Dzień bez raportu to brak danych, a nie brak jazdy; wtedy wskaźnik pokazuje „Brak danych”.</dd></div>
-            <div><dt>Koszty i spalanie</dt><dd>Nie są szacowane — Fleet-Flow nie ma jeszcze danych źródłowych.</dd></div>
+            <div><dt>Tankowania</dt><dd>Dodatnie zakupy paliwa tą samą kartą z tym samym czasem transakcji
+              liczymy jako jedno tankowanie. Uwzględniamy datę zakupu w Polsce i przypisanie karty w tej chwili.</dd></div>
+            <div><dt>Koszty i spalanie</dt><dd>Sumujemy litry i kwoty źródłowe za paliwo z uwzględnieniem korekt.
+              Pomijamy AdBlue i pozostałe produkty. Waluty i podstawy kwot pokazujemy osobno.
+              Zakupy nie mierzą spalania. Brak danych oznacza brak dopasowanych pozycji w imporcie.</dd></div>
           </dl>
         </details>
       </section>

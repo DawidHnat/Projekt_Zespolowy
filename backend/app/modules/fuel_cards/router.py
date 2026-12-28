@@ -69,6 +69,7 @@ def listing(
     profile: Literal["desktop", "compact"] = "desktop",
     page: Page = 1,
     page_size: Size = 25,
+    include_order: bool = False,
 ):
     return list_cards(
         session,
@@ -85,6 +86,7 @@ def listing(
         profile,
         page,
         page_size,
+        include_order,
     )
 
 
