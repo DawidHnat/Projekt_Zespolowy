@@ -76,6 +76,7 @@ def test_usage_deduplicates_selection_and_distinguishes_zero_from_missing(logged
     assert missing_result["distance_km"] is None
     assert missing_result["missing_distance"] == 1
     assert data["summary"] == {
+        "fuel": None,
         "distance_km": 13,
         "trip_count": 4,
         "active_days": 1,

@@ -789,7 +789,7 @@ pozostaje w granicach widoku. Analityka ma zwarty panel wyboru i dat, karty miar
 tabelę porównania oraz osobne czytelne stany oczekiwania/błędu/braku wyboru.
 Pod miarami rozwijany blok „Jak liczymy wskaźniki” definiuje dystans, przejazdy,
 dni z przejazdem i raporty (SCRUM-61); brak raportu opisujemy jako brak danych,
-nie zerowe wykorzystanie, a kosztów i spalania nie szacujemy.
+nie zerowe wykorzystanie. Wydatki pokazujemy na podstawie raportów zakupów.
 Pięć zakładek karty (z historią zmian) pozostaje w jednym wierszu, bez
 przenoszenia ostatniej pod pozostałe. Współdzielone zdjęcie i stan skanów
 pozostają niezależne od preferencji kolejności/rozmiaru. Informacja o blokadzie
@@ -828,8 +828,25 @@ i wspólnego `VehiclePicker`. `FuelCardPreview` otrzymuje wyłącznie jawne pola
 podglądu; panel PIN jest osobny i nie przekazuje sekretu do kart ani układu.
 Rejestr ma własne preferencje konta (`fuel-cards`), niezależne od Pulpitu
 oraz Pojazdów, z profilami desktop/compact. Kafelki mają trzy rozmiary;
-lista zachowuje gęstość tekstową. Przesuwanie działa przyciskami klawiatury,
-a nie wyłącznie przeciąganiem. Nie dodaje nowego kafelka do Pulpitu.
+jeden rozmiar dotyczy całego profilu. Lista korzysta z tego samego ustawienia.
+
+## Karty, tankowania i terminy — SCRUM-227
+
+Rejestr używa `LayoutEditorControls`. W trybie edycji uchwyt zajmuje miejsce
+akcji w wierszu. Przeciąganie myszą działa na całej karcie, dotykiem na uchwycie.
+Strzałki przenoszą kartę o jedno miejsce. Kolejność zmienia się po upuszczeniu.
+Opcje rozmiaru, widoku i kolumn otwierają się w dialogu. Zapis dotyczy profilu
+urządzenia, z zachowaniem wersjonowania ustawień konta. Edytor karty korzysta
+ze zwijanego wyboru pojazdu i stopki dostępnej przy przewijaniu pól.
+
+Analityka pokazuje zakupy paliwa dla każdego pojazdu i dla całego wyboru.
+Liczy się czas zakupu w Polsce oraz przypisanie karty obowiązujące w tej chwili.
+Dodatnie pozycje paliwowe tej samej karty z identycznym czasem tworzą jedno
+tankowanie. Litry i kwoty źródłowe obejmują korekty. Kwoty o różnych walutach
+lub podstawach są osobno. Brak przypisanych pozycji daje „Brak danych”.
+W Alertach szerokość treści jest ograniczona do 1160 px. Na dużym ekranie
+termin ma własną kolumnę między danymi pojazdu a akcjami.
+
 ## Edycja układu i status zapisu — SCRUM-201
 
 Pulpit, Mapa, Kierowcy i Pojazdy korzystają z `LayoutEditorControls`.

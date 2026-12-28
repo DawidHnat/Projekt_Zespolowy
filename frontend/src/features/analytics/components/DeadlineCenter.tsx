@@ -131,7 +131,7 @@ export function DeadlineCenter() {
 
     <div className="deadline-filters">
       <label>Szukaj<input type="search" aria-label="Szukaj alertu terminu" value={filters.q}
-        placeholder="Nazwa lub rejestracja" onChange={event => set({ q: event.target.value })} /></label>
+        placeholder="Nazwa lub numer" onChange={event => set({ q: event.target.value })} /></label>
       <label>Stan<select aria-label="Stan alertu terminu" value={filters.state}
         onChange={event => set({ state: event.target.value as DeadlineFilters["state"] })}>
         <option value="active">Otwarte</option>
@@ -191,7 +191,7 @@ export function DeadlineCenter() {
                 aria-label={`Otwórz pojazd: ${label.primary} ${label.secondary}`}>
                 {label.primary}{label.secondary && ` · ${label.secondary}`}
               </button>
-              <span>{KIND_LABELS[item.kind]} · {displayDay(item.due_on)} · <b>{dueText(item.days_left)}</b></span>
+              <span className="deadline-date">{KIND_LABELS[item.kind]} · {displayDay(item.due_on)} <b>{dueText(item.days_left)}</b></span>
               <span className="deadline-badges">
                 <span className={`deadline-badge deadline-badge-${item.urgency}`}>{URGENCY_LABELS[item.urgency]}</span>
                 <span className="deadline-badge">{STATE_LABELS[item.state]}</span>

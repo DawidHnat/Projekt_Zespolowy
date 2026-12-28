@@ -9,8 +9,14 @@ import type {
 import { ErrorText } from "../../../shared/components/ErrorText";
 import { ListPagination } from "../../../shared/components/ListPagination";
 import { useAuth } from "../../auth/AuthProvider";
-import { FuelCardPreview } from "./FuelCardPreview";
+import { CreditCard, Pencil, RefreshCw, ShieldCheck } from "lucide-react";
+import {
+  cardDisplay,
+  type FuelKind,
+  type FuelStatus,
+} from "../model/card-display";
 import { FuelCardForm } from "./FuelCardForm";
+import { FuelPurchases } from "./FuelPurchases";
 import { FuelPinPanel } from "./FuelPinPanel";
 import { fuelError, fuelTime } from "../model/messages";
 
@@ -85,6 +91,17 @@ export function FuelCardDialog({
       : mode === "edit"
         ? "Edytuj kartę paliwową"
         : "Szczegóły karty paliwowej";
+  const display =
+    item &&
+    cardDisplay({
+      name: item.name,
+      operator: item.operator,
+      lastFour: item.last_four,
+      kind: item.kind as FuelKind,
+      status: item.status as FuelStatus,
+      expiresOn: item.expires_on,
+      expired: item.expired,
+    });
   return (
     <Dialog
       ref={dialog}
@@ -95,7 +112,13 @@ export function FuelCardDialog({
         if (!writing) onClose();
       }}
     >
-      <DialogHeader id="fuel-dialog-title" title={title} disabled={writing} onClose={onClose} />
+      <DialogHeader
+        id="fuel-dialog-title"
+        title={title}
+        disabled={writing}
+        onClose={onClose}
+        closeLabel={mode === "detail" ? "Zamknij szczegóły" : "Zamknij okno"}
+      />
       {error && (
         <p role="alert">
           <ErrorText message={error} />
@@ -121,47 +144,66 @@ export function FuelCardDialog({
           onBusy={setWriting}
           initial={item}
           onSaved={onSaved}
-          onCancel={() => setMode("detail")}
+          onCancel={initialMode === "edit" ? onClose : () => setMode("detail")}
         />
       ) : (
-        item && (
-          <>
-            <FuelCardPreview
-              name={item.name}
-              operator={item.operator}
-              lastFour={item.last_four}
-              expiresOn={item.expires_on}
-              kind={item.kind as "vehicle" | "canister" | "other"}
-              status={item.status as "active" | "inactive" | "blocked"}
-              expired={item.expired}
-            />
-            <p>
-              Identyfikator: {item.identifier}
-              {item.archived ? " · Archiwum" : ""}
-            </p>
-            <p>
-              Przypisanie:{" "}
-              {item.vehicle_name
-                ? `${item.vehicle_name}${item.license_plate ? ` · ${item.license_plate}` : ""}`
-                : "Brak przypisania do pojazdu"}
-            </p>
+        item &&
+        display && (
+          <div className="fuel-detail">
+            <section className="fuel-identity" aria-label="Dane karty">
+              <div className="fuel-identity-top">
+                <CreditCard size={19} aria-hidden="true" />
+                <strong>{display.operator}</strong>
+                <span data-state={display.expired ? "expired" : item.status}>
+                  {display.status}
+                  {display.expired ? " · Wygasła" : ""}
+                  {item.archived ? " · Archiwum" : ""}
+                </span>
+              </div>
+              <h3>{display.name}</h3>
+              <dl>
+                <div>
+                  <dt>Numer karty</dt>
+                  <dd>{display.number}</dd>
+                </div>
+                <div>
+                  <dt>Ważność</dt>
+                  <dd>{display.validity}</dd>
+                </div>
+                <div>
+                  <dt>Rodzaj</dt>
+                  <dd>{display.kind}</dd>
+                </div>
+                <div>
+                  <dt>Identyfikator</dt>
+                  <dd>{item.identifier}</dd>
+                </div>
+                <div>
+                  <dt>Przypisanie</dt>
+                  <dd>
+                    {item.vehicle_name
+                      ? [item.vehicle_name, item.license_plate]
+                          .filter(Boolean)
+                          .join(" · ")
+                      : "Brak przypisania do pojazdu"}
+                  </dd>
+                </div>
+              </dl>
+            </section>
             <div className="fuel-actions">
               {canEdit && (
                 <button
-                  className="button button-secondary"
+                  className="button button-primary"
                   onClick={() => setMode("edit")}
                 >
-                  Edytuj kartę
+                  <Pencil size={15} aria-hidden="true" /> Edytuj kartę
                 </button>
               )}
               <button
                 className="button button-secondary"
                 onClick={() => setRevision((v) => v + 1)}
               >
-                Odśwież kartę
-              </button>
-              <button className="button button-secondary" onClick={onClose}>
-                Zamknij szczegóły
+                <RefreshCw size={15} aria-hidden="true" /> Odśwież kartę
               </button>
             </div>
             {user?.role === "admin" ? (
@@ -171,12 +213,12 @@ export function FuelCardDialog({
                 onChanged={() => setRevision((v) => v + 1)}
               />
             ) : (
-              <p>
-                PIN jest chroniony i dostępny wyłącznie administratorowi na
-                jawną prośbę.
+              <p className="fuel-help">
+                <ShieldCheck size={16} aria-hidden="true" /> Tylko administrator
+                może wyświetlić PIN.
               </p>
             )}
-            <FuelPurchases key={item.id} cardId={item.id} />
+            <FuelPurchases key={item.id} cardId={item.id} revision={revision} />
             <section aria-label="Historia przypisań">
               <h3>Historia przypisań</h3>
               {history ? (
@@ -206,7 +248,7 @@ export function FuelCardDialog({
               ) : (
                 !error && <p role="status">Pobieranie historii…</p>
               )}
-              {history && (
+              {history && history.total > 10 && (
                 <ListPagination
                   label="Przypisania karty"
                   page={page}
@@ -245,19 +287,9 @@ export function FuelCardDialog({
                 </ul>
               </details>
             )}
-          </>
+          </div>
         )
-      )}
-      {identity && !item && (
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={onClose}
-        >
-          Zamknij
-        </button>
       )}
     </Dialog>
   );
 }
-import { FuelPurchases } from "./FuelPurchases";

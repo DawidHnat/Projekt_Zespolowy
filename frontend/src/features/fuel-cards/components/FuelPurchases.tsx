@@ -9,7 +9,7 @@ import { fuelTime } from "../model/messages";
 type Result = FuelPurchaseList;
 const quantity = (value: string) => Number(value).toLocaleString("pl-PL", { maximumFractionDigits: 3 });
 
-export function FuelPurchases({ cardId }: { cardId: string }) {
+export function FuelPurchases({ cardId, revision: refresh = 0 }: { cardId: string; revision?: number }) {
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(10);
   const [revision, setRevision] = useState(0);
@@ -21,10 +21,10 @@ export function FuelPurchases({ cardId }: { cardId: string }) {
       .then(value => { if (!request.signal.aborted) setData(value); })
       .catch(failure => { if (!request.signal.aborted) setError(withErrorReference("Nie można pobrać zakupów tej karty.", failure)); });
     return () => request.abort();
-  }, [cardId, page, size, revision]);
+  }, [cardId, page, size, revision, refresh]);
   return <section className="fuel-purchases" aria-label="Zakupy przypisane do karty">
     <h3>Zakupy paliwa i pozostałe transakcje</h3>
-    <p>Zakupy z raportów operatora. Ilości w różnych jednostkach, AdBlue i inne produkty pozostają oddzielne. Zakupy nie są pomiarem spalania pojazdu.</p>
+    {!!data?.total && <p>Raport operatora obejmuje też inne produkty. Zakupy nie są pomiarem spalania.</p>}
     {error ? <div role="alert"><ErrorText message={error} /><button className="button button-secondary" onClick={() => setRevision(value => value + 1)}>Ponów odczyt zakupów</button></div> : !data ? <p role="status">Pobieranie zakupów…</p> : data.total === 0 ? <p>Brak zaimportowanych zakupów tej karty.</p> : <>
       <ul className="fuel-purchase-list">{data.items.map(item => <li key={item.id}>
         <strong>{item.product} · {quantity(item.quantity)} {item.unit}</strong>
@@ -33,7 +33,7 @@ export function FuelPurchases({ cardId }: { cardId: string }) {
         <span>Kwota: {quantity(item.amount)} {item.currency} · {item.amount_basis === "gross" ? "brutto" : "podstawa kwoty nieokreślona w źródle"}</span>
         {item.billed_amount !== null && <span>Kwota zafakturowana: {quantity(item.billed_amount)} {item.currency}</span>}
       </li>)}</ul>
-      <ListPagination label="Zakupy karty" page={page} pageSize={size} total={data.total} onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />
+      {data.total > 10 && <ListPagination label="Zakupy karty" page={page} pageSize={size} total={data.total} onPage={setPage} onPageSize={value => { setSize(value); setPage(1); }} />}
     </>}
   </section>;
 }

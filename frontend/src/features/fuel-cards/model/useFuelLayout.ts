@@ -133,6 +133,8 @@ export function useFuelLayout(account: string | undefined) {
   return {
     profile,
     config: (draft ?? value)[profile],
+    savedOrder: value[profile].order,
+    orderChanged: !!draft && draft[profile].order.join() !== value[profile].order.join(),
     editing: !!draft,
     loaded,
     busy,
@@ -143,7 +145,7 @@ export function useFuelLayout(account: string | undefined) {
     rebase,
     begin: () => {
       dirty.current.clear();
-      setDraft(structuredClone(value));
+      setDraft({ ...value, [profile]: { ...value[profile], sizes: {} } });
       setError(null);
     },
     cancel: () => {
