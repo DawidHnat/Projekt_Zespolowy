@@ -736,6 +736,15 @@ wyłącznie przy zapisanych przejazdach plikowych. Korzysta z powierzchni
 miesiąc danych. Niezapisany szkic blokuje oba wybory. Pokrycie XLSX jest
 opisane osobno jako częściowe, bez sugerowania dostępności GPS lub postojów.
 
+### Edycja w wierszu przejazdu — SCRUM-226
+
+W zakładce „Okres pojazdu” data, trasa i dystans pozostają widoczne podczas
+edycji. Kliknięcie celu, opisu lub kierowcy otwiera odpowiednie pole w tym
+samym wierszu. Kliknięcie trasy rozpoczyna edycję celu. Escape zamyka najpierw
+otwarty wybór kierowcy, a w formularzu anuluje edycję. Na mniejszej szerokości
+etykiety przechodzą do komórek pod trasą. Osoba z dostępem tylko do odczytu
+widzi pełną treść bez przycisków edycji.
+
 ### Ewidencja miesiąca — SCRUM-71
 
 Ekran Ewidencji ma przełącznik `role="tablist"`: „Okres pojazdu” (domyślny,

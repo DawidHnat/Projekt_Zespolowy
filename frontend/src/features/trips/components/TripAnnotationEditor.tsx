@@ -10,7 +10,10 @@ const modifiedTime = (value: string) => new Intl.DateTimeFormat("pl-PL", {
   timeZone: "Europe/Warsaw", dateStyle: "short", timeStyle: "short",
 }).format(new Date(value));
 
-export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty, purposes = [] }: {
+export type AnnotationField = "purpose" | "description" | "driver";
+
+export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty, purposes = [], inline }: {
+  inline?: { field: AnnotationField; onCancel: (refresh: boolean) => void };
   trip: Trip;
   canEdit: boolean;
   onSaved: (value: Annotation) => void;
@@ -75,36 +78,55 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty, purposes
     } catch (err) { setError(annotationError(err)); }
     finally { setBusy(false); }
   };
+  const cancelInline = () => inline?.onCancel(conflict || base.version !== trip.annotation.version);
+  const suggestions = canEdit && matchingPurposes.length > 0 && (
+    <div role="group" aria-label="Podpowiedzi ze słownika celów" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+      {inline && <small className="mileage-suggestions-label">Cele ze słownika</small>}
+      {matchingPurposes.slice(0, 8).map(entry => (
+        <button
+          key={entry.id}
+          type="button"
+          className="button button-secondary"
+          disabled={busy}
+          onClick={() => { setDraft({ ...draft, purpose: entry.name }); setNotice(null); }}
+        >
+          {entry.name}
+        </button>
+      ))}
+    </div>
+  );
   return (
-    <form className="trip-annotation-form" onSubmit={submit} aria-label="Cel i opis przejazdu" aria-busy={busy}>
-      <h3>Cel i opis przejazdu</h3>
+    <form className={inline ? "trip-annotation-form mileage-inline" : "trip-annotation-form"} onSubmit={submit}
+      onKeyDown={event => {
+        if (inline && event.key === "Escape" && !busy && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          cancelInline();
+        }
+      }} aria-label="Cel i opis przejazdu" aria-busy={busy}>
+      {!inline && <h3>Cel i opis przejazdu</h3>}
       {!canEdit && <p>Masz dostęp tylko do odczytu.</p>}
-      <label htmlFor={`${id}-purpose`}>Cel przejazdu <span>do 200 znaków</span></label>
-      <input id={`${id}-purpose`} maxLength={200} value={draft.purpose} readOnly={!canEdit || busy}
-        onChange={e => { setDraft({ ...draft, purpose: e.target.value }); setNotice(null); }} />
-      {canEdit && matchingPurposes.length > 0 && (
-        <div role="group" aria-label="Podpowiedzi ze słownika celów" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          {matchingPurposes.slice(0, 8).map(entry => (
-            <button
-              key={entry.id}
-              type="button"
-              className="button button-secondary"
-              disabled={busy}
-              onClick={() => { setDraft({ ...draft, purpose: entry.name }); setNotice(null); }}
-            >
-              {entry.name}
-            </button>
-          ))}
-        </div>
-      )}
-      <label htmlFor={`${id}-description`}>Opis przejazdu <span>do 2000 znaków</span></label>
-      <textarea id={`${id}-description`} rows={4} maxLength={2000} value={draft.description} readOnly={!canEdit || busy}
-        onChange={e => { setDraft({ ...draft, description: e.target.value }); setNotice(null); }} />
-      <DriverPicker label="Kierowca w ewidencji (opcjonalnie)" disabled={!canEdit || busy} emptyLabel="Brak wskazanego kierowcy"
+      <div className="trip-annotation-field">
+        <label htmlFor={`${id}-purpose`}>Cel przejazdu <span>do 200 znaków</span></label>
+        <input autoFocus={inline?.field === "purpose"} placeholder={inline ? "Wpisz cel" : undefined}
+          id={`${id}-purpose`} maxLength={200} value={draft.purpose} readOnly={!canEdit || busy}
+          onChange={e => { setDraft({ ...draft, purpose: e.target.value }); setNotice(null); }} />
+        {!inline && suggestions}
+      </div>
+      <div className="trip-annotation-field">
+        <label htmlFor={`${id}-description`}>Opis przejazdu <span>do 2000 znaków</span></label>
+        <textarea autoFocus={inline?.field === "description"} placeholder={inline ? "Dodaj opis" : undefined}
+          id={`${id}-description`} rows={inline ? 1 : 4} maxLength={2000} value={draft.description} readOnly={!canEdit || busy}
+          onChange={e => { setDraft({ ...draft, description: e.target.value }); setNotice(null); }} />
+      </div>
+      <DriverPicker label={inline ? "Kierowca" : "Kierowca w ewidencji (opcjonalnie)"}
+        initiallyOpen={inline?.field === "driver"} disabled={!canEdit || busy}
+        emptyLabel={inline ? "Brak kierowcy" : "Brak wskazanego kierowcy"}
         selected={draft.driver_id ? { id: draft.driver_id, name: driverName ?? "Wybrany kierowca" } : null}
         onSelect={value => { setDraft({ ...draft, driver_id: value?.id ?? "" }); setDriverName(value?.name ?? null); setNotice(null); }} />
+      {inline && suggestions}
       {base.driver?.historical_warning && <small>{base.driver.historical_warning}</small>}
-      <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>
+      {(!inline || (base.purpose && !draft.purpose.trim()) || (base.description && !draft.description.trim())) &&
+        <small>Puste pole usuwa wcześniejszy wpis. Dane przejazdu pozostają bez zmian.</small>}
       {base.updated_at && <small>Ostatnia zmiana: {base.updated_by?.display_name ?? "Użytkownik"} · {modifiedTime(base.updated_at)}</small>}
       {error && <FeedbackMessage tone="error" className="form-error"><ErrorText message={error} /></FeedbackMessage>}
       {notice && <FeedbackMessage tone="success" className="auth-notice">{notice}</FeedbackMessage>}
@@ -122,12 +144,14 @@ export function TripAnnotationEditor({ trip, canEdit, onSaved, onDirty, purposes
         </>}
       </section>}
       {canEdit && <div className="trip-annotation-actions">
-        <button className="button button-primary" disabled={!dirty || busy || conflict}>{busy ? "Proszę czekać…" : "Zapisz cel i opis"}</button>
-        <button className="button button-secondary" type="button" disabled={busy || !dirty} onClick={() => {
+        {inline && dirty && <small>Zapisz lub anuluj zmiany przed wyborem innego przejazdu.</small>}
+        <button className="button button-primary" disabled={!dirty || busy || conflict}>{busy ? "Proszę czekać…" : inline ? "Zapisz zmiany" : "Zapisz cel i opis"}</button>
+        <button className="button button-secondary" type="button" disabled={busy || (!inline && !dirty)} onClick={() => {
+          if (inline) { cancelInline(); return; }
           const value = latest ?? base;
           setBase(value); setDraft(annotationDraft(value)); setDriverName(value.driver?.display_name ?? null); onSaved(value);
           setConflict(false); setLatest(null); setError(null); setNotice("Odrzucono niezapisane zmiany.");
-        }}>Anuluj zmiany</button>
+        }}>{inline && !dirty ? "Zamknij" : "Anuluj zmiany"}</button>
       </div>}
     </form>
   );
